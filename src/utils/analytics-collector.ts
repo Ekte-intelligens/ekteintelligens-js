@@ -9,14 +9,15 @@
  *
  * Payload: every URL query param verbatim (utm_*, gclid, ttclid, ...) plus
  * `landing_page` (origin + pathname), `date_visited` (ISO timestamp) and
- * `referrer`. First touch wins — it is captured once per browser session and
- * never overwritten.
+ * `referrer`, per touch, under `attribution_history` (see applyTouch for what
+ * starts a touch). Touches older than the attribution window are dropped.
  *
  * Cross-subdomain handoff: alongside sessionStorage (per-origin, per-tab) the
  * payload is persisted to an `ei_analytics` cookie on the widest parent domain
  * that accepts one (or `cookieDomain` from the SDK options), so a booking page
  * on booking.site.com opened in a new tab can seed its own payload from the
- * cookie. The cookie is session-lifetime, first-touch-wins, and never carries
+ * cookie. The cookie lives for the attribution window after the latest page
+ * view, so the history survives the browser closing, and never carries
  * `enhanced_insights` (size, and the visit history is per-origin by design).
  *
  * Consent: capture always happens into plain memory (reading location/referrer
@@ -63,6 +64,13 @@ const MAX_PAGES = 100;
 // fill the rest, so a long journey drops its middle rather than either end.
 const MAX_TOUCHES = 8;
 
+// Attribution lookback: touches older than this are dropped, and the
+// ei_analytics cookie lives this long after the latest page view, so a visitor
+// who clicks an ad and books days later in a new browser session keeps the ad.
+// MUST stay in sync with frontends/booking/src/utilities/attribution.ts.
+const ATTRIBUTION_WINDOW_DAYS = 30;
+const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
 // Parameters that mark a URL as a new campaign touch. Anything else in the
 // query string (paging, filters, session ids) is still captured on the touch
 // it arrived with, but does not by itself start a new one.
@@ -80,6 +88,7 @@ const DERIVED_KEYS = [
     "attribution_history", "touch_count", "first_utm_source",
     "first_utm_medium", "first_utm_campaign", "first_landing_page",
     "first_referrer", "first_date_visited", "enhanced_insights",
+    "last_seen_at",
 ];
 
 interface PageVisit {
@@ -243,20 +252,24 @@ function resolveCookieDomain(): string | null {
     return resolvedCookieDomain;
 }
 
-/** Session cookie on the resolved parent domain; false when the encoded value
- * would blow the size budget (caller may shrink and retry). */
-function writeCookieValue(name: string, payload: unknown): boolean {
+/** Cookie on the resolved parent domain; false when the encoded value would
+ * blow the size budget (caller may shrink and retry). Session-lifetime unless
+ * `maxAgeSeconds` is given. */
+function writeCookieValue(
+    name: string,
+    payload: unknown,
+    maxAgeSeconds?: number
+): boolean {
     try {
         const value = encodeURIComponent(JSON.stringify(payload));
         if (value.length > MAX_COOKIE_VALUE_LENGTH) return false;
         const domain = resolveCookieDomain();
         const secure =
             window.location.protocol === "https:" ? "; Secure" : "";
-        // Session cookie on purpose: same lifetime story as sessionStorage,
-        // and the least alarming classification in a consent scanner.
         document.cookie =
             `${name}=${value}` +
             (domain ? `; domain=.${domain}` : "") +
+            (maxAgeSeconds ? `; max-age=${maxAgeSeconds}` : "") +
             `; path=/; SameSite=Lax${secure}`;
         return true;
     } catch {
@@ -329,23 +342,26 @@ function readInsightsCookieMap(): Record<string, unknown> {
  * there — the merged payload always contains the cookie's own history, so it
  * is never a downgrade. Drops the oldest middle touches when the value would
  * exceed the cookie budget; the acquiring touch and the current one are the
- * last things to go, and sessionStorage still holds the full history.
+ * last things to go, and sessionStorage still holds the full history. Lives
+ * for the attribution window after the latest page view.
  */
 function writeAnalyticsCookie(payload: Record<string, unknown>): void {
-    if (writeCookieValue(ANALYTICS_COOKIE_NAME, payload)) return;
+    const maxAge = ATTRIBUTION_WINDOW_MS / 1000;
+    const write = (value: Record<string, unknown>) =>
+        writeCookieValue(ANALYTICS_COOKIE_NAME, value, maxAge);
+    if (write(payload)) return;
     const history = historyOf(payload);
+    const lastSeenAt = lastSeenOf(payload);
     for (let keep = history.length - 1; keep >= 2; keep--) {
         const trimmed = [history[0]!, ...history.slice(-(keep - 1))];
-        if (
-            writeCookieValue(ANALYTICS_COOKIE_NAME, composePayload(trimmed))
-        ) {
-            return;
-        }
+        if (write(composePayload(trimmed, lastSeenAt))) return;
     }
     if (history.length > 1) {
-        writeCookieValue(
-            ANALYTICS_COOKIE_NAME,
-            composePayload([history[0]!, history[history.length - 1]!])
+        write(
+            composePayload(
+                [history[0]!, history[history.length - 1]!],
+                lastSeenAt
+            )
         );
     }
 }
@@ -763,17 +779,82 @@ function capHistory(history: Touch[]): Touch[] {
     return [history[0]!, ...history.slice(-(MAX_TOUCHES - 1))];
 }
 
+/** Epoch ms of an ISO timestamp field, or NaN when absent or unparseable. */
+function timeOf(value: unknown): number {
+    return typeof value === "string" ? Date.parse(value) : NaN;
+}
+
+/** Drop touches older than the attribution window; undated ones are kept. */
+function withinWindow(history: Touch[], now: number): Touch[] {
+    return history.filter((touch) => {
+        const at = timeOf(touch.date_visited);
+        return !(at < now - ATTRIBUTION_WINDOW_MS);
+    });
+}
+
+/**
+ * Registrable domain, roughly: the last two labels, or three when the second
+ * level is a short public suffix like co.uk / com.au.
+ * MUST stay in sync with frontends/booking/src/utilities/attribution.ts.
+ */
+function siteKey(hostname: string): string {
+    const parts = hostname.toLowerCase().split(".");
+    const second = parts[parts.length - 2] ?? "";
+    const top = parts[parts.length - 1] ?? "";
+    const keep =
+        parts.length >= 3 && second.length <= 3 && top.length === 2 ? 3 : 2;
+    return parts.slice(-keep).join(".");
+}
+
+/** Site a touch's visitor came from, or "" for direct and same-site. */
+function referrerSite(touch: Touch): string {
+    try {
+        if (typeof touch.referrer !== "string" || !touch.referrer) return "";
+        const referrer = siteKey(new URL(touch.referrer).hostname);
+        return referrer === siteKey(window.location.hostname) ? "" : referrer;
+    } catch {
+        return "";
+    }
+}
+
+/** Latest `last_seen_at` across stored payloads, or null when none has one. */
+function lastSeenOf(...payloads: Array<Touch | null | undefined>): string | null {
+    let latest: string | null = null;
+    for (const payload of payloads) {
+        const value = payload?.last_seen_at;
+        if (typeof value === "string" && (!latest || value > latest)) {
+            latest = value;
+        }
+    }
+    return latest;
+}
+
 /**
  * Fold this page view into the history. The very first page view is always a
- * touch (direct and organic arrivals matter too); after that only a URL
- * carrying campaign parameters that differ from the latest touch starts a new
- * one, so ordinary navigation never displaces the campaign that is running.
+ * touch (direct and organic arrivals matter too). After that a new touch
+ * starts on campaign parameters that differ from the latest touch, or on a
+ * new visit (`newVisit`) arriving from another site the latest touch did not
+ * come from, e.g. an organic Google search days after a Meta ad. Ordinary
+ * navigation, mid-visit returns (payment providers) and direct returns never
+ * displace the campaign that is running.
  */
-function applyTouch(history: Touch[], current: Touch): Touch[] {
+function applyTouch(
+    history: Touch[],
+    current: Touch,
+    newVisit: boolean
+): Touch[] {
     if (history.length === 0) return [current];
+    const latest = history[history.length - 1]!;
     const signature = touchSignature(current);
-    if (!signature) return history;
-    if (signature === touchSignature(history[history.length - 1]!)) {
+    if (signature) {
+        return signature === touchSignature(latest)
+            ? history
+            : capHistory([...history, current]);
+    }
+    if (!newVisit) return history;
+    const referrer = referrerSite(current);
+    if (!referrer) return history;
+    if (!touchSignature(latest) && referrer === referrerSite(latest)) {
         return history;
     }
     return capHistory([...history, current]);
@@ -784,9 +865,10 @@ function applyTouch(history: Touch[], current: Touch): Touch[] {
  * the campaign that most recently brought the visitor back), the acquiring
  * touch mirrored into `first_*` scalars, and the whole ordered history under
  * `attribution_history`. The scalars exist because funnel conditions address
- * JSON-path scalars and cannot read into an array.
+ * JSON-path scalars and cannot read into an array. `last_seen_at` is the
+ * latest page view, which decides whether the next one starts a new visit.
  */
-function composePayload(history: Touch[]): Touch {
+function composePayload(history: Touch[], lastSeenAt: string | null): Touch {
     if (history.length === 0) return {};
     const first = history[0]!;
     const latest = history[history.length - 1]!;
@@ -802,6 +884,7 @@ function composePayload(history: Touch[]): Touch {
     carry("first_date_visited", "date_visited");
     payload.touch_count = history.length;
     payload.attribution_history = history;
+    if (lastSeenAt) payload.last_seen_at = lastSeenAt;
     return payload;
 }
 
@@ -855,14 +938,22 @@ export function ensureAnalyticsPayload(
                 stored = parsed as Touch;
             }
         }
+        const cookie = readAnalyticsCookiePayload();
+        const current = captureCurrentPage();
+        const now = Date.now();
+        const lastSeen = timeOf(lastSeenOf(stored, cookie));
+        // A payload without last_seen_at predates it and was session-scoped,
+        // so this page view belongs to the same visit.
+        const newVisit = !isNaN(lastSeen) && now - lastSeen > SESSION_GAP_MS;
         const history = applyTouch(
-            mergeHistories(
-                historyOf(stored),
-                historyOf(readAnalyticsCookiePayload())
+            withinWindow(
+                mergeHistories(historyOf(stored), historyOf(cookie)),
+                now
             ),
-            captureCurrentPage()
+            current,
+            newVisit
         );
-        memoryPayload = composePayload(history);
+        memoryPayload = composePayload(history, current.date_visited as string);
 
         if (options.requireConsent) {
             attachCmpListeners();
