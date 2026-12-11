@@ -123,7 +123,6 @@ export class SupabaseService {
                 return false;
             }
 
-            console.log("Cart session deleted successfully:", sessionId);
             return true;
         } catch (error) {
             console.error("Error calling delete-cart-session function:", error);
@@ -259,7 +258,6 @@ export class SupabaseService {
                 return false;
             }
 
-            console.log("Organization pipeline executed successfully");
             return true;
         } catch (error) {
             console.error(
