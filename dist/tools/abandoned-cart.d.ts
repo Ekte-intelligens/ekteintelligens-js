@@ -317,11 +317,6 @@ export declare class AbandonedCartTool {
      */
     private tryPostMessageToIframe;
     /**
-     * Try to pass data via URL parameters if the iframe src can be modified
-     * This only works if the iframe hasn't loaded yet or can be reloaded
-     */
-    private tryIframeUrlParameters;
-    /**
      * Set up a MutationObserver to watch for dynamically added iframes
      */
     private setupIframeWatcher;

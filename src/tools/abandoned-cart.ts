@@ -41,7 +41,6 @@ const SYNXIS_CREATE_RESERVATION_PATH = "/gw/itinerary/v1/createReservation";
 const SYNXIS_RESV_STORAGE_PREFIX = "ei_synxis_resv_";
 const synxisCapturedReservations = new Map<string, SynxisCapturedReservation>();
 let hasInstalledSynxisCapture = false;
-let hasLoggedSynxisReservationShape = false;
 
 export class AbandonedCartTool {
     private options: SDKOptions;
@@ -304,7 +303,6 @@ export class AbandonedCartTool {
             );
 
             if (!contentChanged) {
-                console.log("Content unchanged, skipping upload");
                 return;
             }
 
@@ -365,8 +363,6 @@ export class AbandonedCartTool {
                 this.previousContent = sentContent;
                 this.previousProducts = [...products];
                 this.previousTotal = total;
-
-                console.log("Cart session updated successfully:", response.id);
             } else {
                 console.error("Failed to submit cart session");
             }
@@ -519,7 +515,6 @@ export class AbandonedCartTool {
         this.previousContent = {};
         this.previousProducts = [];
         this.previousTotal = 0;
-        console.log("Change tracking reset - next update will be uploaded");
     }
 
     /**
@@ -531,10 +526,6 @@ export class AbandonedCartTool {
                 const storedSessionId = localStorage.getItem("ei_session_id");
                 if (storedSessionId) {
                     this._sessionId = storedSessionId;
-                    console.log(
-                        "Loaded session ID from localStorage:",
-                        storedSessionId,
-                    );
                 }
             } catch (error) {
                 console.warn(
@@ -553,7 +544,6 @@ export class AbandonedCartTool {
         if (typeof window !== "undefined" && window.localStorage) {
             try {
                 localStorage.setItem("ei_session_id", sessionId);
-                console.log("Saved session ID to localStorage:", sessionId);
             } catch (error) {
                 console.warn(
                     "Failed to save session ID to localStorage:",
@@ -570,7 +560,6 @@ export class AbandonedCartTool {
         if (typeof window !== "undefined" && window.localStorage) {
             try {
                 localStorage.removeItem("ei_session_id");
-                console.log("Cleared session ID from localStorage");
             } catch (error) {
                 console.warn(
                     "Failed to clear session ID from localStorage:",
@@ -585,7 +574,6 @@ export class AbandonedCartTool {
      */
     private async handleCompletedCheckout(): Promise<void> {
         if (!this._sessionId) {
-            console.log("No session ID found for completed checkout cleanup");
             return;
         }
 
@@ -595,12 +583,7 @@ export class AbandonedCartTool {
                 this._sessionId,
             );
 
-            if (deleted) {
-                console.log(
-                    "Successfully deleted completed checkout session:",
-                    this._sessionId,
-                );
-            } else {
+            if (!deleted) {
                 console.warn(
                     "Failed to delete completed checkout session from database",
                 );
@@ -613,7 +596,6 @@ export class AbandonedCartTool {
             this._sessionId = undefined;
             // The searched stay belongs to the booking just made.
             clearStay();
-            console.log("Completed checkout cleanup finished");
         }
     }
 
@@ -867,9 +849,6 @@ export class AbandonedCartTool {
         // Determine which fields to include based on input_mapping
         const fieldsToInclude = this.getFieldsToInclude(inputMapping);
         if (fieldsToInclude.length === 0) {
-            console.log(
-                "No relevant fields found in input_mapping for autofields",
-            );
             return;
         }
 
@@ -1329,9 +1308,6 @@ export class AbandonedCartTool {
         try {
             const dataLayer = this.getSynxisDataLayer();
             if (dataLayer && dataLayer.length > 0) {
-                console.log(
-                    "SynXis: Cart API unavailable, using dataLayer fallback",
-                );
                 return this.extractSynxisProductsFromDataLayer(dataLayer);
             }
         } catch (error) {
@@ -1725,17 +1701,6 @@ export class AbandonedCartTool {
     ): SynxisCapturedReservation | null {
         try {
             const found = this.findSynxisReservationNode(data);
-            if (!hasLoggedSynxisReservationShape) {
-                hasLoggedSynxisReservationShape = true;
-                console.log(
-                    "SynXis: createReservation response keys:",
-                    data && typeof data === "object"
-                        ? Object.keys(data)
-                        : typeof data,
-                    "reservation at:",
-                    found ? found.path || "<root>" : "<not found>",
-                );
-            }
             if (!found) {
                 return null;
             }
@@ -2503,7 +2468,6 @@ export class AbandonedCartTool {
                     emailInput.dispatchEvent(
                         new Event("change", { bubbles: true }),
                     );
-                    console.log("Filled email from sessionStorage:", email);
                 } else if (!emailInput) {
                     allFieldsFound = false;
                 }
@@ -2558,11 +2522,6 @@ export class AbandonedCartTool {
                             valueDisplay.textContent = phoneCountryCode;
                         }
                     }
-
-                    console.log(
-                        "Filled phone country code from sessionStorage:",
-                        phoneCountryCode,
-                    );
                 } else if (phoneCountryCode && !countryCodeInput) {
                     allFieldsFound = false;
                 }
@@ -2583,10 +2542,6 @@ export class AbandonedCartTool {
                     );
                     phoneNumberInput.dispatchEvent(
                         new Event("change", { bubbles: true }),
-                    );
-                    console.log(
-                        "Filled phone number from sessionStorage:",
-                        phoneNumber,
                     );
                 } else if (phoneNumber && !phoneNumberInput) {
                     allFieldsFound = false;
@@ -2762,90 +2717,8 @@ export class AbandonedCartTool {
                     // Ignore errors for individual messages
                 }
             });
-
-            const providerName = isNetsEasyIframe
-                ? "Nets Easy/Nexi"
-                : isDibsIframe
-                  ? "Dibs"
-                  : "cross-origin";
-            console.log(
-                `Sent autofill data to ${providerName} iframe via postMessage (${messages.length} formats):`,
-                {
-                    iframeSrc: iframe.src?.substring(0, 100) || "unknown",
-                    email: email ? "***" : null,
-                    phoneCountryCode,
-                    phoneNumber: phoneNumber ? "***" : null,
-                    targetOrigin,
-                },
-            );
-
-            // Also check if we can modify the iframe src with URL parameters
-            this.tryIframeUrlParameters(
-                iframe,
-                email,
-                phoneCountryCode,
-                phoneNumber,
-            );
         } catch (error) {
             console.warn("Failed to send postMessage to iframe:", error);
-        }
-    }
-
-    /**
-     * Try to pass data via URL parameters if the iframe src can be modified
-     * This only works if the iframe hasn't loaded yet or can be reloaded
-     */
-    private tryIframeUrlParameters(
-        iframe: HTMLIFrameElement,
-        email: string | null,
-        phoneCountryCode: string | null,
-        phoneNumber: string | null,
-    ): void {
-        if (!iframe.src) {
-            return;
-        }
-
-        try {
-            const url = new URL(iframe.src);
-            const isDibs =
-                url.hostname.includes("dibspayment.eu") ||
-                url.hostname.includes("dibs.");
-            const isNetsEasy =
-                url.hostname.includes("netseasy") ||
-                url.hostname.includes("nets.eu") ||
-                url.hostname.includes("nexigroup.com") ||
-                url.hostname.includes("dibspayment.eu"); // Dibs is part of Nexi Group
-
-            if (!isDibs && !isNetsEasy) {
-                return;
-            }
-
-            // Check if URL already has parameters (might indicate it supports them)
-            const hasParams = url.searchParams.toString().length > 0;
-
-            // Log potential parameters for debugging
-            if (email || phoneCountryCode || phoneNumber) {
-                const providerName = isNetsEasy
-                    ? "Nets Easy/Nexi"
-                    : isDibs
-                      ? "Dibs"
-                      : "Payment";
-                console.log(`${providerName} iframe URL analysis:`, {
-                    currentUrl: iframe.src,
-                    hasParams,
-                    suggestedParams: {
-                        ...(email ? { email } : {}),
-                        ...(phoneCountryCode ? { phoneCountryCode } : {}),
-                        ...(phoneNumber ? { phoneNumber: "***" } : {}),
-                    },
-                    note: hasParams
-                        ? "Iframe URL has parameters - might support additional ones"
-                        : `Iframe URL has no parameters - check ${isNetsEasy ? "Nets Easy/Nexi" : "Dibs"} documentation for supported params`,
-                    provider: isNetsEasy ? "Nets Easy/Nexi Group" : "Dibs",
-                });
-            }
-        } catch (error) {
-            // URL parsing failed, ignore
         }
     }
 
@@ -2924,7 +2797,6 @@ export class AbandonedCartTool {
         if (typeof window !== "undefined" && window.sessionStorage) {
             try {
                 sessionStorage.setItem(key, value);
-                console.log(`Saved to sessionStorage: ${key} = ${value}`);
             } catch (error) {
                 console.warn(
                     `Failed to save to sessionStorage (${key}):`,
