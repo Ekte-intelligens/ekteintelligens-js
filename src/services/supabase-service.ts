@@ -18,7 +18,33 @@ export class SupabaseService {
         const key =
             supabaseAnonKey ||
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
-        this.client = createClient(url, key);
+        this.client = createClient(url, key, {
+            global: { fetch: SupabaseService.fetchKeepingEventsAlive },
+        });
+    }
+
+    /**
+     * Events are often sent just before the page navigates away (a restored
+     * cart continuing to checkout, a tracked link redirecting). `keepalive`
+     * lets those requests finish after the page is gone. Only for the small
+     * `create-event` calls: browsers cap keepalive bodies at 64 kB.
+     */
+    private static fetchKeepingEventsAlive(
+        input: RequestInfo | URL,
+        init?: RequestInit
+    ): Promise<Response> {
+        const url =
+            typeof input === "string"
+                ? input
+                : input instanceof URL
+                  ? input.href
+                  : input.url;
+        return fetch(
+            input,
+            url.includes("/functions/v1/create-event")
+                ? { ...init, keepalive: true }
+                : init
+        );
     }
 
     async getCheckoutCampaign(
@@ -145,6 +171,11 @@ export class SupabaseService {
      * Read back the restorable part of a cart session for the `?s=` id of an
      * abandoned-cart link. The session id and contact details are only
      * returned when `restoreToken` (the link's `rt`) matches.
+     *
+     * Null when there is nothing to restore for the link: the function
+     * answers 404 for unknown, expired and already-booked carts, and for
+     * `?s=` links of funnels that have no cart at all. Throws when the call
+     * itself fails, so the two can be told apart.
      */
     async getCartRestore(
         shortId: string,
@@ -152,47 +183,39 @@ export class SupabaseService {
         organizationId: string,
         checkoutCampaignId: string
     ): Promise<CartRestoreSpec | null> {
-        try {
-            const { data, error } = await this.client.functions.invoke(
-                "get-checkout-session-restore",
-                {
-                    body: {
-                        id_short_encoded: shortId,
-                        restore_token: restoreToken ?? undefined,
-                        organization_id: organizationId,
-                        checkout_campaign_id: checkoutCampaignId,
-                    },
-                }
-            );
+        const { data, error } = await this.client.functions.invoke(
+            "get-checkout-session-restore",
+            {
+                body: {
+                    id_short_encoded: shortId,
+                    restore_token: restoreToken ?? undefined,
+                    organization_id: organizationId,
+                    checkout_campaign_id: checkoutCampaignId,
+                },
+            }
+        );
 
-            if (error) {
-                console.error(
-                    "Error calling get-checkout-session-restore function:",
-                    error
-                );
+        if (error) {
+            // FunctionsHttpError carries the Response as `context`.
+            if ((error as { context?: { status?: number } }).context?.status === 404) {
                 return null;
             }
+            throw error;
+        }
 
-            const spec = data as CartRestoreSpec | null;
-            if (!spec || !Array.isArray(spec.products)) {
-                return null;
-            }
-            const text = (value: unknown) =>
-                typeof value === "string" && value ? value : null;
-            return {
-                ...spec,
-                session_id: text(spec.session_id),
-                email: text(spec.email),
-                phone: text(spec.phone),
-                phone_country_code: text(spec.phone_country_code),
-            };
-        } catch (error) {
-            console.error(
-                "Error calling get-checkout-session-restore function:",
-                error
-            );
+        const spec = data as CartRestoreSpec | null;
+        if (!spec || !Array.isArray(spec.products)) {
             return null;
         }
+        const text = (value: unknown) =>
+            typeof value === "string" && value ? value : null;
+        return {
+            ...spec,
+            session_id: text(spec.session_id),
+            email: text(spec.email),
+            phone: text(spec.phone),
+            phone_country_code: text(spec.phone_country_code),
+        };
     }
 
     async getPipelineCampaign(

@@ -160,11 +160,14 @@ export class CartRestoreTool {
         let timedOut = false;
         let continuing = false;
 
-        this.overlay.showLoading(
-            RestoreMessages.get("restoring"),
-            RestoreMessages.get("close"),
-            () => controller.abort(),
-        );
+        // Shown once there is a cart to restore: `?s=` is on every funnel
+        // link, and most of them have nothing to rebuild.
+        const showOverlay = () =>
+            this.overlay.showLoading(
+                RestoreMessages.get("restoring"),
+                RestoreMessages.get("close"),
+                () => controller.abort(),
+            );
         const timer = setTimeout(() => {
             timedOut = true;
             controller.abort();
@@ -178,6 +181,7 @@ export class CartRestoreTool {
                 channelId,
                 controller.signal,
                 stage,
+                showOverlay,
             );
             notices = result.notices;
             if (result.continueTo) {
@@ -189,15 +193,19 @@ export class CartRestoreTool {
             }
             return result.outcome;
         } catch (error) {
+            // Until the stored cart is read we do not know the visitor had
+            // one, so a failure that early is not announced.
+            const failed: CartRestoreNotice[] =
+                stage.current === "spec" ? [] : [{ kind: "failed" }];
             if (!controller.signal.aborted) {
                 console.error("Cart restore failed:", error);
-                notices = [{ kind: "failed" }];
+                notices = failed;
                 return "failed";
             }
             if (!timedOut) {
                 return "cancelled";
             }
-            notices = [{ kind: "failed" }];
+            notices = failed;
             return stage.current === "token" ? "no_token" : "timeout";
         } finally {
             // While navigating, the overlay stays up until the page unloads;
@@ -223,6 +231,7 @@ export class CartRestoreTool {
         channelId: string,
         signal: AbortSignal,
         stage: { current: Stage },
+        showOverlay: () => void,
     ): Promise<RestoreResult> {
         const failed: RestoreResult = {
             outcome: "failed",
@@ -241,8 +250,12 @@ export class CartRestoreTool {
         );
         const rooms = spec ? this.getRestorableRooms(spec) : null;
         if (!spec || !rooms) {
-            return { ...failed, outcome: "invalid_link" };
+            // Nothing to restore: an old or unknown link, a cart that was
+            // booked in the meantime, or a funnel link without a cart. The
+            // visitor is not told about a booking they never lost.
+            return { outcome: "invalid_link", notices: [] };
         }
+        showOverlay();
 
         if (rooms.some((room) => room.startDate < this.today())) {
             return { outcome: "unavailable", notices: [{ kind: "unavailable" }] };

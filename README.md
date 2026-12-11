@@ -328,12 +328,14 @@ checkout campaign's `config.bookvisit`, so it can be switched on per hotel.
 
 1. Runs once per `?s=` value per browser session
    (`sessionStorage.ei_cart_restore_attempted_ids`).
-2. Shows a full-page overlay and starts an 8-second timer. When the timer
-   expires, all requests are aborted, the overlay is removed and a "could
-   not restore" banner is shown. Closing the overlay cancels the restore.
-3. Reads the stored rooms from `get-checkout-session-restore`, waits for
-   BookVisit to issue a fresh `bv_jwt`, and does nothing if the basket
-   already has rooms.
+2. Starts an 8-second timer and reads the stored rooms from
+   `get-checkout-session-restore`. When there is nothing to restore (an
+   unknown or old link, a cart that was booked in the meantime, or the `?s=`
+   link of a funnel without a cart) it stops here without showing anything.
+3. Shows a full-page overlay, waits for BookVisit to issue a fresh `bv_jwt`,
+   and does nothing if the basket already has rooms. When the timer expires,
+   all requests are aborted, the overlay is removed and a "could not
+   restore" banner is shown. Closing the overlay cancels the restore.
 4. With a valid `rt`, adopts the original cart session id
    (`localStorage.ei_session_id`), so a restore on another device keeps
    updating the same cart session.
@@ -356,12 +358,14 @@ restored completely or not at all. These banners are shown:
 | Restored, price differs from stored cart | old and new price (on the checkout page)        |
 | Our promo code applied                   | the code and the amount saved                   |
 | Room or rate gone, or stay in the past   | "no longer available", visitor stays on page    |
-| Unknown link, API error or timeout       | "could not restore"                             |
+| BookVisit API error or timeout           | "could not restore"                             |
+| Nothing to restore for the link          | none                                            |
 
 When the restore session carries a `promo_code`, the same search runs with and
 without the code. The search without the code is used to detect price
 changes, and the room is added with the promo rate's `hitKey`. Every outcome
-is recorded through `create-event` with `type: "cart_restore"`.
+is recorded through `create-event` with `type: "cart_restore"`; the request is
+sent with `keepalive`, so it survives the navigation to checkout.
 
 #### Testing on a live booking site before release
 

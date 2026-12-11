@@ -1,5 +1,6 @@
 import { CartRestoreTool } from "../src/tools/cart-restore";
 import { AbandonedCartTool } from "../src/tools/abandoned-cart";
+import { RestoreOverlay } from "../src/utils/restore-overlay";
 import { SDKOptions } from "../src/types";
 
 const mockGetCheckoutCampaign = jest.fn();
@@ -637,14 +638,59 @@ describe("CartRestoreTool", () => {
         expect(tool.getLastOutcome()).toBe("unavailable");
     });
 
-    it("shows the fallback message for an expired or unknown link", async () => {
+    it("stays silent when the link has nothing to restore", async () => {
         mockGetCartRestore.mockResolvedValue(null);
+        const showLoading = jest.spyOn(RestoreOverlay.prototype, "showLoading");
         const tool = new CartRestoreTool(options);
         await tool.initialize();
 
         expect(fetchMock).not.toHaveBeenCalled();
         expect(tool.getLastOutcome()).toBe("invalid_link");
-        expect(banners()[0]).toMatch(/could not restore/);
+        expect(showLoading).not.toHaveBeenCalled();
+        expect(banners()).toEqual([]);
+        expect(overlay()).toBeNull();
+        expect(mockCreateAssistantEvent).toHaveBeenCalledWith({
+            id_short_encoded: "abc123",
+            type: "cart_restore",
+            outcome: "invalid_link",
+        });
+    });
+
+    it("stays silent for a cart without rooms it can search again", async () => {
+        mockGetCartRestore.mockResolvedValue({
+            session_id: "original-session",
+            products: [storedRoom({ startDate: "soon" })],
+        });
+        const tool = new CartRestoreTool(options);
+        await tool.initialize();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(tool.getLastOutcome()).toBe("invalid_link");
+        expect(banners()).toEqual([]);
+        expect(localStorage.getItem("ei_session_id")).toBeNull();
+    });
+
+    it("stays silent when the stored cart cannot be read", async () => {
+        mockGetCartRestore.mockRejectedValue(new Error("network down"));
+        const tool = new CartRestoreTool(options);
+        await tool.initialize();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(tool.getLastOutcome()).toBe("failed");
+        expect(banners()).toEqual([]);
+        expect(overlay()).toBeNull();
+    });
+
+    it("stays silent when reading the stored cart times out", async () => {
+        jest.useFakeTimers();
+        mockGetCartRestore.mockReturnValue(new Promise(() => undefined));
+        const tool = new CartRestoreTool(options);
+        const done = tool.initialize();
+
+        await jest.advanceTimersByTimeAsync(8000);
+        await done;
+        expect(tool.getLastOutcome()).toBe("timeout");
+        expect(banners()).toEqual([]);
         expect(overlay()).toBeNull();
     });
 

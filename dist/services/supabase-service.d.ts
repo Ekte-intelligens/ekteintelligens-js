@@ -3,6 +3,13 @@ import { CheckoutCampaign, CartSessionPayload, CartSessionResponse, CartRestoreO
 export declare class SupabaseService {
     private client;
     constructor(supabaseUrl?: string, supabaseAnonKey?: string);
+    /**
+     * Events are often sent just before the page navigates away (a restored
+     * cart continuing to checkout, a tracked link redirecting). `keepalive`
+     * lets those requests finish after the page is gone. Only for the small
+     * `create-event` calls: browsers cap keepalive bodies at 64 kB.
+     */
+    private static fetchKeepingEventsAlive;
     getCheckoutCampaign(campaignId: string): Promise<CheckoutCampaign | null>;
     submitCartSession(payload: CartSessionPayload): Promise<CartSessionResponse | null>;
     deleteCartSession(sessionId: string): Promise<boolean>;
@@ -25,6 +32,11 @@ export declare class SupabaseService {
      * Read back the restorable part of a cart session for the `?s=` id of an
      * abandoned-cart link. The session id and contact details are only
      * returned when `restoreToken` (the link's `rt`) matches.
+     *
+     * Null when there is nothing to restore for the link: the function
+     * answers 404 for unknown, expired and already-booked carts, and for
+     * `?s=` links of funnels that have no cart at all. Throws when the call
+     * itself fails, so the two can be told apart.
      */
     getCartRestore(shortId: string, restoreToken: string | null, organizationId: string, checkoutCampaignId: string): Promise<CartRestoreSpec | null>;
     getPipelineCampaign(campaignId: string): Promise<OrganizationPipelineCampaign | null>;

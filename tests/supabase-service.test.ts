@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { SupabaseService } from "../src/services/supabase-service";
 
 jest.mock("@supabase/supabase-js", () => {
@@ -45,5 +46,60 @@ describe("SupabaseService", () => {
         expect(response).toBeDefined();
         expect(response?.id).toBe("test-session-id");
         expect(response?.success).toBe(true);
+    });
+
+    describe("getCartRestore", () => {
+        const invokeOf = (service: SupabaseService): jest.Mock =>
+            (service as any).client.functions.invoke;
+        const read = (service: SupabaseService) =>
+            service.getCartRestore("abc123", null, "org", "camp");
+
+        it("returns null when the function answers 404", async () => {
+            const service = new SupabaseService(supabaseUrl, supabaseAnonKey);
+            invokeOf(service).mockResolvedValue({
+                data: null,
+                error: { name: "FunctionsHttpError", context: { status: 404 } },
+            });
+            await expect(read(service)).resolves.toBeNull();
+        });
+
+        it("throws when the call fails for another reason", async () => {
+            const service = new SupabaseService(supabaseUrl, supabaseAnonKey);
+            for (const error of [
+                { name: "FunctionsHttpError", context: { status: 429 } },
+                { name: "FunctionsFetchError", context: new Error("offline") },
+            ]) {
+                invokeOf(service).mockResolvedValue({ data: null, error });
+                await expect(read(service)).rejects.toBe(error);
+            }
+        });
+
+        it("returns the cart with empty contact details as null", async () => {
+            const service = new SupabaseService(supabaseUrl, supabaseAnonKey);
+            invokeOf(service).mockResolvedValue({
+                data: { session_id: "", products: [{ id: "room" }], email: "a@b.no" },
+                error: null,
+            });
+            await expect(read(service)).resolves.toEqual({
+                session_id: null,
+                products: [{ id: "room" }],
+                email: "a@b.no",
+                phone: null,
+                phone_country_code: null,
+            });
+        });
+    });
+
+    it("keeps create-event requests alive across a navigation, and only those", async () => {
+        new SupabaseService(supabaseUrl, supabaseAnonKey);
+        const clientFetch = (createClient as jest.Mock).mock.calls.at(-1)[2].global.fetch;
+        const fetchMock = jest.fn().mockResolvedValue({} as Response);
+        (global as any).fetch = fetchMock;
+
+        await clientFetch(`${supabaseUrl}/functions/v1/create-event`, { method: "POST" });
+        await clientFetch(`${supabaseUrl}/functions/v1/cart-checkout-session`, { method: "POST" });
+
+        expect(fetchMock.mock.calls[0][1]).toEqual({ method: "POST", keepalive: true });
+        expect(fetchMock.mock.calls[1][1]).toEqual({ method: "POST" });
     });
 });
