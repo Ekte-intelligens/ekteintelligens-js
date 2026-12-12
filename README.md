@@ -68,6 +68,7 @@ interface SDKOptions {
         abandonedCart?: boolean; // Enable abandoned cart tracking
         stayCapture?: boolean; // Remember searched check-in/check-out dates (default true)
         cartRestore?: boolean; // BookVisit: rebuild expired carts from abandoned-cart links (v1.4.0)
+        searchEmail?: boolean; // BookVisit: email field in the search box. Follows the campaign switch in the assistant when abandonedCart is on; set false to force it off
     };
 }
 ```

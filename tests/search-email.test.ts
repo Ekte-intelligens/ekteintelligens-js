@@ -13,7 +13,7 @@ jest.mock("../src/services/supabase-service", () => ({
 const options: SDKOptions = {
     organizationId: "org",
     checkoutCampaignId: "bardola-campaign",
-    features: { searchEmail: true },
+    features: { abandonedCart: true },
 };
 
 const STORAGE_KEY = "ei_search_email";
@@ -177,9 +177,42 @@ describe("SearchEmailTool", () => {
         expect(field()).toBeNull();
     });
 
-    it("does nothing without the feature flag", async () => {
+    it("needs no feature flag when the campaign switch is on", async () => {
+        renderSearchBox();
+        await tool.initialize();
+
+        expect(field()).not.toBeNull();
+    });
+
+    it("runs on its own when the feature flag is set to true", async () => {
+        renderSearchBox();
+        tool = new SearchEmailTool({ ...options, features: { searchEmail: true } });
+        await tool.initialize();
+
+        expect(field()).not.toBeNull();
+    });
+
+    it("does not read the campaign on a site without abandoned-cart tracking", async () => {
         renderSearchBox();
         tool = new SearchEmailTool({ ...options, features: {} });
+        await tool.initialize();
+
+        expect(field()).toBeNull();
+        expect(mockGetCheckoutCampaign).not.toHaveBeenCalled();
+    });
+
+    it("does nothing without a checkout campaign id", async () => {
+        renderSearchBox();
+        tool = new SearchEmailTool({ ...options, checkoutCampaignId: "" });
+        await tool.initialize();
+
+        expect(field()).toBeNull();
+        expect(mockGetCheckoutCampaign).not.toHaveBeenCalled();
+    });
+
+    it("stays off when the feature flag is set to false", async () => {
+        renderSearchBox();
+        tool = new SearchEmailTool({ ...options, features: { abandonedCart: true, searchEmail: false } });
         await tool.initialize();
 
         expect(field()).toBeNull();

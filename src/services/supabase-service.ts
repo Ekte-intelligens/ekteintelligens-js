@@ -10,7 +10,18 @@ import {
 } from "../types";
 
 export class SupabaseService {
+    /**
+     * Campaign reads shared by every tool on the page, so each tool that
+     * checks the campaign does not cost its own request. Failed reads are
+     * not kept.
+     */
+    private static campaigns = new Map<
+        string,
+        Promise<CheckoutCampaign | null>
+    >();
+
     private client: SupabaseClient;
+    private url: string;
 
     constructor(supabaseUrl?: string, supabaseAnonKey?: string) {
         // Use your backend Supabase credentials by default
@@ -18,6 +29,7 @@ export class SupabaseService {
         const key =
             supabaseAnonKey ||
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
+        this.url = url;
         this.client = createClient(url, key, {
             global: { fetch: SupabaseService.fetchKeepingEventsAlive },
         });
@@ -48,6 +60,28 @@ export class SupabaseService {
     }
 
     async getCheckoutCampaign(
+        campaignId: string
+    ): Promise<CheckoutCampaign | null> {
+        const cacheKey = `${this.url}|${campaignId}`;
+        const cached = SupabaseService.campaigns.get(cacheKey);
+        if (cached) {
+            return cached;
+        }
+        const pending = this.fetchCheckoutCampaign(campaignId);
+        SupabaseService.campaigns.set(cacheKey, pending);
+        const campaign = await pending;
+        if (!campaign) {
+            SupabaseService.campaigns.delete(cacheKey);
+        }
+        return campaign;
+    }
+
+    /** For tests: forget every campaign read so far. */
+    static clearCampaignCache(): void {
+        SupabaseService.campaigns.clear();
+    }
+
+    private async fetchCheckoutCampaign(
         campaignId: string
     ): Promise<CheckoutCampaign | null> {
         try {

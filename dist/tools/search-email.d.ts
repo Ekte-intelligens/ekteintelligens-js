@@ -11,8 +11,10 @@ import { SDKOptions } from '../types';
  * search box is rendered again, and a checkout email field that appears is
  * filled.
  *
- * Runs only when both `features.searchEmail` and the campaign's
- * `config.bookvisit.search_email` are on.
+ * Runs when the campaign's `config.bookvisit.search_email` is on (the switch
+ * in the assistant). `features.searchEmail: false` turns it off for a site.
+ * Without the flag it only runs alongside abandoned-cart tracking, which has
+ * already read the campaign, so other sites get no extra request.
  */
 export declare class SearchEmailTool {
     private static readonly FIELD_ATTRIBUTE;
@@ -38,6 +40,8 @@ export declare class SearchEmailTool {
     constructor(options: SDKOptions);
     initialize(): Promise<boolean>;
     destroy(): void;
+    /** Whether the options ask for the campaign switch to be checked at all. */
+    static isRequested(options: SDKOptions): boolean;
     private isEnabled;
     private sync;
     /** Right above the row holding the search button. */

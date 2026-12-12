@@ -25,8 +25,11 @@ export interface SDKOptions {
         cartRestore?: boolean;
         /**
          * BookVisit: an email field in the search box, below the guest
-         * picker, whose value is filled into the checkout form. Also needs
-         * `config.bookvisit.search_email: true` on the checkout campaign.
+         * picker, whose value is filled into the checkout form. Switched on
+         * per hotel with `config.bookvisit.search_email: true` on the
+         * checkout campaign; set this to `false` to keep it off for a site.
+         * Left unset, it follows the campaign switch on sites with
+         * `abandonedCart` on.
          */
         searchEmail?: boolean;
     };
@@ -79,7 +82,7 @@ export interface CheckoutCampaign {
             autofields?: boolean;
             /** Per-hotel switch for features.cartRestore. */
             restore?: boolean;
-            /** Per-hotel switch for features.searchEmail. */
+            /** Switches on the search-box email field for this hotel. */
             search_email?: boolean;
         };
     };
