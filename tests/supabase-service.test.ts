@@ -36,6 +36,35 @@ describe("SupabaseService", () => {
         expect(campaign?.id).toBe("test-campaign-id");
     });
 
+    it("reads a campaign once for all tools on the page", async () => {
+        SupabaseService.clearCampaignCache();
+        const first = new SupabaseService(supabaseUrl, supabaseAnonKey);
+        const second = new SupabaseService(supabaseUrl, supabaseAnonKey);
+        const [a, b] = await Promise.all([
+            first.getCheckoutCampaign("shared-id"),
+            second.getCheckoutCampaign("shared-id"),
+        ]);
+        expect(a).toBe(b);
+        expect((first as any).client.from).toHaveBeenCalledTimes(1);
+        expect((second as any).client.from).not.toHaveBeenCalled();
+    });
+
+    it("reads the campaign again after a failed read", async () => {
+        SupabaseService.clearCampaignCache();
+        const service = new SupabaseService(supabaseUrl, supabaseAnonKey);
+        const single = jest
+            .fn()
+            .mockResolvedValueOnce({ data: null, error: { message: "offline" } })
+            .mockResolvedValueOnce({ data: { id: "retry-id" }, error: null });
+        (service as any).client.from = jest.fn(() => ({
+            select: () => ({ eq: () => ({ single }) }),
+        }));
+        jest.spyOn(console, "error").mockImplementation(() => undefined);
+        await expect(service.getCheckoutCampaign("retry-id")).resolves.toBeNull();
+        await expect(service.getCheckoutCampaign("retry-id")).resolves.toEqual({ id: "retry-id" });
+        expect(single).toHaveBeenCalledTimes(2);
+    });
+
     it("should submit cart session", async () => {
         const service = new SupabaseService(supabaseUrl, supabaseAnonKey);
         const response = await service.submitCartSession({

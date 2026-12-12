@@ -1,7 +1,14 @@
 import { CheckoutCampaign, CartSessionPayload, CartSessionResponse, CartRestoreOutcome, CartRestoreSpec, OrganizationPipelineCampaign, OrganizationPipelinePayload } from '../types';
 
 export declare class SupabaseService {
+    /**
+     * Campaign reads shared by every tool on the page, so each tool that
+     * checks the campaign does not cost its own request. Failed reads are
+     * not kept.
+     */
+    private static campaigns;
     private client;
+    private url;
     constructor(supabaseUrl?: string, supabaseAnonKey?: string);
     /**
      * Events are often sent just before the page navigates away (a restored
@@ -11,6 +18,9 @@ export declare class SupabaseService {
      */
     private static fetchKeepingEventsAlive;
     getCheckoutCampaign(campaignId: string): Promise<CheckoutCampaign | null>;
+    /** For tests: forget every campaign read so far. */
+    static clearCampaignCache(): void;
+    private fetchCheckoutCampaign;
     submitCartSession(payload: CartSessionPayload): Promise<CartSessionResponse | null>;
     deleteCartSession(sessionId: string): Promise<boolean>;
     /**

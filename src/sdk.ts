@@ -75,7 +75,9 @@ export class EkteIntelligensSDK {
                 this.tools.set("abandonedCart", abandonedCartTool);
             }
 
-            if (this.options.features?.searchEmail) {
+            // On unless switched off here: the campaign's
+            // `config.bookvisit.search_email` decides whether it runs.
+            if (SearchEmailTool.isRequested(this.options)) {
                 const searchEmailTool = new SearchEmailTool(this.options);
                 await searchEmailTool.initialize();
                 this.tools.set("searchEmail", searchEmailTool);
