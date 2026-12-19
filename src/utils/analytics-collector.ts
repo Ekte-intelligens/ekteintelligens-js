@@ -71,6 +71,11 @@ const MAX_TOUCHES = 8;
 const ATTRIBUTION_WINDOW_DAYS = 30;
 const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
+// How long a refusal is remembered, unless the visitor accepts later. Longer
+// than the attribution window, so a refusal never expires before the tracking
+// it stops.
+const CONSENT_DENIED_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+
 // Parameters that mark a URL as a new campaign touch. Anything else in the
 // query string (paging, filters, session ids) is still captured on the touch
 // it arrived with, but does not by itself start a new one.
@@ -280,10 +285,11 @@ function writeCookieValue(
 function clearCookieValue(name: string): void {
     try {
         const domain = resolveCookieDomain();
-        document.cookie =
-            `${name}=` +
-            (domain ? `; domain=.${domain}` : "") +
-            "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        const expired = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        // A host-only copy too: these cookies outlive the session, and a
+        // leftover refusal would otherwise keep blocking after an accept.
+        document.cookie = `${name}=${expired}`;
+        if (domain) document.cookie = `${name}=; domain=.${domain}${expired}`;
     } catch {
         /* ignore */
     }
@@ -681,7 +687,8 @@ export function setAnalyticsConsent(granted: boolean): void {
     } else {
         // Marker first: every other consumer of these cookies keys off it, and
         // a write that fails silently must not look like "no answer yet".
-        writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 0);
+        // It outlives the browser session, since the attribution does too.
+        writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 0, CONSENT_DENIED_MAX_AGE_SECONDS);
         clearAnalyticsCookie();
         // Device-wide revoke: the shared insights cookie goes too, including
         // other origins' summaries — consent is per device, not per origin.
@@ -709,6 +716,43 @@ export function setAnalyticsConsent(granted: boolean): void {
 
 type Touch = Record<string, unknown>;
 
+/**
+ * The `?s=` tracked-link code of the page the visitor came from, when that
+ * page is on this site. With `requireConsent` the landing page's touch is
+ * only stored once the CMP has answered; a visitor who moves on first leaves
+ * nothing stored, and the next page would seed a first touch without the
+ * code (main repo lead 41506, 2026-09-26). The referrer still carries it, so
+ * it is handed on. The page's own URL parameters win when present. MUST stay
+ * in sync with trackedLinkFromReferrer in the main repo's
+ * frontends/booking/src/boot/analytics.ts.
+ */
+const SHORT_LINK_CODE = /^[A-Za-z0-9]{4,8}$/;
+// Registrable domain, roughly: the last two labels, or three when the second
+// level is a short public suffix like co.uk / com.au, so two unrelated .co.uk
+// sites never count as the same site.
+function siteKey(hostname: string): string {
+    const parts = hostname.toLowerCase().split(".");
+    const second = parts[parts.length - 2] ?? "";
+    const top = parts[parts.length - 1] ?? "";
+    const keep =
+        parts.length >= 3 && second.length <= 3 && top.length === 2 ? 3 : 2;
+    return parts.slice(-keep).join(".");
+}
+export function trackedLinkFromReferrer(
+    referrer: string = typeof document === "undefined" ? "" : document.referrer,
+    hostname: string = typeof window === "undefined" ? "" : window.location.hostname
+): { s?: string } {
+    try {
+        if (!referrer) return {};
+        const url = new URL(referrer);
+        if (siteKey(url.hostname) !== siteKey(hostname)) return {};
+        const code = url.searchParams.get("s");
+        return code && SHORT_LINK_CODE.test(code) ? { s: code } : {};
+    } catch {
+        return {};
+    }
+}
+
 function captureCurrentPage(): Touch {
     const params: Record<string, string> = {};
     for (const [key, value] of new URL(
@@ -717,6 +761,7 @@ function captureCurrentPage(): Touch {
         params[key] = value;
     }
     return {
+        ...trackedLinkFromReferrer(),
         ...params,
         landing_page: window.location.origin + window.location.pathname,
         date_visited: new Date().toISOString(),
@@ -793,28 +838,57 @@ function withinWindow(history: Touch[], now: number): Touch[] {
 }
 
 /**
- * Registrable domain, roughly: the last two labels, or three when the second
- * level is a short public suffix like co.uk / com.au.
- * MUST stay in sync with frontends/booking/src/utilities/attribution.ts.
+ * Referrers the reports can name, the same hosts as lead_analytics_source() in
+ * the main repo's database. Any other referrer is reported as direct traffic,
+ * so letting it start a touch would replace a running campaign with "direct":
+ * payment providers, ID checks, and the customer's own main site when the
+ * booking pages live on another domain.
  */
-function siteKey(hostname: string): string {
-    const parts = hostname.toLowerCase().split(".");
-    const second = parts[parts.length - 2] ?? "";
-    const top = parts[parts.length - 1] ?? "";
-    const keep =
-        parts.length >= 3 && second.length <= 3 && top.length === 2 ? 3 : 2;
-    return parts.slice(-keep).join(".");
+const REFERRER_SOURCES: Array<[string, RegExp]> = [
+    ["google", /(^|\.)google\.[a-z.]+$|googlequicksearchbox/],
+    ["facebook", /(^|\.)(facebook|fb)\.com$/],
+    ["instagram", /(^|\.)instagram\.com$/],
+    ["bing", /(^|\.)bing\.com$/],
+    ["duckduckgo", /(^|\.)duckduckgo\.com$/],
+    ["chatgpt", /(^|\.)chatgpt\.com$/],
+    ["tiktok", /(^|\.)tiktok\.com$/],
+    ["snapchat", /(^|\.)snapchat\.com$/],
+    ["linkedin", /(^|\.)linkedin\.com$/],
+    ["pinterest", /(^|\.)pinterest\.[a-z.]+$/],
+    ["yahoo", /(^|\.)yahoo\.com$/],
+];
+// Webmail, sign-in, payment and debugging hosts of those same companies.
+const NOT_A_SOURCE =
+    /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
+
+/** Hostname of a touch's referrer, or "" when there is none. A regex rather
+ * than URL, which older browsers cannot split for android-app:// referrers. */
+function referrerHost(touch: Touch): string {
+    const match =
+        typeof touch.referrer === "string"
+            ? /^[a-z-]+:\/\/(?:www\.)?([^/:?#]+)/i.exec(touch.referrer)
+            : null;
+    return match ? match[1]!.toLowerCase() : "";
 }
 
-/** Site a touch's visitor came from, or "" for direct and same-site. */
-function referrerSite(touch: Touch): string {
-    try {
-        if (typeof touch.referrer !== "string" || !touch.referrer) return "";
-        const referrer = siteKey(new URL(touch.referrer).hostname);
-        return referrer === siteKey(window.location.hostname) ? "" : referrer;
-    } catch {
-        return "";
-    }
+/** The named source a touch's visitor came from, or "" (see above). */
+function referrerSource(touch: Touch): string {
+    const host = referrerHost(touch);
+    if (!host || NOT_A_SOURCE.test(host)) return "";
+    const known = REFERRER_SOURCES.filter(([, pattern]) => pattern.test(host))[0];
+    return known ? known[0] : "";
+}
+
+/**
+ * Whether this page view is a click on a tracked link (`?s=`) in an e-mail or
+ * SMS. Not when the visitor came from a page on this site: `s` is also
+ * WordPress' search parameter, and captureCurrentPage copies the code from the
+ * previous page's URL.
+ */
+function isTrackedArrival(touch: Touch): boolean {
+    if (typeof touch.s !== "string" || !touch.s) return false;
+    const host = referrerHost(touch);
+    return !host || siteKey(host) !== siteKey(window.location.hostname);
 }
 
 /** Latest `last_seen_at` across stored payloads, or null when none has one. */
@@ -832,11 +906,12 @@ function lastSeenOf(...payloads: Array<Touch | null | undefined>): string | null
 /**
  * Fold this page view into the history. The very first page view is always a
  * touch (direct and organic arrivals matter too). After that a new touch
- * starts on campaign parameters that differ from the latest touch, or on a
- * new visit (`newVisit`) arriving from another site the latest touch did not
- * come from, e.g. an organic Google search days after a Meta ad. Ordinary
- * navigation, mid-visit returns (payment providers) and direct returns never
- * displace the campaign that is running.
+ * starts on campaign parameters that differ from the latest touch, on a click
+ * on another tracked link (`?s=`), or on a new visit (`newVisit`) from a named
+ * source the latest touch did not come from, e.g. an organic Google search
+ * days after a Meta ad. Ordinary navigation, returns from payment providers
+ * and other unnamed sites, and direct returns never displace the campaign
+ * that is running.
  */
 function applyTouch(
     history: Touch[],
@@ -846,15 +921,17 @@ function applyTouch(
     if (history.length === 0) return [current];
     const latest = history[history.length - 1]!;
     const signature = touchSignature(current);
-    if (signature) {
-        return signature === touchSignature(latest)
-            ? history
-            : capHistory([...history, current]);
+    const latestSignature = touchSignature(latest);
+    if (
+        (signature && signature !== latestSignature) ||
+        (isTrackedArrival(current) && current.s !== latest.s)
+    ) {
+        return capHistory([...history, current]);
     }
-    if (!newVisit) return history;
-    const referrer = referrerSite(current);
-    if (!referrer) return history;
-    if (!touchSignature(latest) && referrer === referrerSite(latest)) {
+    if (signature || !newVisit) return history;
+    const source = referrerSource(current);
+    if (!source) return history;
+    if (!latestSignature && !latest.s && source === referrerSource(latest)) {
         return history;
     }
     return capHistory([...history, current]);
