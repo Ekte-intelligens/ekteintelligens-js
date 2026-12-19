@@ -134,6 +134,26 @@ describe("attribution history across visits", () => {
         expect(history()).toHaveLength(2);
     });
 
+    it("keeps every source of a long ad journey across browser sessions", () => {
+        const clickId = (n: number) => `IwAR${n}` + "x".repeat(150);
+        const extras = "&lang=nb&room=" + "y".repeat(120);
+        for (let n = 0; n < 4; n++) {
+            closeBrowser();
+            visit(
+                `/?fbclid=${clickId(n)}&utm_source=facebook&utm_campaign=c${n}${extras}`,
+                "https://l.facebook.com/l.php?u=" + "z".repeat(400),
+                START + n * DAY
+            );
+        }
+        closeBrowser();
+        visit("/", "", START + 6 * DAY);
+
+        const touches = history();
+        expect(touches).toHaveLength(4);
+        expect(touches.map((t) => t.utm_campaign)).toEqual(["c0", "c1", "c2", "c3"]);
+        expect(touches[0]!.fbclid).toBe(clickId(0));
+    });
+
     it("remembers a refusal after the browser closes, until the visitor accepts", () => {
         const written: string[] = [];
         const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;

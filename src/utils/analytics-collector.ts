@@ -343,32 +343,52 @@ function readInsightsCookieMap(): Record<string, unknown> {
     return merged;
 }
 
+// What a touch keeps when the cookie is over its budget: the campaign
+// parameters (never shortened: they identify the touch when histories are
+// merged), the tracked-link code, the time, and the two URLs cut short. Other
+// query parameters are dropped.
+const COOKIE_URL_KEYS = ["landing_page", "referrer"];
+const MAX_COOKIE_URL_LENGTH = 150;
+
+function slimTouch(touch: Touch): Touch {
+    const slim: Touch = {};
+    for (const key of CAMPAIGN_PARAMS.concat(["s", "platform", "date_visited"])) {
+        if (touch[key] !== undefined) slim[key] = touch[key];
+    }
+    for (const key of COOKIE_URL_KEYS) {
+        const value = touch[key];
+        if (value === undefined) continue;
+        slim[key] =
+            typeof value === "string"
+                ? value.slice(0, MAX_COOKIE_URL_LENGTH)
+                : value;
+    }
+    return slim;
+}
+
 /**
  * Persist the payload to the cross-subdomain cookie, overwriting what is
  * there — the merged payload always contains the cookie's own history, so it
- * is never a downgrade. Drops the oldest middle touches when the value would
- * exceed the cookie budget; the acquiring touch and the current one are the
- * last things to go, and sessionStorage still holds the full history. Lives
- * for the attribution window after the latest page view.
+ * is never a downgrade. Lives for the attribution window after the latest
+ * page view, so it is the only copy a later browser session has.
+ *
+ * When the value would exceed the cookie budget (long click ids add up over
+ * several ad visits), every touch is slimmed first, so no source is lost;
+ * only then are the oldest middle touches dropped. The acquiring touch and
+ * the current one are the last things to go, and sessionStorage still holds
+ * the full history for this session.
  */
 function writeAnalyticsCookie(payload: Record<string, unknown>): void {
     const maxAge = ATTRIBUTION_WINDOW_MS / 1000;
     const write = (value: Record<string, unknown>) =>
         writeCookieValue(ANALYTICS_COOKIE_NAME, value, maxAge);
     if (write(payload)) return;
-    const history = historyOf(payload);
     const lastSeenAt = lastSeenOf(payload);
+    const history = historyOf(payload).map(slimTouch);
+    if (write(composePayload(history, lastSeenAt))) return;
     for (let keep = history.length - 1; keep >= 2; keep--) {
         const trimmed = [history[0]!, ...history.slice(-(keep - 1))];
         if (write(composePayload(trimmed, lastSeenAt))) return;
-    }
-    if (history.length > 1) {
-        write(
-            composePayload(
-                [history[0]!, history[history.length - 1]!],
-                lastSeenAt
-            )
-        );
     }
 }
 
