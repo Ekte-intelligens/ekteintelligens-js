@@ -16,8 +16,10 @@
  * payload is persisted to an `ei_analytics` cookie on the widest parent domain
  * that accepts one (or `cookieDomain` from the SDK options), so a booking page
  * on booking.site.com opened in a new tab can seed its own payload from the
- * cookie. The cookie lives for the attribution window after the latest page
- * view, so the history survives the browser closing, and never carries
+ * cookie. Without a recorded acceptance it is a session cookie; once the
+ * visitor has accepted (see hasStorageConsent) it lives for the attribution
+ * window after the latest page view, so the history survives the browser
+ * closing. It never carries
  * `enhanced_insights` (size, and the visit history is per-origin by design).
  *
  * Consent: capture always happens into plain memory (reading location/referrer
@@ -76,6 +78,15 @@ export interface AnalyticsCollectorOptions {
  * first, then this origin's time_per_page map.
  */
 export declare function updateInsightsSummaryCookie(): void;
+/**
+ * Whether the visitor has accepted storage for statistics or marketing, which
+ * is what lets the attribution cookie outlive the browser session. The consent
+ * tool's current answer decides; without one, an acceptance recorded earlier
+ * on this device does (sdk.setConsent(true), or a tool that answered on
+ * another page). No answer at all means no: the cookie is then a session
+ * cookie, as it always was.
+ */
+export declare function hasStorageConsent(): boolean;
 /**
  * Effective consent for anything that stores analytics on the device or
  * attaches it to uploads. True unless `requireConsent` is set and consent has
