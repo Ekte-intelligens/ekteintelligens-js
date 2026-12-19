@@ -16,8 +16,10 @@
  * payload is persisted to an `ei_analytics` cookie on the widest parent domain
  * that accepts one (or `cookieDomain` from the SDK options), so a booking page
  * on booking.site.com opened in a new tab can seed its own payload from the
- * cookie. The cookie lives for the attribution window after the latest page
- * view, so the history survives the browser closing, and never carries
+ * cookie. Without a recorded acceptance it is a session cookie; once the
+ * visitor has accepted (see hasStorageConsent) it lives for the attribution
+ * window after the latest page view, so the history survives the browser
+ * closing. It never carries
  * `enhanced_insights` (size, and the visit history is per-origin by design).
  *
  * Consent: capture always happens into plain memory (reading location/referrer
@@ -31,14 +33,16 @@ const ANALYTICS_STORAGE_KEY = "assistantAnalyticsPayload";
 const INSIGHTS_STORAGE_KEY = "ei_enhanced_insights";
 const ANALYTICS_COOKIE_NAME = "ei_analytics";
 const INSIGHTS_COOKIE_NAME = "ei_insights";
-// Durable "the visitor said no" marker. Revoking used to only *delete* the
-// stored payload, which left nothing behind to distinguish "never consented"
-// from "consent withdrawn" — so the booking widget's boot (which shares the
-// `assistantAnalyticsPayload` key and has no CMP of its own) re-created the
-// payload on the very next page load and the revoke never stuck. Written on
-// the same domain as the data it gates so it travels with it across
-// subdomains, and session-lifetime like the rest: a CMP that is still present
-// re-signals on the next load anyway.
+// The visitor's answer about storage, on the same domain as the data it gates
+// so it travels with it across subdomains.
+//   "0": refused. Revoking used to only *delete* the stored payload, which left
+//        nothing behind to distinguish "never consented" from "consent
+//        withdrawn" — so the booking widget's boot (which shares the
+//        `assistantAnalyticsPayload` key and has no CMP of its own) re-created
+//        the payload on the very next page load and the revoke never stuck.
+//   "1": accepted. Lets the attribution cookie outlive the browser session.
+// No cookie means no answer: stored by default (unless `requireConsent`), for
+// the browser session only.
 // MUST stay in sync with frontends/booking/src/utilities/analyticsCookie.ts.
 const CONSENT_DENIED_COOKIE_NAME = "ei_analytics_consent";
 
@@ -64,14 +68,15 @@ const MAX_PAGES = 100;
 // fill the rest, so a long journey drops its middle rather than either end.
 const MAX_TOUCHES = 8;
 
-// Attribution lookback: touches older than this are dropped, and the
-// ei_analytics cookie lives this long after the latest page view, so a visitor
-// who clicks an ad and books days later in a new browser session keeps the ad.
+// Attribution lookback: touches older than this are dropped, and once the
+// visitor has accepted storage the ei_analytics cookie lives this long after
+// the latest page view, so a visitor who clicks an ad and books days later in
+// a new browser session keeps the ad.
 // MUST stay in sync with frontends/booking/src/utilities/attribution.ts.
 const ATTRIBUTION_WINDOW_DAYS = 30;
 const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-// How long a refusal is remembered, unless the visitor accepts later. Longer
+// How long an answer is remembered, unless the visitor changes it. Longer
 // than the attribution window, so a refusal never expires before the tracking
 // it stops.
 const CONSENT_DENIED_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
@@ -191,6 +196,7 @@ let options: AnalyticsCollectorOptions = {};
 let memoryPayload: Record<string, unknown> | null = null;
 let consentGranted = true;
 let cmpListenersAttached = false;
+let lifetimeListenersAttached = false;
 let resolvedCookieDomain: string | null | undefined; // undefined = not probed yet
 const consentListeners: Array<(granted: boolean) => void> = [];
 
@@ -369,8 +375,9 @@ function slimTouch(touch: Touch): Touch {
 /**
  * Persist the payload to the cross-subdomain cookie, overwriting what is
  * there — the merged payload always contains the cookie's own history, so it
- * is never a downgrade. Lives for the attribution window after the latest
- * page view, so it is the only copy a later browser session has.
+ * is never a downgrade. With the visitor's acceptance it lives for the
+ * attribution window after the latest page view, and is then the only copy a
+ * later browser session has.
  *
  * When the value would exceed the cookie budget (long click ids add up over
  * several ad visits), every touch is slimmed first, so no source is lost;
@@ -379,7 +386,10 @@ function slimTouch(touch: Touch): Touch {
  * the full history for this session.
  */
 function writeAnalyticsCookie(payload: Record<string, unknown>): void {
-    const maxAge = ATTRIBUTION_WINDOW_MS / 1000;
+    // Session lifetime until the visitor has accepted storage.
+    const maxAge = hasStorageConsent()
+        ? ATTRIBUTION_WINDOW_MS / 1000
+        : undefined;
     const write = (value: Record<string, unknown>) =>
         writeCookieValue(ANALYTICS_COOKIE_NAME, value, maxAge);
     if (write(payload)) return;
@@ -628,6 +638,116 @@ function cmpConsentState(): boolean | null {
     return null;
 }
 
+/**
+ * Google Consent Mode: the visitor's answer as the page's consent tool
+ * reported it with gtag('consent', 'update', ...). Covers tools without an
+ * API of their own here (Cookie Information, CookieYes, Complianz, ...).
+ * Defaults are not an answer, so only updates count. Null when there is none.
+ */
+function consentModeState(): boolean | null {
+    try {
+        const layer = (window as any).dataLayer;
+        if (!layer || typeof layer.length !== "number") return null;
+        let analytics: unknown;
+        let ads: unknown;
+        let answered = false;
+        for (let i = 0; i < layer.length; i++) {
+            const entry = layer[i];
+            if (!entry || entry[0] !== "consent" || entry[1] !== "update") {
+                continue;
+            }
+            const update = entry[2];
+            if (!update || typeof update !== "object") continue;
+            if (update.analytics_storage !== undefined) {
+                analytics = update.analytics_storage;
+                answered = true;
+            }
+            if (update.ad_storage !== undefined) {
+                ads = update.ad_storage;
+                answered = true;
+            }
+        }
+        if (!answered) return null;
+        return analytics === "granted" || ads === "granted";
+    } catch {
+        return null;
+    }
+}
+
+/** The consent tool's current answer for statistics or marketing storage. */
+function detectedConsent(): boolean | null {
+    const cmp = cmpConsentState();
+    return cmp !== null ? cmp : consentModeState();
+}
+
+/**
+ * Whether the visitor has accepted storage for statistics or marketing, which
+ * is what lets the attribution cookie outlive the browser session. The consent
+ * tool's current answer decides; without one, an acceptance recorded earlier
+ * on this device does (sdk.setConsent(true), or a tool that answered on
+ * another page). No answer at all means no: the cookie is then a session
+ * cookie, as it always was.
+ */
+export function hasStorageConsent(): boolean {
+    if (isAnalyticsConsentDenied()) return false;
+    const detected = detectedConsent();
+    if (detected !== null) return detected;
+    return readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("1") !== -1;
+}
+
+/** Record the acceptance where the booking widget and later pages see it. */
+function rememberAcceptance(): void {
+    clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+    writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 1, CONSENT_DENIED_MAX_AGE_SECONDS);
+}
+
+/**
+ * Bring the recorded acceptance and the attribution cookie's lifetime in line
+ * with the consent tool's current answer. A refusal seen here only takes the
+ * cookie back to session lifetime: whether anything is stored at all stays
+ * with `requireConsent` and setAnalyticsConsent.
+ */
+function syncAttributionLifetime(): void {
+    try {
+        if (isAnalyticsConsentDenied()) return;
+        const detected = detectedConsent();
+        const recorded =
+            readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("1") !== -1;
+        if (detected === true && !recorded) rememberAcceptance();
+        else if (detected === false && recorded) {
+            clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+        }
+        if (isAnalyticsConsentGranted()) persistAnalyticsPayload();
+    } catch {
+        /* attribution is best-effort */
+    }
+}
+
+/**
+ * Consent tools usually answer after this script has booted, so the lifetime
+ * is checked again on their events, once the page has loaded, and shortly
+ * after boot (Consent Mode has no event to listen for).
+ */
+function attachLifetimeListeners(): void {
+    if (lifetimeListenersAttached || typeof window === "undefined") return;
+    lifetimeListenersAttached = true;
+    try {
+        for (const name of [
+            "CookiebotOnConsentReady",
+            "CookiebotOnAccept",
+            "CookiebotOnDecline",
+            "OneTrustGroupsUpdated",
+            "CookieInformationConsentGiven",
+            "load",
+        ]) {
+            window.addEventListener(name, syncAttributionLifetime);
+        }
+        setTimeout(syncAttributionLifetime, 2000);
+    } catch {
+        /* the next page view checks again */
+    }
+}
+
 function attachCmpListeners(): void {
     if (cmpListenersAttached || typeof window === "undefined") return;
     cmpListenersAttached = true;
@@ -702,7 +822,7 @@ export function setAnalyticsConsent(granted: boolean): void {
     const changed = granted !== consentGranted;
     consentGranted = granted;
     if (granted) {
-        clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+        rememberAcceptance();
         persistAnalyticsPayload();
     } else {
         // Marker first: every other consumer of these cookies keys off it, and
@@ -1070,8 +1190,9 @@ export function ensureAnalyticsPayload(
             }
         } else {
             consentGranted = true;
-            persistAnalyticsPayload();
+            syncAttributionLifetime();
         }
+        attachLifetimeListeners();
     } catch {
         /* privacy mode / quota — attribution is best-effort */
     }

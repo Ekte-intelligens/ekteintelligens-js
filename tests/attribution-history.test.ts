@@ -1,5 +1,6 @@
 import {
     ensureAnalyticsPayload,
+    hasStorageConsent,
     isAnalyticsConsentDenied,
     setAnalyticsConsent,
 } from "../src/utils/analytics-collector";
@@ -17,8 +18,34 @@ const visit = (path: string, referrer: string, at: number) => {
     ensureAnalyticsPayload();
 };
 
-/** A new browser session: the tab's storage is gone, cookies remain. */
-const closeBrowser = () => sessionStorage.clear();
+// jsdom keeps session cookies for ever, so writes are tracked here to tell
+// which cookies a browser would drop when it closes.
+const cookieProperty = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+const sessionCookies = new Set<string>();
+const written: string[] = [];
+Object.defineProperty(document, "cookie", {
+    configurable: true,
+    get: () => cookieProperty.get!.call(document),
+    set: (value: string) => {
+        written.push(value);
+        const name = value.split("=")[0]!;
+        if (/max-age=|expires=/i.test(value)) sessionCookies.delete(name);
+        else sessionCookies.add(name);
+        cookieProperty.set!.call(document, value);
+    },
+});
+const dropCookie = (name: string) =>
+    cookieProperty.set!.call(
+        document,
+        `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`
+    );
+
+/** A new browser session: the tab's storage and the session cookies are gone. */
+const closeBrowser = () => {
+    sessionStorage.clear();
+    sessionCookies.forEach(dropCookie);
+    sessionCookies.clear();
+};
 
 const history = (): Record<string, unknown>[] => {
     const raw = sessionStorage.getItem("assistantAnalyticsPayload");
@@ -29,7 +56,13 @@ describe("attribution history across visits", () => {
     beforeEach(() => {
         jest.useFakeTimers();
         sessionStorage.clear();
-        document.cookie = "ei_analytics=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        ["ei_analytics", "ei_analytics_consent"].forEach(dropCookie);
+        sessionCookies.clear();
+        written.length = 0;
+        delete (window as any).Cookiebot;
+        delete (window as any).dataLayer;
+        // The visitor has accepted storage: the history may outlive the session.
+        document.cookie = "ei_analytics_consent=1; path=/; max-age=15552000";
     });
 
     afterEach(() => {
@@ -155,30 +188,119 @@ describe("attribution history across visits", () => {
     });
 
     it("remembers a refusal after the browser closes, until the visitor accepts", () => {
-        const written: string[] = [];
-        const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
-        const spy = jest
-            .spyOn(document, "cookie", "set")
-            .mockImplementation((value) => {
-                written.push(value);
-                cookie.set!.call(document, value);
-            });
-        try {
-            visit("/?gclid=g1", "https://www.google.com/", START);
-            setAnalyticsConsent(false);
-            const marker = written.filter((c) => c.indexOf("ei_analytics_consent=0") === 0)[0]!;
-            const maxAge = Number(/max-age=(\d+)/.exec(marker)![1]);
-            expect(maxAge * 1000).toBeGreaterThan(30 * DAY);
-            expect(isAnalyticsConsentDenied()).toBe(true);
+        visit("/?gclid=g1", "https://www.google.com/", START);
+        setAnalyticsConsent(false);
+        const marker = written.filter((c) => c.indexOf("ei_analytics_consent=0") === 0)[0]!;
+        const maxAge = Number(/max-age=(\d+)/.exec(marker)![1]);
+        expect(maxAge * 1000).toBeGreaterThan(30 * DAY);
 
-            visit("/", "", START + DAY);
-            expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+        closeBrowser();
+        expect(isAnalyticsConsentDenied()).toBe(true);
+        visit("/", "", START + DAY);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
 
-            setAnalyticsConsent(true);
-            expect(isAnalyticsConsentDenied()).toBe(false);
-            expect(history()).toHaveLength(1);
-        } finally {
-            spy.mockRestore();
-        }
+        setAnalyticsConsent(true);
+        expect(isAnalyticsConsentDenied()).toBe(false);
+        expect(history()).toHaveLength(1);
+    });
+});
+
+describe("how long the attribution is kept", () => {
+    const acceptWithCookiebot = (statistics: boolean) => {
+        (window as any).Cookiebot = {
+            hasResponse: true,
+            consent: { statistics, marketing: false },
+        };
+    };
+    const lastAnalyticsWrite = () =>
+        written.filter((c) => c.indexOf("ei_analytics=") === 0).pop()!;
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        sessionStorage.clear();
+        ["ei_analytics", "ei_analytics_consent"].forEach(dropCookie);
+        sessionCookies.clear();
+        written.length = 0;
+        delete (window as any).Cookiebot;
+        delete (window as any).dataLayer;
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it("is a session cookie without an answer: a later session starts over", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+        expect(lastAnalyticsWrite()).not.toMatch(/max-age/);
+        expect(hasStorageConsent()).toBe(false);
+
+        closeBrowser();
+        visit("/hytter", "https://www.google.com/", START + 3 * DAY);
+
+        const touches = history();
+        expect(touches).toHaveLength(1);
+        expect(touches[0]!.fbclid).toBeUndefined();
+    });
+
+    it("still collects multiple touches within the session without an answer", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+        visit("/?utm_source=nyhetsbrev", "", START + 60 * 1000);
+
+        expect(history()).toHaveLength(2);
+    });
+
+    it("lasts 30 days once the consent tool reports an acceptance", () => {
+        acceptWithCookiebot(true);
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+        expect(lastAnalyticsWrite()).toMatch(/max-age=2592000/);
+
+        // A page without the consent tool loaded yet still knows.
+        delete (window as any).Cookiebot;
+        closeBrowser();
+        visit("/hytter", "https://www.google.com/", START + 3 * DAY);
+
+        expect(history()).toHaveLength(2);
+    });
+
+    it("reads an acceptance from Google Consent Mode, but not its defaults", () => {
+        const gtag = function (..._args: unknown[]) {
+            // eslint-disable-next-line prefer-rest-params
+            (window as any).dataLayer.push(arguments);
+        };
+        (window as any).dataLayer = [];
+        gtag("consent", "default", { analytics_storage: "granted" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+        expect(lastAnalyticsWrite()).not.toMatch(/max-age/);
+
+        gtag("consent", "update", { analytics_storage: "granted", ad_storage: "denied" });
+        visit("/hytter", "http://localhost/", START + 60 * 1000);
+        expect(lastAnalyticsWrite()).toMatch(/max-age=2592000/);
+    });
+
+    it("picks up an answer given after the page booted", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+        expect(lastAnalyticsWrite()).not.toMatch(/max-age/);
+
+        acceptWithCookiebot(true);
+        window.dispatchEvent(new Event("CookiebotOnAccept"));
+
+        expect(lastAnalyticsWrite()).toMatch(/max-age=2592000/);
+    });
+
+    it("goes back to a session cookie when the acceptance is withdrawn", () => {
+        acceptWithCookiebot(true);
+        visit("/?fbclid=abc", "https://l.facebook.com/", START);
+
+        acceptWithCookiebot(false);
+        visit("/hytter", "http://localhost/", START + 60 * 1000);
+
+        expect(lastAnalyticsWrite()).not.toMatch(/max-age/);
+        expect(document.cookie).not.toMatch(/ei_analytics_consent=/);
+        // Not a refusal of storage as such: the session's history is kept.
+        expect(history()).toHaveLength(1);
+
+        closeBrowser();
+        visit("/", "", START + DAY);
+        expect(history()[0]!.fbclid).toBeUndefined();
     });
 });
