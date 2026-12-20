@@ -5,7 +5,6 @@ import { EnhancedInsightsTool } from './tools/enhanced-insights';
 import { LinkTrackingTool } from './tools/link-tracking';
 import { CartRestoreTool } from './tools/cart-restore';
 import { SearchEmailTool } from './tools/search-email';
-
 export declare class EkteIntelligensSDK {
     private options;
     private tools;

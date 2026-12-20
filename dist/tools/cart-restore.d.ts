@@ -1,5 +1,4 @@
 import { CartRestoreOutcome, SDKOptions } from '../types';
-
 /**
  * Rebuilds an expired BookVisit cart when the visitor returns through an
  * abandoned-cart link (`?s=<id_short_encoded>&rt=<restore_token>`).

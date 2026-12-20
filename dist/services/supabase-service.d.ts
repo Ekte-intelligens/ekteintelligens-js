@@ -1,5 +1,4 @@
 import { CheckoutCampaign, CartSessionPayload, CartSessionResponse, CartRestoreOutcome, CartRestoreSpec, OrganizationPipelineCampaign, OrganizationPipelinePayload } from '../types';
-
 export declare class SupabaseService {
     /**
      * Campaign reads shared by every tool on the page, so each tool that

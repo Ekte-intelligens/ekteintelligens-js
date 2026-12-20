@@ -1,5 +1,4 @@
 import { SDKOptions } from '../types';
-
 /**
  * Adds an email field to BookVisit's search box, between the guest picker
  * and the "I have a code" / "Search" row, styled like the guest picker. The

@@ -1,5 +1,4 @@
 import { SDKOptions } from '../types';
-
 export declare class AbandonedCartTool {
     private options;
     private supabaseService;

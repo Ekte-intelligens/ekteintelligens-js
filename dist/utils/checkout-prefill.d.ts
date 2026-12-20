@@ -1,5 +1,4 @@
 import { CheckoutContact } from '../types';
-
 /**
  * Fills saved contact details into a checkout form that renders after page
  * load. BookVisit's app renders its form a few seconds in and then resets
