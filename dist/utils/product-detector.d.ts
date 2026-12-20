@@ -1,5 +1,4 @@
 import { ProductMapping } from '../types';
-
 export interface DetectedProduct {
     id?: string;
     name?: string;

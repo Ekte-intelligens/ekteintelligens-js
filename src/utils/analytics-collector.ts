@@ -9,14 +9,17 @@
  *
  * Payload: every URL query param verbatim (utm_*, gclid, ttclid, ...) plus
  * `landing_page` (origin + pathname), `date_visited` (ISO timestamp) and
- * `referrer`. First touch wins — it is captured once per browser session and
- * never overwritten.
+ * `referrer`, per touch, under `attribution_history` (see applyTouch for what
+ * starts a touch). Touches older than the attribution window are dropped.
  *
  * Cross-subdomain handoff: alongside sessionStorage (per-origin, per-tab) the
  * payload is persisted to an `ei_analytics` cookie on the widest parent domain
  * that accepts one (or `cookieDomain` from the SDK options), so a booking page
  * on booking.site.com opened in a new tab can seed its own payload from the
- * cookie. The cookie is session-lifetime, first-touch-wins, and never carries
+ * cookie. Without a recorded acceptance it is a session cookie; once the
+ * visitor has accepted (see hasStorageConsent) it lives for the attribution
+ * window after the latest page view, so the history survives the browser
+ * closing. It never carries
  * `enhanced_insights` (size, and the visit history is per-origin by design).
  *
  * Consent: capture always happens into plain memory (reading location/referrer
@@ -30,14 +33,16 @@ const ANALYTICS_STORAGE_KEY = "assistantAnalyticsPayload";
 const INSIGHTS_STORAGE_KEY = "ei_enhanced_insights";
 const ANALYTICS_COOKIE_NAME = "ei_analytics";
 const INSIGHTS_COOKIE_NAME = "ei_insights";
-// Durable "the visitor said no" marker. Revoking used to only *delete* the
-// stored payload, which left nothing behind to distinguish "never consented"
-// from "consent withdrawn" — so the booking widget's boot (which shares the
-// `assistantAnalyticsPayload` key and has no CMP of its own) re-created the
-// payload on the very next page load and the revoke never stuck. Written on
-// the same domain as the data it gates so it travels with it across
-// subdomains, and session-lifetime like the rest: a CMP that is still present
-// re-signals on the next load anyway.
+// The visitor's answer about storage, on the same domain as the data it gates
+// so it travels with it across subdomains.
+//   "0": refused. Revoking used to only *delete* the stored payload, which left
+//        nothing behind to distinguish "never consented" from "consent
+//        withdrawn" — so the booking widget's boot (which shares the
+//        `assistantAnalyticsPayload` key and has no CMP of its own) re-created
+//        the payload on the very next page load and the revoke never stuck.
+//   "1": accepted. Lets the attribution cookie outlive the browser session.
+// No cookie means no answer: stored by default (unless `requireConsent`), for
+// the browser session only.
 // MUST stay in sync with frontends/booking/src/utilities/analyticsCookie.ts.
 const CONSENT_DENIED_COOKIE_NAME = "ei_analytics_consent";
 
@@ -63,6 +68,19 @@ const MAX_PAGES = 100;
 // fill the rest, so a long journey drops its middle rather than either end.
 const MAX_TOUCHES = 8;
 
+// Attribution lookback: touches older than this are dropped, and once the
+// visitor has accepted storage the ei_analytics cookie lives this long after
+// the latest page view, so a visitor who clicks an ad and books days later in
+// a new browser session keeps the ad.
+// MUST stay in sync with frontends/booking/src/utilities/attribution.ts.
+const ATTRIBUTION_WINDOW_DAYS = 30;
+const ATTRIBUTION_WINDOW_MS = ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
+// How long an answer is remembered, unless the visitor changes it. Longer
+// than the attribution window, so a refusal never expires before the tracking
+// it stops.
+const CONSENT_DENIED_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+
 // Parameters that mark a URL as a new campaign touch. Anything else in the
 // query string (paging, filters, session ids) is still captured on the touch
 // it arrived with, but does not by itself start a new one.
@@ -80,6 +98,7 @@ const DERIVED_KEYS = [
     "attribution_history", "touch_count", "first_utm_source",
     "first_utm_medium", "first_utm_campaign", "first_landing_page",
     "first_referrer", "first_date_visited", "enhanced_insights",
+    "last_seen_at",
 ];
 
 interface PageVisit {
@@ -177,6 +196,7 @@ let options: AnalyticsCollectorOptions = {};
 let memoryPayload: Record<string, unknown> | null = null;
 let consentGranted = true;
 let cmpListenersAttached = false;
+let lifetimeListenersAttached = false;
 let resolvedCookieDomain: string | null | undefined; // undefined = not probed yet
 const consentListeners: Array<(granted: boolean) => void> = [];
 
@@ -243,20 +263,24 @@ function resolveCookieDomain(): string | null {
     return resolvedCookieDomain;
 }
 
-/** Session cookie on the resolved parent domain; false when the encoded value
- * would blow the size budget (caller may shrink and retry). */
-function writeCookieValue(name: string, payload: unknown): boolean {
+/** Cookie on the resolved parent domain; false when the encoded value would
+ * blow the size budget (caller may shrink and retry). Session-lifetime unless
+ * `maxAgeSeconds` is given. */
+function writeCookieValue(
+    name: string,
+    payload: unknown,
+    maxAgeSeconds?: number
+): boolean {
     try {
         const value = encodeURIComponent(JSON.stringify(payload));
         if (value.length > MAX_COOKIE_VALUE_LENGTH) return false;
         const domain = resolveCookieDomain();
         const secure =
             window.location.protocol === "https:" ? "; Secure" : "";
-        // Session cookie on purpose: same lifetime story as sessionStorage,
-        // and the least alarming classification in a consent scanner.
         document.cookie =
             `${name}=${value}` +
             (domain ? `; domain=.${domain}` : "") +
+            (maxAgeSeconds ? `; max-age=${maxAgeSeconds}` : "") +
             `; path=/; SameSite=Lax${secure}`;
         return true;
     } catch {
@@ -267,10 +291,11 @@ function writeCookieValue(name: string, payload: unknown): boolean {
 function clearCookieValue(name: string): void {
     try {
         const domain = resolveCookieDomain();
-        document.cookie =
-            `${name}=` +
-            (domain ? `; domain=.${domain}` : "") +
-            "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        const expired = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        // A host-only copy too: these cookies outlive the session, and a
+        // leftover refusal would otherwise keep blocking after an accept.
+        document.cookie = `${name}=${expired}`;
+        if (domain) document.cookie = `${name}=; domain=.${domain}${expired}`;
     } catch {
         /* ignore */
     }
@@ -324,29 +349,56 @@ function readInsightsCookieMap(): Record<string, unknown> {
     return merged;
 }
 
+// What a touch keeps when the cookie is over its budget: the campaign
+// parameters (never shortened: they identify the touch when histories are
+// merged), the tracked-link code, the time, and the two URLs cut short. Other
+// query parameters are dropped.
+const COOKIE_URL_KEYS = ["landing_page", "referrer"];
+const MAX_COOKIE_URL_LENGTH = 150;
+
+function slimTouch(touch: Touch): Touch {
+    const slim: Touch = {};
+    for (const key of CAMPAIGN_PARAMS.concat(["s", "platform", "date_visited"])) {
+        if (touch[key] !== undefined) slim[key] = touch[key];
+    }
+    for (const key of COOKIE_URL_KEYS) {
+        const value = touch[key];
+        if (value === undefined) continue;
+        slim[key] =
+            typeof value === "string"
+                ? value.slice(0, MAX_COOKIE_URL_LENGTH)
+                : value;
+    }
+    return slim;
+}
+
 /**
  * Persist the payload to the cross-subdomain cookie, overwriting what is
  * there — the merged payload always contains the cookie's own history, so it
- * is never a downgrade. Drops the oldest middle touches when the value would
- * exceed the cookie budget; the acquiring touch and the current one are the
- * last things to go, and sessionStorage still holds the full history.
+ * is never a downgrade. With the visitor's acceptance it lives for the
+ * attribution window after the latest page view, and is then the only copy a
+ * later browser session has.
+ *
+ * When the value would exceed the cookie budget (long click ids add up over
+ * several ad visits), every touch is slimmed first, so no source is lost;
+ * only then are the oldest middle touches dropped. The acquiring touch and
+ * the current one are the last things to go, and sessionStorage still holds
+ * the full history for this session.
  */
 function writeAnalyticsCookie(payload: Record<string, unknown>): void {
-    if (writeCookieValue(ANALYTICS_COOKIE_NAME, payload)) return;
-    const history = historyOf(payload);
+    // Session lifetime until the visitor has accepted storage.
+    const maxAge = hasStorageConsent()
+        ? ATTRIBUTION_WINDOW_MS / 1000
+        : undefined;
+    const write = (value: Record<string, unknown>) =>
+        writeCookieValue(ANALYTICS_COOKIE_NAME, value, maxAge);
+    if (write(payload)) return;
+    const lastSeenAt = lastSeenOf(payload);
+    const history = historyOf(payload).map(slimTouch);
+    if (write(composePayload(history, lastSeenAt))) return;
     for (let keep = history.length - 1; keep >= 2; keep--) {
         const trimmed = [history[0]!, ...history.slice(-(keep - 1))];
-        if (
-            writeCookieValue(ANALYTICS_COOKIE_NAME, composePayload(trimmed))
-        ) {
-            return;
-        }
-    }
-    if (history.length > 1) {
-        writeCookieValue(
-            ANALYTICS_COOKIE_NAME,
-            composePayload([history[0]!, history[history.length - 1]!])
-        );
+        if (write(composePayload(trimmed, lastSeenAt))) return;
     }
 }
 
@@ -586,6 +638,116 @@ function cmpConsentState(): boolean | null {
     return null;
 }
 
+/**
+ * Google Consent Mode: the visitor's answer as the page's consent tool
+ * reported it with gtag('consent', 'update', ...). Covers tools without an
+ * API of their own here (Cookie Information, CookieYes, Complianz, ...).
+ * Defaults are not an answer, so only updates count. Null when there is none.
+ */
+function consentModeState(): boolean | null {
+    try {
+        const layer = (window as any).dataLayer;
+        if (!layer || typeof layer.length !== "number") return null;
+        let analytics: unknown;
+        let ads: unknown;
+        let answered = false;
+        for (let i = 0; i < layer.length; i++) {
+            const entry = layer[i];
+            if (!entry || entry[0] !== "consent" || entry[1] !== "update") {
+                continue;
+            }
+            const update = entry[2];
+            if (!update || typeof update !== "object") continue;
+            if (update.analytics_storage !== undefined) {
+                analytics = update.analytics_storage;
+                answered = true;
+            }
+            if (update.ad_storage !== undefined) {
+                ads = update.ad_storage;
+                answered = true;
+            }
+        }
+        if (!answered) return null;
+        return analytics === "granted" || ads === "granted";
+    } catch {
+        return null;
+    }
+}
+
+/** The consent tool's current answer for statistics or marketing storage. */
+function detectedConsent(): boolean | null {
+    const cmp = cmpConsentState();
+    return cmp !== null ? cmp : consentModeState();
+}
+
+/**
+ * Whether the visitor has accepted storage for statistics or marketing, which
+ * is what lets the attribution cookie outlive the browser session. The consent
+ * tool's current answer decides; without one, an acceptance recorded earlier
+ * on this device does (sdk.setConsent(true), or a tool that answered on
+ * another page). No answer at all means no: the cookie is then a session
+ * cookie, as it always was.
+ */
+export function hasStorageConsent(): boolean {
+    if (isAnalyticsConsentDenied()) return false;
+    const detected = detectedConsent();
+    if (detected !== null) return detected;
+    return readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("1") !== -1;
+}
+
+/** Record the acceptance where the booking widget and later pages see it. */
+function rememberAcceptance(): void {
+    clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+    writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 1, CONSENT_DENIED_MAX_AGE_SECONDS);
+}
+
+/**
+ * Bring the recorded acceptance and the attribution cookie's lifetime in line
+ * with the consent tool's current answer. A refusal seen here only takes the
+ * cookie back to session lifetime: whether anything is stored at all stays
+ * with `requireConsent` and setAnalyticsConsent.
+ */
+function syncAttributionLifetime(): void {
+    try {
+        if (isAnalyticsConsentDenied()) return;
+        const detected = detectedConsent();
+        const recorded =
+            readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("1") !== -1;
+        if (detected === true && !recorded) rememberAcceptance();
+        else if (detected === false && recorded) {
+            clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+        }
+        if (isAnalyticsConsentGranted()) persistAnalyticsPayload();
+    } catch {
+        /* attribution is best-effort */
+    }
+}
+
+/**
+ * Consent tools usually answer after this script has booted, so the lifetime
+ * is checked again on their events, once the page has loaded, and shortly
+ * after boot (Consent Mode has no event to listen for).
+ */
+function attachLifetimeListeners(): void {
+    if (lifetimeListenersAttached || typeof window === "undefined") return;
+    lifetimeListenersAttached = true;
+    try {
+        for (const name of [
+            "CookiebotOnConsentReady",
+            "CookiebotOnAccept",
+            "CookiebotOnDecline",
+            "OneTrustGroupsUpdated",
+            "CookieInformationConsentGiven",
+            "load",
+        ]) {
+            window.addEventListener(name, syncAttributionLifetime);
+        }
+        setTimeout(syncAttributionLifetime, 2000);
+    } catch {
+        /* the next page view checks again */
+    }
+}
+
 function attachCmpListeners(): void {
     if (cmpListenersAttached || typeof window === "undefined") return;
     cmpListenersAttached = true;
@@ -660,12 +822,13 @@ export function setAnalyticsConsent(granted: boolean): void {
     const changed = granted !== consentGranted;
     consentGranted = granted;
     if (granted) {
-        clearCookieValue(CONSENT_DENIED_COOKIE_NAME);
+        rememberAcceptance();
         persistAnalyticsPayload();
     } else {
         // Marker first: every other consumer of these cookies keys off it, and
         // a write that fails silently must not look like "no answer yet".
-        writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 0);
+        // It outlives the browser session, since the attribution does too.
+        writeCookieValue(CONSENT_DENIED_COOKIE_NAME, 0, CONSENT_DENIED_MAX_AGE_SECONDS);
         clearAnalyticsCookie();
         // Device-wide revoke: the shared insights cookie goes too, including
         // other origins' summaries — consent is per device, not per origin.
@@ -801,17 +964,114 @@ function capHistory(history: Touch[]): Touch[] {
     return [history[0]!, ...history.slice(-(MAX_TOUCHES - 1))];
 }
 
+/** Epoch ms of an ISO timestamp field, or NaN when absent or unparseable. */
+function timeOf(value: unknown): number {
+    return typeof value === "string" ? Date.parse(value) : NaN;
+}
+
+/** Drop touches older than the attribution window; undated ones are kept. */
+function withinWindow(history: Touch[], now: number): Touch[] {
+    return history.filter((touch) => {
+        const at = timeOf(touch.date_visited);
+        return !(at < now - ATTRIBUTION_WINDOW_MS);
+    });
+}
+
+/**
+ * Referrers the reports can name, the same hosts as lead_analytics_source() in
+ * the main repo's database. Any other referrer is reported as direct traffic,
+ * so letting it start a touch would replace a running campaign with "direct":
+ * payment providers, ID checks, and the customer's own main site when the
+ * booking pages live on another domain.
+ */
+const REFERRER_SOURCES: Array<[string, RegExp]> = [
+    ["google", /(^|\.)google\.[a-z.]+$|googlequicksearchbox/],
+    ["facebook", /(^|\.)(facebook|fb)\.com$/],
+    ["instagram", /(^|\.)instagram\.com$/],
+    ["bing", /(^|\.)bing\.com$/],
+    ["duckduckgo", /(^|\.)duckduckgo\.com$/],
+    ["chatgpt", /(^|\.)chatgpt\.com$/],
+    ["tiktok", /(^|\.)tiktok\.com$/],
+    ["snapchat", /(^|\.)snapchat\.com$/],
+    ["linkedin", /(^|\.)linkedin\.com$/],
+    ["pinterest", /(^|\.)pinterest\.[a-z.]+$/],
+    ["yahoo", /(^|\.)yahoo\.com$/],
+];
+// Webmail, sign-in, payment and debugging hosts of those same companies.
+const NOT_A_SOURCE =
+    /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
+
+/** Hostname of a touch's referrer, or "" when there is none. A regex rather
+ * than URL, which older browsers cannot split for android-app:// referrers. */
+function referrerHost(touch: Touch): string {
+    const match =
+        typeof touch.referrer === "string"
+            ? /^[a-z-]+:\/\/(?:www\.)?([^/:?#]+)/i.exec(touch.referrer)
+            : null;
+    return match ? match[1]!.toLowerCase() : "";
+}
+
+/** The named source a touch's visitor came from, or "" (see above). */
+function referrerSource(touch: Touch): string {
+    const host = referrerHost(touch);
+    if (!host || NOT_A_SOURCE.test(host)) return "";
+    const known = REFERRER_SOURCES.filter(([, pattern]) => pattern.test(host))[0];
+    return known ? known[0] : "";
+}
+
+/**
+ * Whether this page view is a click on a tracked link (`?s=`) in an e-mail or
+ * SMS. Not when the visitor came from a page on this site: `s` is also
+ * WordPress' search parameter, and captureCurrentPage copies the code from the
+ * previous page's URL.
+ */
+function isTrackedArrival(touch: Touch): boolean {
+    if (typeof touch.s !== "string" || !touch.s) return false;
+    const host = referrerHost(touch);
+    return !host || siteKey(host) !== siteKey(window.location.hostname);
+}
+
+/** Latest `last_seen_at` across stored payloads, or null when none has one. */
+function lastSeenOf(...payloads: Array<Touch | null | undefined>): string | null {
+    let latest: string | null = null;
+    for (const payload of payloads) {
+        const value = payload?.last_seen_at;
+        if (typeof value === "string" && (!latest || value > latest)) {
+            latest = value;
+        }
+    }
+    return latest;
+}
+
 /**
  * Fold this page view into the history. The very first page view is always a
- * touch (direct and organic arrivals matter too); after that only a URL
- * carrying campaign parameters that differ from the latest touch starts a new
- * one, so ordinary navigation never displaces the campaign that is running.
+ * touch (direct and organic arrivals matter too). After that a new touch
+ * starts on campaign parameters that differ from the latest touch, on a click
+ * on another tracked link (`?s=`), or on a new visit (`newVisit`) from a named
+ * source the latest touch did not come from, e.g. an organic Google search
+ * days after a Meta ad. Ordinary navigation, returns from payment providers
+ * and other unnamed sites, and direct returns never displace the campaign
+ * that is running.
  */
-function applyTouch(history: Touch[], current: Touch): Touch[] {
+function applyTouch(
+    history: Touch[],
+    current: Touch,
+    newVisit: boolean
+): Touch[] {
     if (history.length === 0) return [current];
+    const latest = history[history.length - 1]!;
     const signature = touchSignature(current);
-    if (!signature) return history;
-    if (signature === touchSignature(history[history.length - 1]!)) {
+    const latestSignature = touchSignature(latest);
+    if (
+        (signature && signature !== latestSignature) ||
+        (isTrackedArrival(current) && current.s !== latest.s)
+    ) {
+        return capHistory([...history, current]);
+    }
+    if (signature || !newVisit) return history;
+    const source = referrerSource(current);
+    if (!source) return history;
+    if (!latestSignature && !latest.s && source === referrerSource(latest)) {
         return history;
     }
     return capHistory([...history, current]);
@@ -822,9 +1082,10 @@ function applyTouch(history: Touch[], current: Touch): Touch[] {
  * the campaign that most recently brought the visitor back), the acquiring
  * touch mirrored into `first_*` scalars, and the whole ordered history under
  * `attribution_history`. The scalars exist because funnel conditions address
- * JSON-path scalars and cannot read into an array.
+ * JSON-path scalars and cannot read into an array. `last_seen_at` is the
+ * latest page view, which decides whether the next one starts a new visit.
  */
-function composePayload(history: Touch[]): Touch {
+function composePayload(history: Touch[], lastSeenAt: string | null): Touch {
     if (history.length === 0) return {};
     const first = history[0]!;
     const latest = history[history.length - 1]!;
@@ -840,6 +1101,7 @@ function composePayload(history: Touch[]): Touch {
     carry("first_date_visited", "date_visited");
     payload.touch_count = history.length;
     payload.attribution_history = history;
+    if (lastSeenAt) payload.last_seen_at = lastSeenAt;
     return payload;
 }
 
@@ -893,14 +1155,22 @@ export function ensureAnalyticsPayload(
                 stored = parsed as Touch;
             }
         }
+        const cookie = readAnalyticsCookiePayload();
+        const current = captureCurrentPage();
+        const now = Date.now();
+        const lastSeen = timeOf(lastSeenOf(stored, cookie));
+        // A payload without last_seen_at predates it and was session-scoped,
+        // so this page view belongs to the same visit.
+        const newVisit = !isNaN(lastSeen) && now - lastSeen > SESSION_GAP_MS;
         const history = applyTouch(
-            mergeHistories(
-                historyOf(stored),
-                historyOf(readAnalyticsCookiePayload())
+            withinWindow(
+                mergeHistories(historyOf(stored), historyOf(cookie)),
+                now
             ),
-            captureCurrentPage()
+            current,
+            newVisit
         );
-        memoryPayload = composePayload(history);
+        memoryPayload = composePayload(history, current.date_visited as string);
 
         if (options.requireConsent) {
             attachCmpListeners();
@@ -920,8 +1190,9 @@ export function ensureAnalyticsPayload(
             }
         } else {
             consentGranted = true;
-            persistAnalyticsPayload();
+            syncAttributionLifetime();
         }
+        attachLifetimeListeners();
     } catch {
         /* privacy mode / quota — attribution is best-effort */
     }

@@ -1,5 +1,4 @@
 import { CartRestoreNotice } from '../types';
-
 type MessageKey = "restoring" | "close" | "priceChanged" | "promoApplied" | "unavailable" | "failed";
 /** All text shown by cart restore. `{name}` placeholders are filled in. */
 export declare class RestoreMessages {

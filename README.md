@@ -73,6 +73,31 @@ interface SDKOptions {
 }
 ```
 
+### Source attribution and consent
+
+Where a visitor came from (campaign parameters, click ids, tracked links,
+referrer) is kept as a history of touches in the `ei_analytics` cookie, shared
+across the site's subdomains.
+
+-   **Without an answer from the visitor** it is a session cookie: the history
+    covers the current browser session only.
+-   **Once the visitor has accepted** storage for statistics or marketing, the
+    cookie lives 30 days after the latest page view, so a visitor who clicks
+    an ad and books days later keeps the ad as a source. An acceptance is read
+    from Cookiebot, OneTrust, IAB TCF (with `requireConsent`), or Google
+    Consent Mode updates (`gtag('consent', 'update', ...)`, which covers
+    Cookie Information, CookieYes, Complianz and others), or given with
+    `sdk.setConsent(true)`. It is remembered for 180 days in the
+    `ei_analytics_consent` cookie (`1`).
+-   **When the acceptance is withdrawn** in the consent tool, the cookie goes
+    back to session lifetime.
+-   **`requireConsent: true`** is stricter: nothing is stored or uploaded
+    until the visitor accepts, and a refusal (`ei_analytics_consent=0`,
+    remembered for 180 days) clears what was stored.
+
+Safari limits cookies set by scripts to 7 days, and to 24 hours for some
+visits from ad links, whatever the cookie asks for.
+
 ### Stay capture, device and session_count (v1.3.0)
 
 -   **Stay capture** (`features.stayCapture`, default `true`): on every page
