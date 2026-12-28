@@ -1,4 +1,5 @@
 import { SDKOptions } from '../types';
+
 interface PageVisit {
     page: string;
     enteredAt: number;

@@ -611,6 +611,9 @@ export class CartRestoreTool {
             ? CheckoutPrefill.clean(parsed.email, parsed.phone, parsed.phoneCountryCode)
             : null;
         if (contact) {
+            // Our contact section on checkout shows it too, and the
+            // payment page is filled from the same place.
+            AbandonedCartTool.rememberContact(contact);
             this.prefill.fill(contact);
         }
     }

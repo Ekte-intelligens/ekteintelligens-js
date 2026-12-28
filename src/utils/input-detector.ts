@@ -12,6 +12,7 @@ export class InputDetector {
         content: Record<string, any>,
         sessionId?: string
     ) => void;
+    private contactSource: string | null = null;
 
     constructor(inputMapping: InputMapping | null) {
         this.inputMapping = this.cleanInputMapping(inputMapping);
@@ -55,6 +56,83 @@ export class InputDetector {
 
     public setSessionId(sessionId: string) {
         this.sessionId = sessionId;
+    }
+
+    /**
+     * Name a section of the page that contact details are asked for in (our
+     * contact section on BookVisit's checkout). While it is on the page, the
+     * page's other e-mail and phone inputs are not read, and neither are the
+     * section's own inputs: their owner reports them with setField and
+     * removeField. Off the page, everything is read as usual.
+     */
+    public setContactSource(selector: string | null) {
+        this.contactSource = selector;
+    }
+
+    /**
+     * Store a field given outside the inputs this detector listens on, and
+     * report it like any other. `silent` stores it without reporting.
+     */
+    public setField(
+        fieldName: string,
+        value: string,
+        options?: { silent?: boolean }
+    ) {
+        this.content[fieldName] = value;
+        if (this.isEmailOrPhone(fieldName, value)) {
+            this.hasEmailOrPhone = true;
+        }
+        if (!options?.silent && this.hasEmailOrPhone && this.onContentUpdate) {
+            this.onContentUpdate(this.content, this.sessionId);
+        }
+    }
+
+    /**
+     * Forget a field the visitor took back. Reported once more, so the
+     * stored session loses it too; after that nothing is reported until an
+     * e-mail address or phone number is given again.
+     */
+    public removeField(fieldName: string) {
+        if (!(fieldName in this.content)) return;
+        delete this.content[fieldName];
+        if (this.hasEmailOrPhone && this.onContentUpdate) {
+            this.onContentUpdate(this.content, this.sessionId);
+        }
+        this.hasEmailOrPhone = this.containsEmailOrPhone(this.content);
+    }
+
+    /** Whether any field of `content` is an e-mail address or phone number. */
+    public containsEmailOrPhone(content: Record<string, any>): boolean {
+        return Object.keys(content).some((key) =>
+            this.isEmailOrPhone(key, String(content[key]))
+        );
+    }
+
+    // name/id fragments of e-mail and phone fields.
+    private static readonly CONTACT_NAME =
+        /e-?mail|epost|phone|telefon|mobil|(^|[^a-z])tel([^a-z]|$)/i;
+
+    private isContactInput(input: HTMLInputElement): boolean {
+        const type = (input.getAttribute("type") || "").toLowerCase();
+        if (type === "email" || type === "tel") return true;
+        const autocomplete = (
+            input.getAttribute("autocomplete") || ""
+        ).toLowerCase();
+        if (/(^|\s)(email|tel(-[a-z-]+)?)(\s|$)/.test(autocomplete)) return true;
+        return (
+            InputDetector.CONTACT_NAME.test(input.name || "") ||
+            InputDetector.CONTACT_NAME.test(input.id || "")
+        );
+    }
+
+    /** See setContactSource. */
+    private isLeftToContactSource(input: HTMLInputElement): boolean {
+        if (!this.contactSource || typeof document === "undefined") {
+            return false;
+        }
+        const source = document.querySelector(this.contactSource);
+        if (!source) return false;
+        return source.contains(input) || this.isContactInput(input);
     }
 
     // One stable reference: `.bind(this)` returns a new function on every
@@ -188,6 +266,8 @@ export class InputDetector {
         // Re-checked at blur time: show/hide-password toggles change the
         // input's type after the listeners were attached.
         if (this.isInputExcluded(input) || this.isSensitiveInput(input)) return;
+        // Checked at blur time as well: the contact section comes and goes.
+        if (this.isLeftToContactSource(input)) return;
 
         const fieldName = this.getFieldName(input);
 

@@ -8,24 +8,23 @@ jest.mock("../src/services/supabase-service", () => ({
     })),
 }));
 
-describe("BookVisit autofields injection", () => {
+describe("BookVisit contact section", () => {
     const options: SDKOptions = {
         organizationId: "test-org-id",
         checkoutCampaignId: "test-campaign-id",
         features: { abandonedCart: true },
     };
 
-    const SECTION = '[data-testid="checkout_responsible_for_booking_section"]';
-    const NATIVE_SECTION = `${SECTION}:not([data-ei-autofields])`;
-
+    // BookVisit's own booker fields, which stay on the page next to ours
     const NATIVE_FIELDS = `
         <div data-testid="checkout_responsible_for_booking_section">
             <input id="customer-firstName" name="firstName">
             <input id="customer-lastName" name="lastName">
-            <input id="customer-emailAddress" name="emailAddress">
-            <input id="customer-phoneCountryCode" name="phoneCountryCode">
-            <input id="customer-phoneNumber" name="phoneNumber">
+            <input id="customer-emailAddress" name="emailAddress" type="email">
+            <input id="customer-phoneCountryCode" name="phoneCountryCode" type="tel" autocomplete="tel-country-code">
+            <input id="customer-phoneNumber" name="phoneNumber" type="tel" autocomplete="tel-national">
         </div>`;
+    const CHECKOUT = `<div id="main_content_container">${NATIVE_FIELDS}</div>`;
 
     let tool: AbandonedCartTool;
 
@@ -40,16 +39,20 @@ describe("BookVisit autofields injection", () => {
     };
 
     const ours = () => document.querySelectorAll("[data-ei-autofields]");
-
-    const expectEachFieldOnce = () => {
-        expect(document.querySelectorAll("#customer-firstName")).toHaveLength(1);
-        expect(document.querySelectorAll("#customer-lastName")).toHaveLength(1);
-        expect(document.querySelectorAll("#customer-emailAddress")).toHaveLength(1);
-        expect(document.querySelectorAll("#customer-phoneNumber")).toHaveLength(1);
+    const input = (id: string) =>
+        document.querySelector<HTMLInputElement>(`#${id}`)!;
+    const type = (id: string, value: string) => {
+        const field = input(id);
+        field.value = value;
+        field.dispatchEvent(new Event("input"));
+        field.dispatchEvent(new Event("blur"));
     };
 
     const events = (name: string) =>
         ((window as any).dataLayer as any[]).filter((e) => e.event === name);
+
+    const useLanguage = (language: string) =>
+        jest.spyOn(navigator, "languages", "get").mockReturnValue([language]);
 
     beforeEach(() => {
         window.history.replaceState({}, "", "/checkout");
@@ -59,278 +62,205 @@ describe("BookVisit autofields injection", () => {
 
     afterEach(() => {
         tool?.destroy();
+        jest.restoreAllMocks();
+        jest.useRealTimers();
     });
 
-    it("injects all fields when none exist on the page", () => {
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
+    it("is added above BookVisit's own fields, with fields of its own", () => {
+        document.body.innerHTML = CHECKOUT;
 
         inject();
 
-        expect(document.querySelectorAll(SECTION)).toHaveLength(1);
         expect(ours()).toHaveLength(1);
-        expectEachFieldOnce();
-    });
-
-    it("does not inject anything while BookVisit renders the fields itself", () => {
-        document.body.innerHTML = `<div id="main_content_container">${NATIVE_FIELDS}</div>`;
-
-        inject();
-
-        expect(document.querySelectorAll(SECTION)).toHaveLength(1);
-        expect(ours()).toHaveLength(0);
-        expectEachFieldOnce();
-        expect(document.querySelectorAll('[data-testid="customer_info_section"]')).toHaveLength(0);
-    });
-
-    it("injects only the fields that are missing", () => {
-        document.body.innerHTML = `
-            <div id="main_content_container">
-                <div data-testid="checkout_responsible_for_booking_section">
-                    <input name="emailAddress">
-                    <input name="phoneNumber">
-                </div>
-            </div>`;
-
-        inject();
-
+        expect(document.getElementById("main_content_container")!.firstElementChild).toBe(ours()[0]);
+        expect(input("ei-contact-email").name).toBe("ei-contact-email");
+        expect(input("ei-contact-phone")).not.toBeNull();
+        expect(input("ei-contact-phone-country-code")).not.toBeNull();
+        // BookVisit's fields are untouched, and no id or name is on the page twice
+        expect(document.querySelectorAll("#customer-emailAddress")).toHaveLength(1);
         expect(document.querySelectorAll('input[name="emailAddress"]')).toHaveLength(1);
-        expect(document.querySelectorAll('input[name="phoneNumber"]')).toHaveLength(1);
-        expect(document.querySelectorAll("#customer-firstName")).toHaveLength(1);
-        expect(document.querySelectorAll("#customer-lastName")).toHaveLength(1);
+        expect(ours()[0]!.querySelector('input[type="email"], input[type="tel"]')).toBeNull();
+        expect(ours()[0]!.querySelector("[required]")).toBeNull();
     });
 
-    it("is not hidden by guest inputs with the same names", () => {
-        document.body.innerHTML = `
-            <div id="main_content_container">
-                <div data-testid="guest_info_section">
-                    <input name="firstName">
-                    <input name="lastName">
-                    <input name="emailAddress">
-                    <input name="phoneNumber">
-                </div>
-            </div>`;
+    it("is headed 'Kontaktinfo i tilfelle avbrudd' for Norwegian visitors", () => {
+        useLanguage("nb-NO");
+        document.body.innerHTML = CHECKOUT;
 
         inject();
 
-        expect(ours()).toHaveLength(1);
-        expectEachFieldOnce();
+        const heading = ours()[0]!.querySelector("[data-ei-autofields-heading]")!;
+        expect(heading.textContent).toBe("Kontaktinfo i tilfelle avbrudd");
+        expect(ours()[0]!.getAttribute("aria-label")).toBe("Kontaktinfo i tilfelle avbrudd");
     });
 
-    it("adds our fields whenever BookVisit removes its own, however late", async () => {
-        jest.useFakeTimers();
-        try {
-            document.body.innerHTML = `<div id="main_content_container">${NATIVE_FIELDS}</div>`;
-
-            inject();
-            expect(ours()).toHaveLength(0);
-
-            // Slow devices can keep BookVisit's fields around for seconds
-            jest.advanceTimersByTime(5000);
-            document.querySelector(NATIVE_SECTION)!.remove();
-            await flushObservers();
-
-            expect(ours()).toHaveLength(1);
-            expectEachFieldOnce();
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
-    it("takes our fields off the page when BookVisit renders its own later", async () => {
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
+    it("is headed in English for other visitors", () => {
+        useLanguage("de-DE");
+        document.body.innerHTML = CHECKOUT;
 
         inject();
-        expect(ours()).toHaveLength(1);
 
-        document
-            .getElementById("main_content_container")!
-            .insertAdjacentHTML("beforeend", NATIVE_FIELDS);
-        await flushObservers();
-
-        expect(ours()).toHaveLength(0);
-        expectEachFieldOnce();
+        expect(ours()[0]!.querySelector("[data-ei-autofields-heading]")!.textContent).toBe(
+            "Contact details in case of interruption",
+        );
     });
 
-    it("injects once main_content_container is rendered", async () => {
+    it("is added once main_content_container is rendered", async () => {
         document.body.innerHTML = `<div id="app"></div>`;
 
         inject();
         expect(ours()).toHaveLength(0);
 
-        document.getElementById("app")!.innerHTML =
-            `<div id="main_content_container"></div>`;
+        document.getElementById("app")!.innerHTML = CHECKOUT;
         await flushObservers();
 
         expect(ours()).toHaveLength(1);
-        expectEachFieldOnce();
     });
 
-    it("re-adds our fields when the page re-renders the container, keeping typed values", async () => {
-        document.body.innerHTML = `<div id="app"><div id="main_content_container"></div></div>`;
+    it("is put back when the page re-renders the container, keeping typed values", async () => {
+        document.body.innerHTML = `<div id="app">${CHECKOUT}</div>`;
 
         inject();
-        document.querySelector<HTMLInputElement>("#customer-firstName")!.value = "Kari";
+        input("ei-contact-email").value = "kari@example.com";
 
-        // Container replaced by a re-render
-        document.getElementById("app")!.innerHTML =
-            `<div id="main_content_container"></div>`;
+        document.getElementById("app")!.innerHTML = CHECKOUT;
         await flushObservers();
 
         expect(ours()).toHaveLength(1);
-        expect(document.querySelector<HTMLInputElement>("#customer-firstName")!.value).toBe("Kari");
+        expect(input("ei-contact-email").value).toBe("kari@example.com");
     });
 
-    it("saves to sessionStorage from our fields after BookVisit's are removed", async () => {
-        document.body.innerHTML = `${NATIVE_FIELDS}<div id="main_content_container"></div>`;
+    it("is taken off when leaving checkout and put back on return", async () => {
+        document.body.innerHTML = CHECKOUT;
 
         inject();
-        document.querySelector(NATIVE_SECTION)!.remove();
+        expect(ours()).toHaveLength(1);
+
+        window.history.pushState({}, "", "/payment");
+        document.body.appendChild(document.createElement("div"));
         await flushObservers();
+        expect(ours()).toHaveLength(0);
 
-        const email = document.querySelector<HTMLInputElement>('input[name="emailAddress"]')!;
-        expect(email.closest("[data-ei-autofields]")).not.toBeNull();
-        email.value = "test@example.com";
-        email.dispatchEvent(new Event("input"));
-
-        expect(sessionStorage.getItem("autofield_email")).toBe("test@example.com");
+        window.history.pushState({}, "", "/en/checkout/");
+        document.body.appendChild(document.createElement("div"));
+        await flushObservers();
+        expect(ours()).toHaveLength(1);
     });
 
-    it("stops syncing after destroy", async () => {
-        document.body.innerHTML = `<div id="main_content_container">${NATIVE_FIELDS}</div>`;
+    it("stops following the page after destroy", async () => {
+        document.body.innerHTML = `<div id="app"></div>`;
 
         inject();
         tool.destroy();
-        document.querySelector(NATIVE_SECTION)!.remove();
+        document.getElementById("app")!.innerHTML = CHECKOUT;
         await flushObservers();
 
         expect(ours()).toHaveLength(0);
     });
 
-    it("removes our fields when leaving checkout and adds them back on return", async () => {
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
+    it("settles without looping after our own changes", async () => {
+        document.body.innerHTML = CHECKOUT;
 
         inject();
-        expect(ours()).toHaveLength(1);
-
-        window.history.pushState({}, "", "/payment");
-        document.body.appendChild(document.createElement("div"));
+        const insert = jest.spyOn(Element.prototype, "insertAdjacentElement");
         await flushObservers();
-        expect(ours()).toHaveLength(0);
-
-        window.history.pushState({}, "", "/checkout");
-        document.body.appendChild(document.createElement("div"));
         await flushObservers();
-        expect(ours()).toHaveLength(1);
-        expectEachFieldOnce();
+
+        expect(insert).not.toHaveBeenCalled();
     });
 
-    it("injects when the visitor navigates to checkout from another page", async () => {
-        window.history.replaceState({}, "", "/rooms");
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
-
-        inject();
-        expect(ours()).toHaveLength(0);
-
-        // SPA navigation to checkout, then BookVisit renders the new page
-        window.history.pushState({}, "", "/checkout/");
-        document.getElementById("main_content_container")!.innerHTML = "<div></div>";
-        await flushObservers();
-
-        expect(ours()).toHaveLength(1);
-        expectEachFieldOnce();
-    });
-
-    it("does not let a later input with the same name overwrite the saved value", () => {
-        document.body.innerHTML = `
-            <div id="main_content_container">${NATIVE_FIELDS}</div>
-            <input name="phoneNumber" id="guest-phone">`;
-
+    it("keeps what was typed for the payment page, and forgets what was emptied", () => {
+        document.body.innerHTML = CHECKOUT;
         inject();
 
-        const customerPhone = document.querySelector<HTMLInputElement>("#customer-phoneNumber")!;
-        customerPhone.value = "12345678";
-        customerPhone.dispatchEvent(new Event("input"));
-
-        const guestPhone = document.querySelector<HTMLInputElement>("#guest-phone")!;
-        guestPhone.value = "99999999";
-        guestPhone.dispatchEvent(new Event("input"));
-
+        type("ei-contact-email", "test@example.com");
+        type("ei-contact-phone-country-code", "47");
+        type("ei-contact-phone", "12345678");
+        expect(sessionStorage.getItem("autofield_email")).toBe("test@example.com");
+        expect(sessionStorage.getItem("autofield_phoneCountryCode")).toBe("47");
         expect(sessionStorage.getItem("autofield_phoneNumber")).toBe("12345678");
+
+        type("ei-contact-email", "");
+        expect(sessionStorage.getItem("autofield_email")).toBeNull();
     });
 
-    it("pushes a shown event with the fields on the page", () => {
-        document.body.innerHTML = `
-            <div id="main_content_container">
-                <div data-testid="checkout_responsible_for_booking_section">
-                    <input name="emailAddress">
-                </div>
-            </div>`;
+    it("is not written to by BookVisit's own fields", () => {
+        document.body.innerHTML = CHECKOUT;
+        inject();
+
+        type("customer-phoneNumber", "99999999");
+
+        expect(sessionStorage.getItem("autofield_phoneNumber")).toBeNull();
+    });
+
+    it("pushes a shown event once, with its fields", async () => {
+        document.body.innerHTML = `<div id="app">${CHECKOUT}</div>`;
 
         inject();
+        document.getElementById("app")!.innerHTML = CHECKOUT;
+        await flushObservers();
 
         expect(events("ei_autofields_shown")).toEqual([
-            { event: "ei_autofields_shown", ei_autofields: "firstName,lastName,phoneNumber" },
+            { event: "ei_autofields_shown", ei_autofields: "email,phoneNumber" },
         ]);
-        expect(events("ei_autofields_hidden")).toHaveLength(0);
-    });
-
-    it("pushes no events while BookVisit renders the fields itself", () => {
-        document.body.innerHTML = `<div id="main_content_container">${NATIVE_FIELDS}</div>`;
-
-        inject();
-
-        expect((window as any).dataLayer).toHaveLength(0);
-    });
-
-    it("pushes shown and hidden only once when the section flickers", async () => {
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
-        const container = document.getElementById("main_content_container")!;
-
-        inject();
-        for (let i = 0; i < 3; i++) {
-            container.insertAdjacentHTML("beforeend", NATIVE_FIELDS);
-            await flushObservers();
-            expect(ours()).toHaveLength(0);
-            document.querySelector(NATIVE_SECTION)!.remove();
-            await flushObservers();
-            expect(ours()).toHaveLength(1);
-        }
-
-        // Re-rendered container and leaving and returning to checkout
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
-        await flushObservers();
-        window.history.pushState({}, "", "/payment");
-        document.body.appendChild(document.createElement("div"));
-        await flushObservers();
-        window.history.pushState({}, "", "/checkout");
-        document.body.appendChild(document.createElement("div"));
-        await flushObservers();
-        expect(ours()).toHaveLength(1);
-
-        expect(events("ei_autofields_shown")).toHaveLength(1);
-        expect(events("ei_autofields_hidden")).toEqual([{ event: "ei_autofields_hidden" }]);
     });
 
     describe("through initialize()", () => {
         const { SupabaseService } = jest.requireMock("../src/services/supabase-service");
 
-        const initialize = async () => {
+        let submitCartSession: jest.Mock;
+
+        const initialize = async (bookvisit?: { autofields?: boolean }) => {
+            submitCartSession = jest.fn().mockResolvedValue({ id: "session-1", success: true });
             SupabaseService.mockImplementationOnce(() => ({
                 getCheckoutCampaign: jest.fn().mockResolvedValue({
                     id: "test-campaign-id",
                     type: "bookvisit",
-                    config: { bookvisit: { autofields: true } },
+                    config: bookvisit ? { bookvisit } : {},
                     input_mapping: null,
                 }),
-                submitCartSession: jest.fn().mockResolvedValue({ success: true }),
+                submitCartSession,
             }));
             tool = new AbandonedCartTool(options);
+            (tool as any).fetchBookVisitBasket = jest.fn().mockResolvedValue(null);
             expect(await tool.initialize()).toBe(true);
         };
 
-        it("injects when initialized on another page and navigating to checkout", async () => {
+        // Past the upload debounce, and through the upload itself
+        const settle = async () => {
+            await jest.advanceTimersByTimeAsync(400);
+        };
+        const lastContent = () =>
+            submitCartSession.mock.calls[submitCartSession.mock.calls.length - 1]![0].content;
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            localStorage.clear();
+        });
+
+        it("is on without the campaign asking for it", async () => {
+            document.body.innerHTML = CHECKOUT;
+
+            await initialize();
+
+            expect(ours()).toHaveLength(1);
+        });
+
+        it("is off when the campaign sets autofields: false", async () => {
+            document.body.innerHTML = CHECKOUT;
+
+            await initialize({ autofields: false });
+            expect(ours()).toHaveLength(0);
+
+            // BookVisit's own e-mail field is then read, as before
+            type("customer-emailAddress", "kari@example.com");
+            await settle();
+            expect(lastContent()).toEqual({ emailAddress: "kari@example.com" });
+        });
+
+        it("is added when initialized on another page and navigating to checkout", async () => {
             window.history.replaceState({}, "", "/rooms");
-            document.body.innerHTML = `<div id="main_content_container"></div>`;
+            document.body.innerHTML = CHECKOUT;
 
             await initialize();
             expect(ours()).toHaveLength(0);
@@ -340,11 +270,10 @@ describe("BookVisit autofields injection", () => {
             await flushObservers();
 
             expect(ours()).toHaveLength(1);
-            expectEachFieldOnce();
         });
 
-        it("injects again, once, after the tool is destroyed and re-created", async () => {
-            document.body.innerHTML = `<div id="main_content_container"></div>`;
+        it("is added again, once, after the tool is destroyed and re-created", async () => {
+            document.body.innerHTML = CHECKOUT;
 
             await initialize();
             expect(ours()).toHaveLength(1);
@@ -354,21 +283,199 @@ describe("BookVisit autofields injection", () => {
 
             await initialize();
             expect(ours()).toHaveLength(1);
-            expectEachFieldOnce();
         });
-    });
 
-    it("settles without looping after our own changes", async () => {
-        document.body.innerHTML = `<div id="main_content_container"></div>`;
+        it("stores what the visitor gives it and copies it to BookVisit's fields", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
 
-        inject();
-        const sync = jest.spyOn(tool as any, "syncAutofields");
-        const insert = jest.spyOn(Element.prototype, "insertAdjacentElement");
-        await flushObservers();
-        await flushObservers();
+            type("ei-contact-email", "kari@example.com");
+            type("ei-contact-phone-country-code", "47");
+            type("ei-contact-phone", "12345678");
+            await settle();
 
-        expect(sync.mock.calls.length).toBeLessThanOrEqual(1);
-        expect(insert).not.toHaveBeenCalled();
-        insert.mockRestore();
+            expect(lastContent()).toEqual({
+                email: "kari@example.com",
+                phoneCountryCode: "47",
+                phone_number: "12345678",
+            });
+            expect(input("customer-emailAddress").value).toBe("kari@example.com");
+            expect(input("customer-phoneCountryCode").value).toBe("47");
+            expect(input("customer-phoneNumber").value).toBe("12345678");
+        });
+
+        it("leaves a BookVisit field the visitor filled in alone", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+            input("customer-emailAddress").value = "work@example.com";
+
+            type("ei-contact-email", "kari@example.com");
+            await settle();
+
+            expect(input("customer-emailAddress").value).toBe("work@example.com");
+        });
+
+        it("follows a correction into the BookVisit field it filled", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+
+            type("ei-contact-email", "kari@exampel.com");
+            type("ei-contact-email", "kari@example.com");
+            await settle();
+
+            expect(input("customer-emailAddress").value).toBe("kari@example.com");
+        });
+
+        it("follows a correction into a field another prefill filled first", async () => {
+            const { CheckoutPrefill } = jest.requireActual("../src/utils/checkout-prefill");
+            sessionStorage.setItem("ei_search_email", "kari@exampel.com");
+            document.body.innerHTML = CHECKOUT;
+            // The search e-mail tool fills BookVisit's field with its own prefill
+            const searchPrefill = new CheckoutPrefill();
+            searchPrefill.fill({ email: "kari@exampel.com" });
+            await initialize();
+            await settle();
+            expect(input("customer-emailAddress").value).toBe("kari@exampel.com");
+
+            type("ei-contact-email", "kari@example.com");
+            await settle();
+
+            expect(input("customer-emailAddress").value).toBe("kari@example.com");
+            searchPrefill.destroy();
+        });
+
+        it("keeps the country code when the number is given after an empty try", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+
+            type("ei-contact-phone-country-code", "47");
+            type("ei-contact-phone", "");
+            type("ei-contact-phone", "12345678");
+            await settle();
+
+            expect(lastContent()).toEqual({ phoneCountryCode: "47", phone_number: "12345678" });
+        });
+
+        it("does not read BookVisit's own contact fields while it is on the page", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+
+            type("customer-emailAddress", "other@example.com");
+            type("customer-phoneNumber", "99999999");
+            await settle();
+            expect(submitCartSession).not.toHaveBeenCalled();
+
+            // Other fields are still read, once there is a contact
+            type("customer-firstName", "Kari");
+            type("ei-contact-email", "kari@example.com");
+            await settle();
+            expect(lastContent()).toEqual({ firstName: "Kari", email: "kari@example.com" });
+        });
+
+        it("takes an emptied address off the session", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+            type("ei-contact-email", "kari@example.com");
+            type("ei-contact-phone-country-code", "47");
+            type("ei-contact-phone", "12345678");
+            await settle();
+
+            type("ei-contact-email", "");
+            await settle();
+            expect(lastContent()).toEqual({ phoneCountryCode: "47", phone_number: "12345678" });
+
+            type("ei-contact-phone", "");
+            await settle();
+            expect(lastContent()).toEqual({});
+            expect(submitCartSession.mock.calls[submitCartSession.mock.calls.length - 1]![0].id).toBe("session-1");
+
+            // With no contact left, nothing more is sent
+            const calls = submitCartSession.mock.calls.length;
+            type("customer-firstName", "Kari");
+            await settle();
+            expect(submitCartSession).toHaveBeenCalledTimes(calls);
+        });
+
+        it("uses the campaign's field mapping for its fields", async () => {
+            document.body.innerHTML = CHECKOUT;
+            submitCartSession = jest.fn().mockResolvedValue({ id: "session-1", success: true });
+            SupabaseService.mockImplementationOnce(() => ({
+                getCheckoutCampaign: jest.fn().mockResolvedValue({
+                    id: "test-campaign-id",
+                    type: "bookvisit",
+                    config: {},
+                    input_mapping: {
+                        field_mappings: { emailAddress: "contact_email", phoneNumber: "mobile" },
+                    },
+                }),
+                submitCartSession,
+            }));
+            tool = new AbandonedCartTool(options);
+            (tool as any).fetchBookVisitBasket = jest.fn().mockResolvedValue(null);
+            await tool.initialize();
+
+            type("ei-contact-email", "kari@example.com");
+            await settle();
+
+            expect(lastContent()).toEqual({ contact_email: "kari@example.com" });
+        });
+
+        it("shows the address from the search box, and stores it with the next field", async () => {
+            sessionStorage.setItem("ei_search_email", "kari@example.com");
+            document.body.innerHTML = CHECKOUT;
+
+            await initialize();
+            await settle();
+
+            expect(input("ei-contact-email").value).toBe("kari@example.com");
+            expect(submitCartSession).not.toHaveBeenCalled();
+
+            type("customer-firstName", "Kari");
+            await settle();
+            expect(lastContent()).toEqual({ email: "kari@example.com", firstName: "Kari" });
+        });
+
+        it("does not put the search box's address back once the visitor removed it", async () => {
+            sessionStorage.setItem("ei_search_email", "kari@example.com");
+            document.body.innerHTML = `<div id="app">${CHECKOUT}</div>`;
+            await initialize();
+
+            type("ei-contact-email", "");
+            document.getElementById("app")!.innerHTML = CHECKOUT;
+            await flushObservers();
+            await settle();
+
+            expect(input("ei-contact-email").value).toBe("");
+            expect(sessionStorage.getItem("ei_search_email")).toBeNull();
+            expect(submitCartSession).not.toHaveBeenCalled();
+        });
+
+        it("starts no session for an address taken back before it was uploaded", async () => {
+            document.body.innerHTML = CHECKOUT;
+            await initialize();
+            type("customer-firstName", "Kari");
+
+            type("ei-contact-email", "kari@example.com");
+            type("ei-contact-email", "");
+            await settle();
+
+            expect(submitCartSession).not.toHaveBeenCalled();
+        });
+
+        it("puts back what was given earlier in the session, without uploading it again", async () => {
+            sessionStorage.setItem("autofield_email", "kari@example.com");
+            document.body.innerHTML = CHECKOUT;
+
+            await initialize();
+            await settle();
+
+            expect(input("ei-contact-email").value).toBe("kari@example.com");
+            expect(submitCartSession).not.toHaveBeenCalled();
+
+            // It is still part of the session when something else is added
+            type("ei-contact-phone", "12345678");
+            await settle();
+            expect(lastContent()).toEqual({ email: "kari@example.com", phone_number: "12345678" });
+        });
     });
 });

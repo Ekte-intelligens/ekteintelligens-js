@@ -1,4 +1,5 @@
 import { BookVisitSearchRequest, BookVisitSearchResult } from '../types';
+
 /**
  * Calls the BookVisit REST API on behalf of the visitor, with the `bv_jwt`
  * session token BookVisit's own booking engine keeps in a cookie. Request

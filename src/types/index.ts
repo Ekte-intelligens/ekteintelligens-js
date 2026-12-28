@@ -43,12 +43,29 @@ export interface SDKOptions {
      */
     cookieDomain?: string;
     /**
-     * When true, analytics is held in memory and nothing is persisted
-     * (sessionStorage/cookie) or attached to uploads until consent is granted
-     * via sdk.setConsent(true) or an auto-detected CMP (Cookiebot, OneTrust,
-     * TCF). Defaults to false: persist immediately.
+     * Defaults to TRUE: analytics is held in memory and nothing is persisted
+     * (sessionStorage/cookie/localStorage) or attached to uploads until
+     * consent is granted via sdk.setConsent(true) or an auto-detected
+     * consent tool (Cookiebot, OneTrust, TCF, or any tool that reports to
+     * Google Consent Mode). Set explicitly to false to persist immediately,
+     * without waiting for an answer.
      */
     requireConsent?: boolean;
+    /**
+     * Where the cart session id (`ei_session_id`) is kept.
+     *
+     * - `"always"` (default): in localStorage, as before v1.5.0.
+     * - `"consent"`: in memory, and in localStorage only once the visitor has
+     *   accepted storage, has given their contact details in the BookVisit
+     *   contact section, or has restored a cart from a link. A completed
+     *   checkout is then reported by the booking engine's own cart ids.
+     *
+     * Only switch a site to `"consent"` after checking on its confirmation
+     * page that a booking made without a stored id is still marked
+     * completed. Campaigns of type `default` have no engine id to fall back
+     * on, so their buyers would be reminded of a booking they finished.
+     */
+    sessionIdStorage?: "always" | "consent";
     /**
      * When true, enhanced-insights page history is also shared across
      * subdomains: a compact per-origin summary (scalars + dwell-capped
@@ -82,6 +99,11 @@ export interface CheckoutCampaign {
     config: {
         bookvisit?: {
             channel_id: string;
+            /**
+             * Our contact section ("Kontaktinfo i tilfelle avbrudd") on
+             * checkout, where the e-mail address and phone number of a cart
+             * session are asked for. On unless set to `false`.
+             */
             autofields?: boolean;
             /** Per-hotel switch for features.cartRestore. */
             restore?: boolean;

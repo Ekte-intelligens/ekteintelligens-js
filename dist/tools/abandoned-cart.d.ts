@@ -1,4 +1,5 @@
-import { SDKOptions } from '../types';
+import { SDKOptions, CheckoutContact } from '../types';
+
 export declare class AbandonedCartTool {
     private options;
     private supabaseService;
@@ -16,10 +17,10 @@ export declare class AbandonedCartTool {
     private pendingContentUpdate?;
     private isSubmitting;
     private autofieldSection?;
-    private autofieldWrappers;
     private autofieldObserver?;
+    private listenerRefreshTimer?;
+    private contactPrefill;
     private hasTrackedAutofieldsShown;
-    private hasTrackedAutofieldsHidden;
     constructor(options: SDKOptions);
     initialize(): Promise<boolean>;
     /**
@@ -28,6 +29,12 @@ export declare class AbandonedCartTool {
      */
     private debouncedHandleContentUpdate;
     private handleContentUpdate;
+    /**
+     * No session yet and no e-mail address or phone number to start one
+     * with: the visitor took their contact details back before anything was
+     * uploaded.
+     */
+    private hasNothingToStartWith;
     /**
      * Add the captured stay to the analytics JSON as `ei_stay`, next to
      * `enhanced_insights`. Only when analytics is being sent at all (consent),
@@ -52,18 +59,27 @@ export declare class AbandonedCartTool {
      */
     resetChangeTracking(): void;
     /**
-     * Load session ID from localStorage
+     * The session id from this page load, or else the one kept on the device
      */
     private loadSessionIdFromStorage;
     /**
      * Save session ID to localStorage. Public so a restored cart can adopt
-     * its original session before this tool initializes.
+     * its original session before this tool initializes: the visitor asked
+     * for that cart back by opening its link, and the restore moves on to
+     * checkout with a page load.
      */
     static saveSessionIdToStorage(sessionId: string): void;
     /**
      * Clear session ID from localStorage
      */
     private clearSessionIdFromStorage;
+    /**
+     * Tell the backend which cart was completed by the booking engine's own
+     * ids for it, when there is no session id to say it with. Best-effort:
+     * an engine that no longer exposes the cart on its confirmation page
+     * leaves nothing to send.
+     */
+    private reportCompletedByEngineIds;
     /**
      * Handle completed checkout by deleting the session from database and clearing localStorage
      */
@@ -84,21 +100,36 @@ export declare class AbandonedCartTool {
      */
     private extractBookVisitProductsAndTotal;
     /**
-     * Inject autofields for BookVisit campaigns
+     * Put our contact section ("Kontaktinfo i tilfelle avbrudd") on
+     * BookVisit's checkout. On unless the campaign sets
+     * `config.bookvisit.autofields: false`.
+     *
+     * The section sits above BookVisit's own form and is where the e-mail
+     * address and phone number of a cart session come from: BookVisit's own
+     * contact fields are not read while it is on the page (see
+     * InputDetector.setContactSource). What the visitor gives here is copied
+     * to BookVisit's fields, and emptying a field here takes it off the
+     * session again.
      */
     private injectBookVisitAutofields;
     /**
-     * Stop keeping our autofields in sync with the page
+     * Stop keeping our contact section in sync with the page
      */
     private stopSyncingAutofields;
     /**
-     * Put each of our autofields on the page when BookVisit does not render
-     * its own version of it, and take it off when BookVisit does
+     * Keep our contact section at the top of BookVisit's checkout, and off
+     * every other page
      */
     private syncAutofields;
     /**
-     * Push a GA4 custom event for our autofields to the dataLayer. When
-     * shown, ei_autofields lists the autofields on the page.
+     * Listen on the inputs BookVisit has rendered since the last time, at
+     * most a few times a second. Listening twice on one input is a no-op.
+     */
+    private scheduleListenerRefresh;
+    private static readonly LISTENER_REFRESH_MS;
+    /**
+     * Push a GA4 custom event to the dataLayer when our contact section is
+     * shown. ei_autofields lists its fields.
      */
     private pushAutofieldsEvent;
     /**
@@ -106,17 +137,11 @@ export declare class AbandonedCartTool {
      */
     private isBookVisitCheckoutPage;
     /**
-     * Selectors that identify each autofield, whether rendered by BookVisit
-     * itself or injected by us. Inputs matched by name only count inside the
-     * booker section: the checkout can also have guest inputs with the same
-     * names, and those must not stop us from showing the booker fields.
+     * The contact fields of our section: always the e-mail address, and the
+     * phone number unless the campaign's input mapping names contact fields
+     * without it.
      */
-    private static readonly AUTOFIELD_SELECTORS;
-    /**
-     * Check whether BookVisit itself renders an input for the given autofield,
-     * ignoring the ones we injected
-     */
-    private nativeAutofieldExists;
+    private getContactFields;
     /**
      * Determine which fields to include based on input_mapping
      */
@@ -131,11 +156,14 @@ export declare class AbandonedCartTool {
      */
     private hasInputSelector;
     /**
-     * Get localized text for email and phone number fields
+     * Get localized text for the contact section
      */
     private getLocalizedText;
     /**
-     * Create the BookVisit form section HTML
+     * Our contact section for BookVisit's checkout. The inputs have their own
+     * names and ids, and are not `type="email"` / `type="tel"`, so neither
+     * BookVisit's form code nor our checkout prefill takes them for
+     * BookVisit's fields. Nothing here is required.
      */
     private createBookVisitFormSection;
     /**
@@ -277,30 +305,55 @@ export declare class AbandonedCartTool {
      */
     private getCookie;
     /**
-     * Set up autofield listeners with retry logic
-     * This ensures both InputDetector listeners and sessionStorage listeners are attached
+     * sessionStorage key for each contact input, by the BookVisit field it
+     * stands in for. Read again on the payment page.
      */
-    private setupAutofieldListenersWithRetry;
+    private static readonly CONTACT_STORAGE_KEYS;
+    /** Session content key for each contact input without a field mapping. */
+    private static readonly CONTACT_DEFAULT_FIELDS;
+    private contactInput;
+    private contactInputs;
     /**
-     * Add direct listeners to autofields to ensure they're detected by InputDetector
-     * This is necessary because InputDetector might use specific selectors that don't match autofields
+     * The session content key a contact input is stored under: the campaign's
+     * field mapping for the BookVisit field it stands in for, so sessions
+     * keep the keys they had when the address came from BookVisit's own form.
      */
-    private addDirectAutofieldListeners;
-    private readonly boundHandleAutofieldBlur;
+    private contactFieldName;
     /**
-     * Handle blur event on autofield inputs
-     * Manually triggers the content update callback to ensure autofields are detected
+     * Keep contact details for our contact section that were not typed into
+     * it: the ones a restored cart was saved with. Never over a value the
+     * visitor has given since.
      */
-    private handleAutofieldBlur;
+    static rememberContact(contact: CheckoutContact): void;
     /**
-     * sessionStorage key for each autofield input name
+     * Listen on our contact inputs. They are created once and kept while off
+     * the page, so this runs once.
      */
-    private static readonly AUTOFIELD_STORAGE_KEYS;
-    private readonly boundSaveAutofieldToStorage;
+    private attachContactListeners;
     /**
-     * Set up event listeners on autofield inputs to store values in sessionStorage
+     * Put what the visitor already gave in this browser session into the
+     * empty inputs of our section: typed here before a reload, typed into the
+     * search box's e-mail field, or saved with a cart they restored. It shows
+     * in the section, where they can take it back, and counts as given. It is
+     * not uploaded by itself, only with the next thing the visitor fills in.
      */
-    private setupAutofieldStorageListeners;
+    private seedContactInputs;
+    private readonly boundSaveContactToStorage;
+    private readonly boundHandleContactBlur;
+    /** An emptied input forgets its stored value too. */
+    private saveContactToStorage;
+    /**
+     * A contact input the visitor filled in is stored on the cart session and
+     * copied to BookVisit's own field. One they emptied is taken off the
+     * session again: removing the address is how a visitor says they do not
+     * want to be contacted about this cart.
+     */
+    private handleContactBlur;
+    /**
+     * Fill what the visitor gave us into BookVisit's own checkout fields, so
+     * they do not type it twice. Fields they already filled are left alone.
+     */
+    private copyContactToCheckout;
     /**
      * Check if we're on the payment page and fill in fields from sessionStorage
      */
@@ -323,6 +376,7 @@ export declare class AbandonedCartTool {
      * Save value to sessionStorage
      */
     private saveToSessionStorage;
+    private removeFromSessionStorage;
     /**
      * Get value from sessionStorage
      */

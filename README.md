@@ -79,24 +79,94 @@ Where a visitor came from (campaign parameters, click ids, tracked links,
 referrer) is kept as a history of touches in the `ei_analytics` cookie, shared
 across the site's subdomains.
 
--   **Without an answer from the visitor** it is a session cookie: the history
-    covers the current browser session only.
+-   **Without an answer from the visitor** nothing is stored or attached to
+    uploads (`requireConsent` defaults to `true` from v1.5.0). The source is
+    held in memory for the page view only.
 -   **Once the visitor has accepted** storage for statistics or marketing, the
     cookie lives 30 days after the latest page view, so a visitor who clicks
     an ad and books days later keeps the ad as a source. An acceptance is read
-    from Cookiebot, OneTrust, IAB TCF (with `requireConsent`), or Google
-    Consent Mode updates (`gtag('consent', 'update', ...)`, which covers
-    Cookie Information, CookieYes, Complianz and others), or given with
-    `sdk.setConsent(true)`. It is remembered for 180 days in the
-    `ei_analytics_consent` cookie (`1`).
--   **When the acceptance is withdrawn** in the consent tool, the cookie goes
-    back to session lifetime.
--   **`requireConsent: true`** is stricter: nothing is stored or uploaded
-    until the visitor accepts, and a refusal (`ei_analytics_consent=0`,
-    remembered for 180 days) clears what was stored.
+    from Cookiebot, OneTrust, IAB TCF, or Google Consent Mode updates
+    (`gtag('consent', 'update', ...)`, which covers Cookie Information,
+    CookieYes, Complianz and others), or given with `sdk.setConsent(true)`.
+    An answer given after the page loaded is picked up within a second. It
+    is remembered for 180 days in the `ei_analytics_consent` cookie (`1`).
+    A "denied" in Google Consent Mode only counts as a refusal after an
+    acceptance; before that it just leaves the visitor unanswered, since
+    some tools report it on every page until the banner is answered.
+-   **Sites with no consent tool, or one that reports to none of these**,
+    must call `sdk.setConsent(true / false)` themselves or set
+    `requireConsent: false`; otherwise nothing is ever stored.
+-   **A refusal** (`ei_analytics_consent=0`, remembered for 180 days) clears
+    what was stored.
+-   **`requireConsent: false`** is the behaviour before v1.5.0: the history is
+    stored at once, in a session cookie until the visitor accepts, and a
+    withdrawn acceptance takes the cookie back to session lifetime.
+-   The gate covers attribution, page history (`enhancedInsights`) and the
+    stored stay. Cart capture (form values, products, `ei_session_id`) and
+    tracked-link events do not wait for consent.
 
 Safari limits cookies set by scripts to 7 days, and to 24 hours for some
 visits from ad links, whatever the cookie asks for.
+
+### Where the cart session id is kept (v1.5.0)
+
+By default the id of a visitor's cart session is kept in localStorage
+(`ei_session_id`), as before. With `sessionIdStorage: "consent"` in the SDK
+options it is held in memory while the page lives, and written to the device
+only when:
+
+-   the visitor has accepted storage (or the site set `requireConsent: false`),
+    or
+-   the visitor gave their contact details in the BookVisit contact section,
+    which asks for them for this purpose, or
+-   the visitor opened an abandoned-cart link and the cart was restored.
+
+A refusal takes it off the device again, except in the last two cases.
+This is opt-in because a completed booking must still be reported without a
+stored id, and that has not been confirmed for every booking engine: check a
+site's confirmation page before switching it over. Without a stored id:
+
+-   **after a page reload** the backend finds the session again by the same
+    e-mail address or phone number (within 24 hours);
+-   **on the confirmation page** (`config.completedCheckout: true`) the SDK
+    sends the booking engine's own cart ids instead, and the backend marks
+    every open session with those ids completed. This needs the `delete-checkout-session`
+    and `cart-checkout-session` functions deployed from the same change, and
+    it only works where the engine still exposes the cart there. Campaigns of
+    type `default` have no such id: a visitor who has not accepted storage
+    and books after a page load can still get a reminder.
+
+### BookVisit contact section (v1.5.0)
+
+On BookVisit's checkout the SDK adds a section of its own above BookVisit's
+form, headed "Kontaktinfo i tilfelle avbrudd" ("Contact details in case of
+interruption" for visitors whose browser is not set to Norwegian), with an
+e-mail field and a phone field. It is on for every BookVisit campaign; set
+`config.bookvisit.autofields: false` on the checkout campaign to turn it off.
+
+-   **It is where a cart session's contact details come from.** While the
+    section is on the page, BookVisit's own e-mail and phone fields are not
+    read. Other fields (names) are read as before, and nothing is uploaded
+    until the visitor has given an address or number in the section.
+-   **What the visitor gives is copied to BookVisit's own fields**, so they do
+    not type it twice. A field they filled in themselves is left alone.
+-   **Emptying a field takes it off the session.** The session is updated
+    without it, and with no contact left nothing more is sent. This only
+    changes the stored session: a reminder that has already been scheduled
+    for the address is not cancelled by it.
+-   **It shows what the visitor already gave**: an address typed into the
+    search box's e-mail field, or the contact a restored cart was saved
+    with. That is stored with the next field the visitor fills in, and can be
+    removed in the section like anything typed there.
+-   **It says what the details are for**: a line under the heading tells the
+    visitor a reminder is sent if the booking is not completed, and that
+    removing the e-mail address or phone number there stops it.
+-   The fields have their own names (`ei-contact-email`,
+    `ei-contact-phone-country-code`, `ei-contact-phone`) and nothing in the
+    section is required.
+-   If the section cannot be shown (BookVisit's `main_content_container` is
+    missing), BookVisit's own fields are read as before.
+-   The section no longer asks for first and last name.
 
 ### Stay capture, device and session_count (v1.3.0)
 

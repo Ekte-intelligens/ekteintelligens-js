@@ -1,4 +1,5 @@
 import { CheckoutCampaign, CartSessionPayload, CartSessionResponse, CartRestoreOutcome, CartRestoreSpec, OrganizationPipelineCampaign, OrganizationPipelinePayload } from '../types';
+
 export declare class SupabaseService {
     /**
      * Campaign reads shared by every tool on the page, so each tool that
@@ -22,6 +23,15 @@ export declare class SupabaseService {
     private fetchCheckoutCampaign;
     submitCartSession(payload: CartSessionPayload): Promise<CartSessionResponse | null>;
     deleteCartSession(sessionId: string): Promise<boolean>;
+    /**
+     * Mark a cart session completed when the browser was not allowed to keep
+     * its session id: the booking engine's own cart ids find it instead.
+     */
+    completeCartSessionByEngineIds(payload: {
+        organization_id: string;
+        checkout_campaign_id: string;
+        metadata: Record<string, unknown>;
+    }): Promise<boolean>;
     /**
      * Record an assistant event via the `create-event` edge function.
      *

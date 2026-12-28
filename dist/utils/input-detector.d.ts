@@ -1,4 +1,5 @@
 import { InputMapping } from '../types';
+
 export declare class InputDetector {
     /** Inputs inside an element with this attribute are never captured. */
     static readonly NO_CAPTURE_ATTRIBUTE = "data-ei-no-capture";
@@ -7,11 +8,39 @@ export declare class InputDetector {
     private sessionId?;
     private hasEmailOrPhone;
     private onContentUpdate?;
+    private contactSource;
     constructor(inputMapping: InputMapping | null);
     private cleanInputMapping;
     private cleanSelector;
     setOnContentUpdate(callback: (content: Record<string, any>, sessionId?: string) => void): void;
     setSessionId(sessionId: string): void;
+    /**
+     * Name a section of the page that contact details are asked for in (our
+     * contact section on BookVisit's checkout). While it is on the page, the
+     * page's other e-mail and phone inputs are not read, and neither are the
+     * section's own inputs: their owner reports them with setField and
+     * removeField. Off the page, everything is read as usual.
+     */
+    setContactSource(selector: string | null): void;
+    /**
+     * Store a field given outside the inputs this detector listens on, and
+     * report it like any other. `silent` stores it without reporting.
+     */
+    setField(fieldName: string, value: string, options?: {
+        silent?: boolean;
+    }): void;
+    /**
+     * Forget a field the visitor took back. Reported once more, so the
+     * stored session loses it too; after that nothing is reported until an
+     * e-mail address or phone number is given again.
+     */
+    removeField(fieldName: string): void;
+    /** Whether any field of `content` is an e-mail address or phone number. */
+    containsEmailOrPhone(content: Record<string, any>): boolean;
+    private static readonly CONTACT_NAME;
+    private isContactInput;
+    /** See setContactSource. */
+    private isLeftToContactSource;
     private readonly boundHandleInputBlur;
     startListening(): void;
     stopListening(): void;

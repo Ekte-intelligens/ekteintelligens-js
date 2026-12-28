@@ -24,9 +24,10 @@
  *
  * Consent: capture always happens into plain memory (reading location/referrer
  * touches nothing on the device). Persisting to sessionStorage/cookie — and
- * attaching analytics to uploads — is immediate by default, but when the SDK
- * is configured with `requireConsent: true` it waits for consent signalled via
- * sdk.setConsent(true) or an auto-detected CMP (Cookiebot, OneTrust, TCF).
+ * attaching analytics to uploads — waits for consent signalled via
+ * sdk.setConsent(true) or an auto-detected consent tool (Cookiebot, OneTrust,
+ * TCF, or any tool that reports to Google Consent Mode).
+ * Only a site configured with `requireConsent: false` persists immediately.
  */
 
 const ANALYTICS_STORAGE_KEY = "assistantAnalyticsPayload";
@@ -41,8 +42,8 @@ const INSIGHTS_COOKIE_NAME = "ei_insights";
 //        `assistantAnalyticsPayload` key and has no CMP of its own) re-created
 //        the payload on the very next page load and the revoke never stuck.
 //   "1": accepted. Lets the attribution cookie outlive the browser session.
-// No cookie means no answer: stored by default (unless `requireConsent`), for
-// the browser session only.
+// No cookie means no answer: nothing is stored, unless the site set
+// `requireConsent: false` (then stored for the browser session only).
 // MUST stay in sync with frontends/booking/src/utilities/analyticsCookie.ts.
 const CONSENT_DENIED_COOKIE_NAME = "ei_analytics_consent";
 
@@ -183,11 +184,11 @@ export interface AnalyticsCollectorOptions {
      */
     shareInsightsAcrossSubdomains?: boolean;
     /**
-     * When true, nothing is persisted to sessionStorage/cookie and no
-     * analytics is attached to uploads until consent arrives — via
+     * Defaults to TRUE: nothing is persisted to sessionStorage/cookie and
+     * no analytics is attached to uploads until consent arrives — via
      * setAnalyticsConsent(true) (exposed as sdk.setConsent) or an
-     * auto-detected CMP signal. Defaults to false (persist immediately),
-     * matching pre-consent SDK behavior.
+     * auto-detected CMP signal. Set explicitly to false to persist
+     * immediately.
      */
     requireConsent?: boolean;
 }
@@ -196,6 +197,10 @@ let options: AnalyticsCollectorOptions = {};
 let memoryPayload: Record<string, unknown> | null = null;
 let consentGranted = true;
 let cmpListenersAttached = false;
+let tcfListenerAttached = false;
+let consentWatchTimer: ReturnType<typeof setInterval> | undefined;
+// What the consent tool last said, so the watch only acts on a change.
+let lastDetectedConsent: boolean | null = null;
 let lifetimeListenersAttached = false;
 let resolvedCookieDomain: string | null | undefined; // undefined = not probed yet
 const consentListeners: Array<(granted: boolean) => void> = [];
@@ -647,7 +652,9 @@ function cmpConsentState(): boolean | null {
 function consentModeState(): boolean | null {
     try {
         const layer = (window as any).dataLayer;
-        if (!layer || typeof layer.length !== "number") return null;
+        if (!layer || typeof layer.length !== "number") {
+            return tagManagerConsentState();
+        }
         let analytics: unknown;
         let ads: unknown;
         let answered = false;
@@ -667,8 +674,33 @@ function consentModeState(): boolean | null {
                 answered = true;
             }
         }
-        if (!answered) return null;
-        return analytics === "granted" || ads === "granted";
+        if (answered) return analytics === "granted" || ads === "granted";
+        return tagManagerConsentState();
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Consent tools that run as a Google Tag Manager template report the answer
+ * through Tag Manager's own consent API, which leaves nothing in dataLayer.
+ * Tag Manager keeps it in `google_tag_data.ics.entries`; that is not a
+ * documented interface, so anything unexpected there reads as no answer.
+ */
+function tagManagerConsentState(): boolean | null {
+    try {
+        const entries = (window as any).google_tag_data?.ics?.entries;
+        if (!entries || typeof entries !== "object") return null;
+        const answer = (type: string): boolean | null => {
+            const update = entries[type]?.update;
+            if (update === true || update === "granted") return true;
+            if (update === false || update === "denied") return false;
+            return null;
+        };
+        const analytics = answer("analytics_storage");
+        const ads = answer("ad_storage");
+        if (analytics === null && ads === null) return null;
+        return analytics === true || ads === true;
     } catch {
         return null;
     }
@@ -748,14 +780,60 @@ function attachLifetimeListeners(): void {
     }
 }
 
+/**
+ * Apply the consent tool's current answer to the gate, if it has one.
+ *
+ * A "no" from Cookiebot or OneTrust is the visitor's answer. A "denied" in
+ * Google Consent Mode may not be: some tools report it on every page before
+ * the visitor has answered at all. So it only counts as a refusal (which is
+ * remembered, and clears what was stored) when it follows an acceptance.
+ * Otherwise the gate just stays closed, as it is for any visitor who has not
+ * answered.
+ */
+function applyDetectedConsent(): void {
+    const previous = lastDetectedConsent;
+    const state = detectedConsent();
+    lastDetectedConsent = state;
+    if (state === null) return;
+    if (state === false && cmpConsentState() === null) {
+        const accepted =
+            previous === true ||
+            readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("1") !== -1;
+        if (!accepted) {
+            consentGranted = false;
+            return;
+        }
+    }
+    setAnalyticsConsent(state);
+}
+
+/** IAB TCF v2: purpose 1 = store and/or access information on a device. */
+function attachTcfListener(): void {
+    if (tcfListenerAttached) return;
+    const tcfapi = (window as any).__tcfapi;
+    if (typeof tcfapi !== "function") return;
+    tcfListenerAttached = true;
+    tcfapi("addEventListener", 2, (tcData: any, success: boolean) => {
+        if (!success || !tcData || !options.requireConsent) return;
+        if (
+            tcData.eventStatus === "tcloaded" ||
+            tcData.eventStatus === "useractioncomplete"
+        ) {
+            // Not over a "denied" the same tool reported to Google Consent
+            // Mode: the two would otherwise take turns.
+            setAnalyticsConsent(
+                !!tcData.purpose?.consents?.[1] && detectedConsent() !== false
+            );
+        }
+    });
+}
+
 function attachCmpListeners(): void {
     if (cmpListenersAttached || typeof window === "undefined") return;
     cmpListenersAttached = true;
 
     const evaluate = () => {
-        const state = cmpConsentState();
-        if (state === true) setAnalyticsConsent(true);
-        else if (state === false) setAnalyticsConsent(false);
+        if (options.requireConsent) applyDetectedConsent();
     };
 
     try {
@@ -763,29 +841,51 @@ function attachCmpListeners(): void {
         window.addEventListener("CookiebotOnAccept", evaluate);
         window.addEventListener("CookiebotOnDecline", evaluate);
         window.addEventListener("OneTrustGroupsUpdated", evaluate);
-
-        // IAB TCF v2: purpose 1 = store and/or access information on a device.
-        const tcfapi = (window as any).__tcfapi;
-        if (typeof tcfapi === "function") {
-            tcfapi("addEventListener", 2, (tcData: any, success: boolean) => {
-                if (!success || !tcData) return;
-                if (
-                    tcData.eventStatus === "tcloaded" ||
-                    tcData.eventStatus === "useractioncomplete"
-                ) {
-                    setAnalyticsConsent(!!tcData.purpose?.consents?.[1]);
-                }
-            });
-        }
+        window.addEventListener("CookieInformationConsentGiven", evaluate);
+        attachTcfListener();
     } catch {
         /* the explicit setConsent API remains available */
     }
 }
 
+// How often the page is checked for an answer that came without an event.
+const CONSENT_WATCH_MS = 1000;
+
+/**
+ * Google Consent Mode has no event to listen for, and a consent tool (or its
+ * TCF API) may load long after this script. So the consent tool's answer is
+ * looked at once a second for as long as the page lives, and acted on when it
+ * changes: under `requireConsent` it opens or closes the gate, otherwise it
+ * only sets how long the attribution cookie lives.
+ */
+function watchConsent(): void {
+    if (typeof window === "undefined") return;
+    try {
+        // One watch, however often the payload is set up again.
+        if (consentWatchTimer) clearInterval(consentWatchTimer);
+        consentWatchTimer = setInterval(() => {
+            try {
+                if (options.requireConsent) attachTcfListener();
+                if (detectedConsent() === lastDetectedConsent) return;
+                if (options.requireConsent) {
+                    applyDetectedConsent();
+                } else {
+                    lastDetectedConsent = detectedConsent();
+                    syncAttributionLifetime();
+                }
+            } catch {
+                /* checked again on the next tick */
+            }
+        }, CONSENT_WATCH_MS);
+    } catch {
+        /* the consent tool's events and setConsent still work */
+    }
+}
+
 /**
  * Effective consent for anything that stores analytics on the device or
- * attaches it to uploads. True unless `requireConsent` is set and consent has
- * not (yet) been granted.
+ * attaches it to uploads. False until consent is granted, unless the site
+ * set `requireConsent: false`.
  */
 export function isAnalyticsConsentGranted(): boolean {
     if (isAnalyticsConsentDenied()) return false;
@@ -795,8 +895,8 @@ export function isAnalyticsConsentGranted(): boolean {
 /**
  * Whether analytics consent was explicitly refused on this device — by this
  * page or by an earlier one on another subdomain. Distinct from "not granted
- * yet": absence of the marker means no answer, which leaves the persist-by-
- * default behaviour untouched for customers who never wire up consent at all.
+ * yet": absence of the marker means no answer, which still lets sites with
+ * `requireConsent: false` persist.
  */
 export function isAnalyticsConsentDenied(): boolean {
     return readCookieValues(CONSENT_DENIED_COOKIE_NAME).indexOf("0") !== -1;
@@ -858,7 +958,7 @@ type Touch = Record<string, unknown>;
 
 /**
  * The `?s=` tracked-link code of the page the visitor came from, when that
- * page is on this site. With `requireConsent` the landing page's touch is
+ * page is on this site. Under `requireConsent` (the default) the landing page's touch is
  * only stored once the CMP has answered; a visitor who moves on first leaves
  * nothing stored, and the next page would seed a first touch without the
  * code (main repo lead 41506, 2026-09-26). The referrer still carries it, so
@@ -1107,7 +1207,7 @@ function composePayload(history: Touch[], lastSeenAt: string | null): Touch {
 
 function persistAnalyticsPayload(): void {
     if (typeof window === "undefined" || !memoryPayload) return;
-    // An explicit refusal outranks the persist-by-default behaviour, and may
+    // An explicit refusal outranks `requireConsent: false`, and may
     // have been recorded by an earlier page on another subdomain.
     if (isAnalyticsConsentDenied()) return;
     try {
@@ -1134,7 +1234,8 @@ export function ensureAnalyticsPayload(
     opts?: AnalyticsCollectorOptions
 ): void {
     if (typeof window === "undefined") return;
-    options = opts ?? {};
+    // Consent is required unless the site explicitly opts out.
+    options = { ...opts, requireConsent: opts?.requireConsent !== false };
     resolvedCookieDomain = undefined; // re-resolve if cookieDomain changed
     try {
         // Seed memory in first-touch order: an existing sessionStorage payload
@@ -1174,8 +1275,8 @@ export function ensureAnalyticsPayload(
 
         if (options.requireConsent) {
             attachCmpListeners();
-            const state = cmpConsentState();
-            if (state === null) {
+            lastDetectedConsent = null;
+            if (detectedConsent() === null) {
                 // No CMP, or one that has not answered yet. Waiting is not a
                 // refusal, so no denial marker is recorded — other consumers
                 // must not read "no answer yet" as "the visitor said no".
@@ -1186,13 +1287,15 @@ export function ensureAnalyticsPayload(
                 // just setting the flag, so a refusal is written to the
                 // shared marker where the booking widget's boot can see it —
                 // that CMP fires no event for an answer it gave earlier.
-                setAnalyticsConsent(state);
+                applyDetectedConsent();
             }
         } else {
             consentGranted = true;
+            lastDetectedConsent = detectedConsent();
             syncAttributionLifetime();
         }
         attachLifetimeListeners();
+        watchConsent();
     } catch {
         /* privacy mode / quota — attribution is best-effort */
     }
@@ -1301,8 +1404,8 @@ export function readEnhancedInsights(): Record<string, unknown> | null {
  * Merged analytics payload for upload, as a JSON string (the same wire format
  * the booking frontend uses for `ainternal_lead_analytics`): the first-touch
  * payload plus the current `enhanced_insights` snapshot. Returns null when
- * there is nothing to report, or when `requireConsent` is set and consent has
- * not been granted.
+ * there is nothing to report, or when consent is required and has not been
+ * granted.
  */
 export function collectAnalytics(): string | null {
     try {

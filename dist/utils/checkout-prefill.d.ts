@@ -1,4 +1,5 @@
 import { CheckoutContact } from '../types';
+
 /**
  * Fills saved contact details into a checkout form that renders after page
  * load. BookVisit's app renders its form a few seconds in and then resets
@@ -15,8 +16,11 @@ export declare class CheckoutPrefill {
     private static readonly PHONE_FIELD;
     private stopWaiting?;
     /** Fields the visitor interacted with, or that held a value of theirs. */
-    private visitorFields;
-    private filledFields;
+    private static visitorFields;
+    /** The value we last put in each field we filled. */
+    private static filledFields;
+    /** Prefills still filling. The latest one wins, so two never take turns. */
+    private static waiting;
     /** The usable parts of a stored contact, or null when there are none. */
     static clean(email: string | null | undefined, phone: string | null | undefined, phoneCountryCode: string | null | undefined): CheckoutContact | null;
     fill(contact: CheckoutContact): void;
@@ -24,7 +28,11 @@ export declare class CheckoutPrefill {
     private targets;
     private fillTarget;
     /** "+4712345678" with no separate code is kept whole as the number. */
-    private splitPhone;
+    static splitPhone(contact: CheckoutContact): {
+        countryCode: string | null;
+        number: string;
+    };
+    /** Never one of our own contact inputs: those are where values come from. */
     private find;
     /**
      * Set a value the way typing does, so frameworks that track input

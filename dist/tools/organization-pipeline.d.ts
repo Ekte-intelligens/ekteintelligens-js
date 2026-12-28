@@ -1,4 +1,5 @@
 import { SDKOptions } from '../types';
+
 export declare class OrganizationPipelineTool {
     private options;
     private supabaseService;

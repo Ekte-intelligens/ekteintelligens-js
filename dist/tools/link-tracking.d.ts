@@ -1,4 +1,5 @@
 import { SDKOptions } from '../types';
+
 /**
  * Tracks when a recipient opens a shortlink we sent them.
  *

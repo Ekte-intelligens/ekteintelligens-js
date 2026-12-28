@@ -1,4 +1,5 @@
 import { SDKOptions } from '../types';
+
 /**
  * Adds an email field to BookVisit's search box, between the guest picker
  * and the "I have a code" / "Search" row, styled like the guest picker. The
@@ -17,7 +18,7 @@ import { SDKOptions } from '../types';
  */
 export declare class SearchEmailTool {
     private static readonly FIELD_ATTRIBUTE;
-    private static readonly STORAGE_KEY;
+    static readonly STORAGE_KEY = "ei_search_email";
     private static readonly STYLE_ID;
     private static readonly SEARCH_BOX_ID;
     private static readonly SEARCH_BUTTON;

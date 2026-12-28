@@ -16,9 +16,15 @@ export class CheckoutPrefill {
     private static readonly PHONE_FIELD = 'input[type="tel"]';
 
     private stopWaiting?: () => void;
+    // Shared by every prefill on the page (search e-mail, cart restore, our
+    // contact section): a value one of them filled must not look like the
+    // visitor's own to the next.
     /** Fields the visitor interacted with, or that held a value of theirs. */
-    private visitorFields = new WeakSet<EventTarget>();
-    private filledFields = new WeakSet<HTMLInputElement>();
+    private static visitorFields = new WeakSet<EventTarget>();
+    /** The value we last put in each field we filled. */
+    private static filledFields = new WeakMap<HTMLInputElement, string>();
+    /** Prefills still filling. The latest one wins, so two never take turns. */
+    private static waiting = new Set<CheckoutPrefill>();
 
     /** The usable parts of a stored contact, or null when there are none. */
     public static clean(
@@ -43,11 +49,11 @@ export class CheckoutPrefill {
     }
 
     public fill(contact: CheckoutContact): void {
-        this.stopWaiting?.();
+        CheckoutPrefill.waiting.forEach((prefill) => prefill.stopWaiting?.());
         const targets = this.targets(contact);
         const markVisitor = (event: Event) => {
             if (event.target) {
-                this.visitorFields.add(event.target);
+                CheckoutPrefill.visitorFields.add(event.target);
             }
         };
         document.addEventListener("pointerdown", markVisitor, true);
@@ -63,8 +69,10 @@ export class CheckoutPrefill {
             document.removeEventListener("pointerdown", markVisitor, true);
             document.removeEventListener("keydown", markVisitor, true);
             this.stopWaiting = undefined;
+            CheckoutPrefill.waiting.delete(this);
         };
         this.stopWaiting = stop;
+        CheckoutPrefill.waiting.add(this);
     }
 
     public destroy(): void {
@@ -85,7 +93,7 @@ export class CheckoutPrefill {
             return;
         }
 
-        const { countryCode, number } = this.splitPhone(contact);
+        const { countryCode, number } = CheckoutPrefill.splitPhone(contact);
         const national = this.find(CheckoutPrefill.NATIONAL_FIELD);
         if (national) {
             const countryField = this.find(CheckoutPrefill.COUNTRY_CODE_FIELD);
@@ -100,7 +108,7 @@ export class CheckoutPrefill {
     }
 
     /** "+4712345678" with no separate code is kept whole as the number. */
-    private splitPhone(contact: CheckoutContact): { countryCode: string | null; number: string } {
+    public static splitPhone(contact: CheckoutContact): { countryCode: string | null; number: string } {
         const phone = contact.phone as string;
         if (!contact.phoneCountryCode) {
             return { countryCode: null, number: phone };
@@ -113,8 +121,13 @@ export class CheckoutPrefill {
         return { countryCode: code, number };
     }
 
+    /** Never one of our own contact inputs: those are where values come from. */
     private find(selector: string): HTMLInputElement | null {
-        return document.querySelector<HTMLInputElement>(selector);
+        return (
+            Array.from(
+                document.querySelectorAll<HTMLInputElement>(selector),
+            ).find((field) => !field.closest("[data-ei-autofields]")) ?? null
+        );
     }
 
     /**
@@ -122,15 +135,21 @@ export class CheckoutPrefill {
      * state (React's value tracker) see the change.
      */
     private setIfEmpty(field: HTMLInputElement, value: string): void {
-        if (this.visitorFields.has(field)) {
+        if (CheckoutPrefill.visitorFields.has(field)) {
             return;
         }
         if (field.value) {
+            const filled = CheckoutPrefill.filledFields.get(field);
             // A value we did not put there is the visitor's.
-            if (!this.filledFields.has(field)) this.visitorFields.add(field);
-            return;
+            if (filled === undefined) {
+                CheckoutPrefill.visitorFields.add(field);
+                return;
+            }
+            // One we did is replaced when the visitor has since corrected it
+            // with us, unless the page has changed it in the meantime.
+            if (filled !== field.value || field.value === value) return;
         }
-        this.filledFields.add(field);
+        CheckoutPrefill.filledFields.set(field, value);
         const setter = Object.getOwnPropertyDescriptor(
             HTMLInputElement.prototype,
             "value",

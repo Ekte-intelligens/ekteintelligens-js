@@ -24,9 +24,10 @@
  *
  * Consent: capture always happens into plain memory (reading location/referrer
  * touches nothing on the device). Persisting to sessionStorage/cookie — and
- * attaching analytics to uploads — is immediate by default, but when the SDK
- * is configured with `requireConsent: true` it waits for consent signalled via
- * sdk.setConsent(true) or an auto-detected CMP (Cookiebot, OneTrust, TCF).
+ * attaching analytics to uploads — waits for consent signalled via
+ * sdk.setConsent(true) or an auto-detected consent tool (Cookiebot, OneTrust,
+ * TCF, or any tool that reports to Google Consent Mode).
+ * Only a site configured with `requireConsent: false` persists immediately.
  */
 interface PageVisit {
     page: string;
@@ -62,11 +63,11 @@ export interface AnalyticsCollectorOptions {
      */
     shareInsightsAcrossSubdomains?: boolean;
     /**
-     * When true, nothing is persisted to sessionStorage/cookie and no
-     * analytics is attached to uploads until consent arrives — via
+     * Defaults to TRUE: nothing is persisted to sessionStorage/cookie and
+     * no analytics is attached to uploads until consent arrives — via
      * setAnalyticsConsent(true) (exposed as sdk.setConsent) or an
-     * auto-detected CMP signal. Defaults to false (persist immediately),
-     * matching pre-consent SDK behavior.
+     * auto-detected CMP signal. Set explicitly to false to persist
+     * immediately.
      */
     requireConsent?: boolean;
 }
@@ -89,15 +90,15 @@ export declare function updateInsightsSummaryCookie(): void;
 export declare function hasStorageConsent(): boolean;
 /**
  * Effective consent for anything that stores analytics on the device or
- * attaches it to uploads. True unless `requireConsent` is set and consent has
- * not (yet) been granted.
+ * attaches it to uploads. False until consent is granted, unless the site
+ * set `requireConsent: false`.
  */
 export declare function isAnalyticsConsentGranted(): boolean;
 /**
  * Whether analytics consent was explicitly refused on this device — by this
  * page or by an earlier one on another subdomain. Distinct from "not granted
- * yet": absence of the marker means no answer, which leaves the persist-by-
- * default behaviour untouched for customers who never wire up consent at all.
+ * yet": absence of the marker means no answer, which still lets sites with
+ * `requireConsent: false` persist.
  */
 export declare function isAnalyticsConsentDenied(): boolean;
 /**
@@ -132,8 +133,8 @@ export declare function readEnhancedInsights(): Record<string, unknown> | null;
  * Merged analytics payload for upload, as a JSON string (the same wire format
  * the booking frontend uses for `ainternal_lead_analytics`): the first-touch
  * payload plus the current `enhanced_insights` snapshot. Returns null when
- * there is nothing to report, or when `requireConsent` is set and consent has
- * not been granted.
+ * there is nothing to report, or when consent is required and has not been
+ * granted.
  */
 export declare function collectAnalytics(): string | null;
 export {};

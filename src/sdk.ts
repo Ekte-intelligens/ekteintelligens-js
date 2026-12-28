@@ -33,8 +33,9 @@ export class EkteIntelligensSDK {
             // attach it, same-origin forms that read
             // `assistantAnalyticsPayload` depend on it, and the ei_analytics
             // cookie hands it across subdomains (e.g. site.com →
-            // booking.site.com in a new tab). With `requireConsent: true`
-            // nothing persists until setConsent(true) or a CMP grants it.
+            // booking.site.com in a new tab). Nothing persists until
+            // setConsent(true) or a CMP grants it, unless the site set
+            // `requireConsent: false`.
             ensureAnalyticsPayload({
                 cookieDomain: this.options.cookieDomain,
                 requireConsent: this.options.requireConsent,
@@ -95,11 +96,10 @@ export class EkteIntelligensSDK {
             }
 
             if (this.options.features?.enhancedInsights) {
-                // Page-visit recording writes to localStorage, so under
-                // `requireConsent: true` it may only start once consent is
-                // granted — and must stop (and wipe its history) if consent
-                // is revoked. Without requireConsent this initializes
-                // immediately, as before.
+                // Page-visit recording writes to localStorage, so it may
+                // only start once consent is granted — and must stop (and
+                // wipe its history) if consent is revoked. With
+                // `requireConsent: false` it initializes immediately.
                 const startInsights = async () => {
                     if (this.tools.has("enhancedInsights")) return;
                     const enhancedInsightsTool = new EnhancedInsightsTool(
@@ -111,7 +111,7 @@ export class EkteIntelligensSDK {
                 if (isAnalyticsConsentGranted()) {
                     await startInsights();
                 }
-                if (this.options.requireConsent) {
+                if (this.options.requireConsent !== false) {
                     onAnalyticsConsentChange((granted) => {
                         if (granted) {
                             void startInsights();
@@ -163,8 +163,8 @@ export class EkteIntelligensSDK {
 
     /**
      * Grant or revoke analytics-persistence consent. Wire this to the CMP's
-     * consent callback when the SDK is configured with `requireConsent: true`
-     * (Cookiebot, OneTrust and TCF-compliant CMPs are also auto-detected).
+     * consent callback (Cookiebot, OneTrust and TCF-compliant CMPs are also
+     * auto-detected). Not needed with `requireConsent: false`.
      * Revoking clears the persisted payload and cookie.
      */
     public setConsent(granted: boolean): void {

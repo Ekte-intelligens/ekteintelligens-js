@@ -25,6 +25,7 @@ const mockInputDetector = {
     setSessionId: jest.fn(),
     getContent: jest.fn(),
     hasEmailOrPhoneNumber: jest.fn(),
+    containsEmailOrPhone: jest.fn().mockReturnValue(true),
 };
 
 const mockProductDetector = {

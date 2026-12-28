@@ -1,6 +1,8 @@
 import {
+    collectAnalytics,
     ensureAnalyticsPayload,
     hasStorageConsent,
+    isAnalyticsConsentGranted,
     isAnalyticsConsentDenied,
     setAnalyticsConsent,
 } from "../src/utils/analytics-collector";
@@ -8,14 +10,21 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.parse("2026-12-01T10:00:00Z");
 
-const visit = (path: string, referrer: string, at: number) => {
+// These suites cover the storage rules for sites that opted out of the
+// consent requirement; the default is covered at the end of the file.
+const visit = (
+    path: string,
+    referrer: string,
+    at: number,
+    options: { requireConsent?: boolean } = { requireConsent: false }
+) => {
     jest.setSystemTime(at);
     window.history.replaceState({}, "", path);
     Object.defineProperty(document, "referrer", {
         value: referrer,
         configurable: true,
     });
-    ensureAnalyticsPayload();
+    ensureAnalyticsPayload(options);
 };
 
 // jsdom keeps session cookies for ever, so writes are tracked here to tell
@@ -302,5 +311,161 @@ describe("how long the attribution is kept", () => {
         closeBrowser();
         visit("/", "", START + DAY);
         expect(history()[0]!.fbclid).toBeUndefined();
+    });
+});
+
+describe("consent is required by default", () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+        sessionStorage.clear();
+        ["ei_analytics", "ei_analytics_consent"].forEach(dropCookie);
+        sessionCookies.clear();
+        written.length = 0;
+        delete (window as any).Cookiebot;
+        delete (window as any).dataLayer;
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it("stores and uploads nothing until the visitor accepts", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+        expect(written.filter((c) => c.indexOf("ei_analytics") === 0)).toEqual([]);
+        expect(isAnalyticsConsentGranted()).toBe(false);
+        expect(collectAnalytics()).toBeNull();
+
+        setAnalyticsConsent(true);
+        expect(history()[0]!.fbclid).toBe("abc");
+        expect(JSON.parse(collectAnalytics()!).fbclid).toBe("abc");
+    });
+
+    it("starts from an acceptance the consent tool already gave", () => {
+        (window as any).Cookiebot = {
+            hasResponse: true,
+            consent: { statistics: true, marketing: false },
+        };
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+
+        expect(history()).toHaveLength(1);
+    });
+
+    // The page's TCF listener: attached once, whichever test loads the API
+    let tcfCallback: Function | undefined;
+
+    const gtag = function (..._args: unknown[]) {
+        // gtag pushes its arguments object, not an array
+        // eslint-disable-next-line prefer-rest-params
+        ((window as any).dataLayer = (window as any).dataLayer || []).push(arguments);
+    };
+
+    it("starts from an acceptance reported to Google Consent Mode, but not from its defaults", () => {
+        gtag("consent", "default", { analytics_storage: "granted", ad_storage: "granted" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+
+        gtag("consent", "update", { analytics_storage: "granted", ad_storage: "denied" });
+        visit("/hytter", "http://localhost/", START + 60 * 1000, {});
+        expect(history()).toHaveLength(1);
+    });
+
+    it("picks up a Consent Mode answer given after the page booted", () => {
+        gtag("consent", "default", { analytics_storage: "denied", ad_storage: "denied" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+
+        gtag("consent", "update", { analytics_storage: "granted" });
+        jest.advanceTimersByTime(1000);
+
+        expect(history()[0]!.fbclid).toBe("abc");
+        expect(collectAnalytics()).not.toBeNull();
+    });
+
+    it("stops and clears when Consent Mode reports a refusal, until the visitor accepts", () => {
+        gtag("consent", "update", { analytics_storage: "granted", ad_storage: "granted" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        expect(history()).toHaveLength(1);
+
+        gtag("consent", "update", { analytics_storage: "denied", ad_storage: "denied" });
+        jest.advanceTimersByTime(1000);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+        expect(isAnalyticsConsentDenied()).toBe(true);
+        expect(collectAnalytics()).toBeNull();
+
+        gtag("consent", "update", { analytics_storage: "granted" });
+        jest.advanceTimersByTime(1000);
+        expect(isAnalyticsConsentDenied()).toBe(false);
+        expect(history()).toHaveLength(1);
+    });
+
+    it("does not take a Consent Mode 'denied' for a refusal when the visitor never accepted", () => {
+        // Some tools report this on every page before the banner is answered
+        gtag("consent", "update", { analytics_storage: "denied", ad_storage: "denied" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+
+        expect(isAnalyticsConsentDenied()).toBe(false);
+        expect(isAnalyticsConsentGranted()).toBe(false);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+
+        gtag("consent", "update", { analytics_storage: "granted" });
+        jest.advanceTimersByTime(1000);
+        expect(history()[0]!.fbclid).toBe("abc");
+    });
+
+    it("reads an answer a consent tool gave through Tag Manager's consent API", () => {
+        (window as any).google_tag_data = {
+            ics: { entries: { analytics_storage: { default: false }, ad_storage: { default: false } } },
+        };
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+
+        (window as any).google_tag_data.ics.entries.analytics_storage.update = true;
+        jest.advanceTimersByTime(1000);
+        expect(history()).toHaveLength(1);
+        delete (window as any).google_tag_data;
+    });
+
+    it("listens to a TCF consent tool that loads after the page booted", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        (window as any).__tcfapi = (_command: string, _version: number, callback: Function) => {
+            tcfCallback = callback;
+            callback({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true } } }, true);
+        };
+
+        jest.advanceTimersByTime(1000);
+
+        expect(history()).toHaveLength(1);
+        delete (window as any).__tcfapi;
+    });
+
+    it("does not let TCF grant over a 'denied' the same tool reported to Consent Mode", () => {
+        gtag("consent", "update", { analytics_storage: "denied", ad_storage: "denied" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        // The listener the previous test attached, answering again
+        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true } } }, true);
+        jest.advanceTimersByTime(3000);
+
+        expect(isAnalyticsConsentGranted()).toBe(false);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+    });
+
+    it("leaves an answer given with setConsent alone while the consent tool says nothing new", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        setAnalyticsConsent(true);
+
+        jest.advanceTimersByTime(5000);
+
+        expect(history()).toHaveLength(1);
+        expect(isAnalyticsConsentGranted()).toBe(true);
+    });
+
+    it("stores without an answer only when a site sets requireConsent: false", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {
+            requireConsent: false,
+        });
+
+        expect(history()).toHaveLength(1);
     });
 });

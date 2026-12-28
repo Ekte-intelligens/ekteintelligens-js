@@ -22,7 +22,7 @@ import { SDKOptions } from "../types";
  */
 export class SearchEmailTool {
     private static readonly FIELD_ATTRIBUTE = "data-ei-search-email";
-    private static readonly STORAGE_KEY = "ei_search_email";
+    public static readonly STORAGE_KEY = "ei_search_email";
     private static readonly STYLE_ID = "ei-search-email-style";
     private static readonly SEARCH_BOX_ID = "calendarInnerWrapper";
     private static readonly SEARCH_BUTTON = '[data-testid="search_button"]';
@@ -139,6 +139,18 @@ export class SearchEmailTool {
             row = row.parentElement;
         }
         if (field.parentElement !== box || field.nextElementSibling !== row) {
+            // An address the visitor has since corrected or removed on
+            // checkout is shown as it now is. A half-typed one was never
+            // stored, and is kept.
+            const input = field.querySelector("input");
+            const stored = this.storedEmail() ?? "";
+            if (
+                input &&
+                input.value !== stored &&
+                CheckoutPrefill.clean(input.value, null, null)?.email
+            ) {
+                input.value = stored;
+            }
             box.insertBefore(field, row);
         }
     }

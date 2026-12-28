@@ -3,8 +3,15 @@ import { ProductDetector } from "../utils/product-detector";
 import { TotalExtractor } from "../utils/total-extractor";
 import { SupabaseService } from "../services/supabase-service";
 import { BookVisitClient } from "../services/bookvisit-client";
+import { CheckoutPrefill } from "../utils/checkout-prefill";
+import { SearchEmailTool } from "./search-email";
 import { Locale } from "../utils/locale";
-import { collectAnalytics } from "../utils/analytics-collector";
+import {
+    collectAnalytics,
+    isAnalyticsConsentDenied,
+    isAnalyticsConsentGranted,
+    onAnalyticsConsentChange,
+} from "../utils/analytics-collector";
 import {
     applyStayToProducts,
     clearStay,
@@ -14,13 +21,75 @@ import {
     SDKOptions,
     CartSessionPayload,
     CheckoutCampaign,
+    CheckoutContact,
     InputMapping,
 } from "../types";
 
 let hasInitializedAutofields = false;
 
-/** BookVisit's "Ansvarlig for bestilling" (booker) section on checkout */
-const BOOKER_SECTION = '[data-testid="checkout_responsible_for_booking_section"]';
+// The cart session id. It is always kept here, for as long as the page lives,
+// and by default on the device too (localStorage `ei_session_id`).
+//
+// With `sessionIdStorage: "consent"` it is only written to the device when
+// the visitor has accepted storage (or the site set `requireConsent: false`),
+// or has given their contact details in our contact section, which asks for
+// them for exactly this purpose. Without it a later page finds its session
+// again through the contact details (reloads) or the booking engine's own
+// cart ids (the confirmation page). That last step has not been confirmed for
+// every engine, and a completed booking that is not reported gets a
+// reminder, which is why this is not the default.
+const SESSION_ID_STORAGE_KEY = "ei_session_id";
+let sessionIdStorage: "always" | "consent" = "always";
+let memorySessionId: string | undefined;
+// Whether the visitor has seen our contact section on this page load.
+let contactSectionShown = false;
+let hasSessionConsentListener = false;
+
+function storedSessionId(): string | null {
+    try {
+        return typeof window !== "undefined" && window.localStorage
+            ? localStorage.getItem(SESSION_ID_STORAGE_KEY)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function removeStoredSessionId(): void {
+    try {
+        if (typeof window !== "undefined" && window.localStorage) {
+            localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+        }
+    } catch (error) {
+        console.warn("Failed to clear session ID from localStorage:", error);
+    }
+}
+
+/**
+ * Whether the session id may be on the device. A refusal takes it off again,
+ * unless it is there because of the contact section.
+ */
+function maySessionIdBeStored(): boolean {
+    if (sessionIdStorage !== "consent") return true;
+    if (contactSectionShown || isAnalyticsConsentGranted()) return true;
+    // Already there from when it was allowed: kept up to date until refused.
+    return !!storedSessionId() && !isAnalyticsConsentDenied();
+}
+
+/** Follow the visitor's answer about storage as it changes. */
+function followSessionConsent(): void {
+    if (hasSessionConsentListener) return;
+    hasSessionConsentListener = true;
+    onAnalyticsConsentChange((granted) => {
+        if (granted) {
+            if (memorySessionId) {
+                AbandonedCartTool.saveSessionIdToStorage(memorySessionId);
+            }
+        } else if (sessionIdStorage === "consent" && !contactSectionShown) {
+            removeStoredSessionId();
+        }
+    });
+}
 
 /**
  * Post-discount reservation price read from the SBE's own
@@ -61,15 +130,15 @@ export class AbandonedCartTool {
         sessionId?: string;
     };
     private isSubmitting = false; // Lock to prevent concurrent submissions
-    // Our injected autofield section and its per-field wrappers. Kept in
-    // memory while off the page so typed values survive being re-added.
+    // Our contact section on BookVisit's checkout. Kept in memory while off
+    // the page so typed values survive being re-added.
     private autofieldSection?: HTMLElement;
-    private autofieldWrappers: HTMLElement[] = [];
     private autofieldObserver?: MutationObserver;
-    // GA4 dataLayer events go out at most once per page load, so the
-    // section flickering in and out does not inflate the counts
+    private listenerRefreshTimer?: ReturnType<typeof setTimeout>;
+    private contactPrefill = new CheckoutPrefill();
+    // The GA4 dataLayer event goes out at most once per page load, so the
+    // section being re-added does not inflate the counts
     private hasTrackedAutofieldsShown = false;
-    private hasTrackedAutofieldsHidden = false;
 
     constructor(options: SDKOptions) {
         this.options = options;
@@ -86,7 +155,12 @@ export class AbandonedCartTool {
 
         try {
             // Check for existing session ID in localStorage
+            sessionIdStorage =
+                this.options.sessionIdStorage === "consent"
+                    ? "consent"
+                    : "always";
             this.loadSessionIdFromStorage();
+            followSessionConsent();
 
             // Check if checkout is completed and clean up session if needed
             if (this.options.config?.completedCheckout && this._sessionId) {
@@ -110,6 +184,12 @@ export class AbandonedCartTool {
 
             // Store campaign for later use
             this.campaign = campaign;
+
+            // A completed checkout in a browser that did not keep our session
+            // id: the booking engine's cart ids say which session it was.
+            if (this.options.config?.completedCheckout) {
+                await this.reportCompletedByEngineIds();
+            }
 
             // SynXis: read the post-discount price off the SBE's own
             // createReservation call. The call fires when the visitor picks a
@@ -149,16 +229,29 @@ export class AbandonedCartTool {
                 this.inputDetector.setSessionId(this._sessionId);
             }
 
-            // Inject autofields for bookvisit campaigns if enabled
-            // This must happen before startListening() so autofields are in the DOM.
+            // BookVisit: our contact section on checkout, on unless the
+            // campaign switches it off. While it is on the page it is the
+            // only place contact details are read from.
             // Not limited to loading on /checkout: BookVisit is an SPA, so
             // visitors usually reach checkout without a page load. The
-            // autofields only show up while on checkout.
-            if (
+            // section only shows up while on checkout.
+            const usesContactSection =
                 campaign.type === "bookvisit" &&
-                campaign.config?.bookvisit?.autofields === true &&
-                !hasInitializedAutofields
+                campaign.config?.bookvisit?.autofields !== false;
+            // A session id kept from before the visitor refused storage goes,
+            // unless the contact section is what it is kept for. It stays in
+            // memory for this page.
+            if (
+                sessionIdStorage === "consent" &&
+                !usesContactSection &&
+                isAnalyticsConsentDenied()
             ) {
+                removeStoredSessionId();
+            }
+            if (usesContactSection) {
+                this.inputDetector.setContactSource("[data-ei-autofields]");
+            }
+            if (usesContactSection && !hasInitializedAutofields) {
                 hasInitializedAutofields = true;
                 // Runs on every page now, so a failure here must not stop
                 // cart tracking from starting below
@@ -250,6 +343,10 @@ export class AbandonedCartTool {
         this.isSubmitting = true;
 
         try {
+            if (this.hasNothingToStartWith(content, sessionId)) {
+                return;
+            }
+
             // For bookvisit campaigns, fetch products and total from API
             // For other campaigns, use the traditional selector-based approach
             let products: any[] = [];
@@ -294,6 +391,11 @@ export class AbandonedCartTool {
                 ? null
                 : getCurrentStay();
             products = applyStayToProducts(products, stay);
+
+            // Again: the basket fetch above takes a while.
+            if (this.hasNothingToStartWith(content, sessionId)) {
+                return;
+            }
 
             // Check if content has actually changed
             const contentChanged = this.hasContentChanged(
@@ -354,10 +456,13 @@ export class AbandonedCartTool {
             if (response && response.id) {
                 // Store the session ID for future updates
                 this._sessionId = response.id;
+                memorySessionId = response.id;
                 this.inputDetector?.setSessionId(response.id);
 
-                // Store session ID in localStorage for persistence
-                AbandonedCartTool.saveSessionIdToStorage(response.id);
+                // On the device only when the visitor allows it
+                if (maySessionIdBeStored()) {
+                    AbandonedCartTool.saveSessionIdToStorage(response.id);
+                }
 
                 // Update previous content after successful upload
                 this.previousContent = sentContent;
@@ -372,6 +477,22 @@ export class AbandonedCartTool {
             // Always release the lock, even if there was an error
             this.isSubmitting = false;
         }
+    }
+
+    /**
+     * No session yet and no e-mail address or phone number to start one
+     * with: the visitor took their contact details back before anything was
+     * uploaded.
+     */
+    private hasNothingToStartWith(
+        content: Record<string, any>,
+        sessionId?: string,
+    ): boolean {
+        return (
+            !(this._sessionId || sessionId) &&
+            !!this.inputDetector &&
+            !this.inputDetector.containsEmailOrPhone(content)
+        );
     }
 
     /**
@@ -459,6 +580,7 @@ export class AbandonedCartTool {
             (this as any)._urlCheckInterval = undefined;
         }
 
+        this.contactPrefill.destroy();
         // Stop syncing autofields so they are not re-added or re-attached
         this.stopSyncingAutofields();
         if (this.autofieldSection) {
@@ -489,6 +611,7 @@ export class AbandonedCartTool {
         }
         this.isInitialized = false;
         this._sessionId = undefined;
+        memorySessionId = undefined;
         this.isSubmitting = false; // Reset lock
 
         // Clear session ID from localStorage
@@ -518,32 +641,27 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Load session ID from localStorage
+     * The session id from this page load, or else the one kept on the device
      */
     private loadSessionIdFromStorage(): void {
-        if (typeof window !== "undefined" && window.localStorage) {
-            try {
-                const storedSessionId = localStorage.getItem("ei_session_id");
-                if (storedSessionId) {
-                    this._sessionId = storedSessionId;
-                }
-            } catch (error) {
-                console.warn(
-                    "Failed to load session ID from localStorage:",
-                    error,
-                );
-            }
+        const sessionId = memorySessionId ?? storedSessionId();
+        if (sessionId) {
+            this._sessionId = sessionId;
+            memorySessionId = sessionId;
         }
     }
 
     /**
      * Save session ID to localStorage. Public so a restored cart can adopt
-     * its original session before this tool initializes.
+     * its original session before this tool initializes: the visitor asked
+     * for that cart back by opening its link, and the restore moves on to
+     * checkout with a page load.
      */
     public static saveSessionIdToStorage(sessionId: string): void {
+        memorySessionId = sessionId;
         if (typeof window !== "undefined" && window.localStorage) {
             try {
-                localStorage.setItem("ei_session_id", sessionId);
+                localStorage.setItem(SESSION_ID_STORAGE_KEY, sessionId);
             } catch (error) {
                 console.warn(
                     "Failed to save session ID to localStorage:",
@@ -557,15 +675,41 @@ export class AbandonedCartTool {
      * Clear session ID from localStorage
      */
     private clearSessionIdFromStorage(): void {
-        if (typeof window !== "undefined" && window.localStorage) {
-            try {
-                localStorage.removeItem("ei_session_id");
-            } catch (error) {
-                console.warn(
-                    "Failed to clear session ID from localStorage:",
-                    error,
-                );
+        removeStoredSessionId();
+    }
+
+    /**
+     * Tell the backend which cart was completed by the booking engine's own
+     * ids for it, when there is no session id to say it with. Best-effort:
+     * an engine that no longer exposes the cart on its confirmation page
+     * leaves nothing to send.
+     */
+    private async reportCompletedByEngineIds(): Promise<void> {
+        if (this._sessionId || !this.campaign) {
+            return;
+        }
+        try {
+            let ids: Record<string, unknown> | null = null;
+            if (this.campaign.type === "synxis") {
+                ids = this.getSynxisSessionIds();
+            } else if (this.campaign.type === "elinapms") {
+                ids = this.getElinapmsSessionIds();
+            } else if (this.campaign.type === "bookvisit") {
+                await this.withBasketTimeout(this.fetchBookVisitBasket());
+                ids = (this as any)._bookvisitSessionIds ?? null;
             }
+            if (!ids) {
+                return;
+            }
+            await this.supabaseService.completeCartSessionByEngineIds({
+                organization_id: this.options.organizationId,
+                checkout_campaign_id: this.options.checkoutCampaignId,
+                metadata: ids,
+            });
+            // The searched stay belongs to the booking just made.
+            clearStay();
+        } catch (error) {
+            console.error("Error reporting completed checkout:", error);
         }
     }
 
@@ -594,6 +738,7 @@ export class AbandonedCartTool {
             // Always clear the session from localStorage and memory, even if database deletion failed
             this.clearSessionIdFromStorage();
             this._sessionId = undefined;
+            memorySessionId = undefined;
             // The searched stay belongs to the booking just made.
             clearStay();
         }
@@ -839,37 +984,34 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Inject autofields for BookVisit campaigns
+     * Put our contact section ("Kontaktinfo i tilfelle avbrudd") on
+     * BookVisit's checkout. On unless the campaign sets
+     * `config.bookvisit.autofields: false`.
+     *
+     * The section sits above BookVisit's own form and is where the e-mail
+     * address and phone number of a cart session come from: BookVisit's own
+     * contact fields are not read while it is on the page (see
+     * InputDetector.setContactSource). What the visitor gives here is copied
+     * to BookVisit's fields, and emptying a field here takes it off the
+     * session again.
      */
     private injectBookVisitAutofields(inputMapping: InputMapping | null): void {
         if (typeof document === "undefined") {
             return;
         }
 
-        // Determine which fields to include based on input_mapping
-        const fieldsToInclude = this.getFieldsToInclude(inputMapping);
-        if (fieldsToInclude.length === 0) {
-            return;
-        }
-
-        // BookVisit sometimes renders these fields itself, but on some pages
-        // it only renders them for a moment before removing them again, and
-        // how long that takes varies a lot between devices. It can also
-        // render main_content_container late, or re-render it and wipe out
-        // our section. So instead of deciding once, we keep watching the page
-        // while on checkout: each of our fields is on the page exactly when
-        // BookVisit's own version of it is not.
         const template = document.createElement("template");
-        template.innerHTML = this.createBookVisitFormSection(fieldsToInclude);
+        template.innerHTML = this.createBookVisitFormSection(
+            this.getContactFields(inputMapping),
+        );
         this.autofieldSection = template.content.querySelector<HTMLElement>(
             "[data-ei-autofields]",
         )!;
-        this.autofieldWrappers = Array.from(
-            this.autofieldSection.querySelectorAll<HTMLElement>(
-                "[data-ei-autofield]",
-            ),
-        );
+        this.attachContactListeners();
 
+        // BookVisit renders main_content_container late, re-renders it (which
+        // wipes out our section) and moves between steps without a page
+        // load, so the page is watched rather than decided on once.
         if (typeof MutationObserver !== "undefined") {
             this.autofieldObserver = new MutationObserver(() =>
                 this.syncAutofields(),
@@ -884,16 +1026,20 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Stop keeping our autofields in sync with the page
+     * Stop keeping our contact section in sync with the page
      */
     private stopSyncingAutofields(): void {
         this.autofieldObserver?.disconnect();
         this.autofieldObserver = undefined;
+        if (this.listenerRefreshTimer) {
+            clearTimeout(this.listenerRefreshTimer);
+            this.listenerRefreshTimer = undefined;
+        }
     }
 
     /**
-     * Put each of our autofields on the page when BookVisit does not render
-     * its own version of it, and take it off when BookVisit does
+     * Keep our contact section at the top of BookVisit's checkout, and off
+     * every other page
      */
     private syncAutofields(): void {
         const section = this.autofieldSection;
@@ -910,72 +1056,54 @@ export class AbandonedCartTool {
             return;
         }
 
+        // BookVisit renders its form after the container, and again whenever
+        // it re-renders, so the inputs on the page keep changing.
+        this.scheduleListenerRefresh();
+
         // Not rendered yet (or being re-rendered), try again on the next change
         const container = document.getElementById("main_content_container");
-        if (!container) {
+        if (!container || section.parentElement === container) {
             return;
         }
 
-        let changed = false;
-        const grid = section.querySelector<HTMLElement>(
-            "[data-ei-autofield-grid]",
-        )!;
-        let previous: HTMLElement | null = null;
-        for (const wrapper of this.autofieldWrappers) {
-            const show = !this.nativeAutofieldExists(
-                wrapper.dataset.eiAutofield ?? "",
-            );
-            if (show && wrapper.parentElement !== grid) {
-                // Keep the original field order
-                grid.insertBefore(
-                    wrapper,
-                    previous ? previous.nextSibling : grid.firstChild,
-                );
-                changed = true;
-            } else if (!show && wrapper.parentElement === grid) {
-                wrapper.remove();
-                changed = true;
-            }
-            if (show) {
-                previous = wrapper;
-            }
+        this.seedContactInputs();
+        container.insertAdjacentElement("afterbegin", section);
+        contactSectionShown = true;
+        if (!this.hasTrackedAutofieldsShown) {
+            this.hasTrackedAutofieldsShown = true;
+            this.pushAutofieldsEvent("ei_autofields_shown");
         }
-
-        if (previous && section.parentElement !== container) {
-            // Insert at the top of the container
-            container.insertAdjacentElement("afterbegin", section);
-            changed = true;
-            if (!this.hasTrackedAutofieldsShown) {
-                this.hasTrackedAutofieldsShown = true;
-                this.pushAutofieldsEvent("ei_autofields_shown");
-            }
-        } else if (!previous && section.parentElement) {
-            section.remove();
-            changed = true;
-            // BookVisit now renders all the fields itself
-            if (!this.hasTrackedAutofieldsHidden) {
-                this.hasTrackedAutofieldsHidden = true;
-                this.pushAutofieldsEvent("ei_autofields_hidden");
-            }
-        }
-
-        if (changed) {
-            // The inputs on the page changed, so attach listeners to the
-            // current ones (both for InputDetector and sessionStorage)
-            this.setupAutofieldListenersWithRetry();
-        }
+        // What the visitor gave before the form was (re-)rendered
+        this.copyContactToCheckout();
     }
 
     /**
-     * Push a GA4 custom event for our autofields to the dataLayer. When
-     * shown, ei_autofields lists the autofields on the page.
+     * Listen on the inputs BookVisit has rendered since the last time, at
+     * most a few times a second. Listening twice on one input is a no-op.
      */
-    private pushAutofieldsEvent(
-        event: "ei_autofields_shown" | "ei_autofields_hidden",
-    ): void {
+    private scheduleListenerRefresh(): void {
+        if (this.listenerRefreshTimer || !this.inputDetector) {
+            return;
+        }
+        this.listenerRefreshTimer = setTimeout(() => {
+            this.listenerRefreshTimer = undefined;
+            this.inputDetector?.startListening();
+        }, AbandonedCartTool.LISTENER_REFRESH_MS);
+    }
+
+    private static readonly LISTENER_REFRESH_MS = 250;
+
+    /**
+     * Push a GA4 custom event to the dataLayer when our contact section is
+     * shown. ei_autofields lists its fields.
+     */
+    private pushAutofieldsEvent(event: "ei_autofields_shown"): void {
         try {
-            const fields = this.autofieldWrappers
-                .filter((wrapper) => wrapper.isConnected)
+            const fields = Array.from(
+                this.autofieldSection?.querySelectorAll<HTMLElement>(
+                    "[data-ei-autofield]",
+                ) ?? [],
+            )
                 .map((wrapper) => wrapper.dataset.eiAutofield)
                 .join(",");
             const w = window as any;
@@ -998,30 +1126,15 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Selectors that identify each autofield, whether rendered by BookVisit
-     * itself or injected by us. Inputs matched by name only count inside the
-     * booker section: the checkout can also have guest inputs with the same
-     * names, and those must not stop us from showing the booker fields.
+     * The contact fields of our section: always the e-mail address, and the
+     * phone number unless the campaign's input mapping names contact fields
+     * without it.
      */
-    private static readonly AUTOFIELD_SELECTORS: Record<string, string> = {
-        firstName: `#customer-firstName, ${BOOKER_SECTION} input[name="firstName"]`,
-        lastName: `#customer-lastName, ${BOOKER_SECTION} input[name="lastName"]`,
-        email: `#customer-emailAddress, ${BOOKER_SECTION} input[name="emailAddress"]`,
-        phoneNumber: `#customer-phoneNumber, ${BOOKER_SECTION} input[name="phoneNumber"]`,
-    };
-
-    /**
-     * Check whether BookVisit itself renders an input for the given autofield,
-     * ignoring the ones we injected
-     */
-    private nativeAutofieldExists(field: string): boolean {
-        const selector = AbandonedCartTool.AUTOFIELD_SELECTORS[field];
-        if (!selector || typeof document === "undefined") {
-            return false;
-        }
-        return Array.from(document.querySelectorAll(selector)).some(
-            (element) => !element.closest("[data-ei-autofields]"),
-        );
+    private getContactFields(inputMapping: InputMapping | null): string[] {
+        const mapped = this.getFieldsToInclude(inputMapping);
+        return mapped.includes("phoneNumber")
+            ? ["email", "phoneNumber"]
+            : ["email"];
     }
 
     /**
@@ -1137,13 +1250,27 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Get localized text for email and phone number fields
+     * Get localized text for the contact section
      */
-    private getLocalizedText(key: "email" | "phoneNumber"): string {
+    private getLocalizedText(
+        key: "heading" | "note" | "email" | "phoneNumber",
+    ): string {
         const locale = Locale.getUserLocale();
 
         // Translation map for email and phone number
         const translations: Record<string, Record<string, string>> = {
+            heading: {
+                en: "Contact details in case of interruption",
+                nb: "Kontaktinfo i tilfelle avbrudd", // Norwegian Bokmål
+                nn: "Kontaktinfo i tilfelle avbrot", // Norwegian Nynorsk
+                no: "Kontaktinfo i tilfelle avbrudd", // Norwegian (generic)
+            },
+            note: {
+                en: "We will send you a reminder with your booking if it is not completed. Remove your email or phone number here if you would rather not.",
+                nb: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det.",
+                nn: "Vi sender deg ei påminning med bestillinga di om ho ikkje blir fullført. Fjern e-post eller telefonnummer her om du ikkje ønskjer det.",
+                no: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det.",
+            },
             email: {
                 en: "Email",
                 nb: "E-post", // Norwegian Bokmål
@@ -1185,53 +1312,32 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Create the BookVisit form section HTML
+     * Our contact section for BookVisit's checkout. The inputs have their own
+     * names and ids, and are not `type="email"` / `type="tel"`, so neither
+     * BookVisit's form code nor our checkout prefill takes them for
+     * BookVisit's fields. Nothing here is required.
      */
     private createBookVisitFormSection(fields: string[]): string {
-        const hasFirstName = fields.includes("firstName");
-        const hasLastName = fields.includes("lastName");
         const hasEmail = fields.includes("email");
         const hasPhone = fields.includes("phoneNumber");
 
-        // Get localized text for email and phone number
+        const heading = this.getLocalizedText("heading");
+        const note = this.getLocalizedText("note");
         const emailLabel = this.getLocalizedText("email");
         const phoneLabel = this.getLocalizedText("phoneNumber");
 
         const inputClass =
             "bv:box-border bv:flex bv:h-[40px] bv:w-full bv:pl-[14px] bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor";
 
-        // Build the input fields HTML - all in one grid
         let inputFieldsHtml =
             '<div data-ei-autofield-grid class="bv:m-0 bv:grid bv:gap-[10px] bv:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bv:mt-[20px] bv:bv_small:grid-cols-1">';
-
-        if (hasFirstName) {
-            inputFieldsHtml += `
-                <div data-ei-autofield="firstName" style="display: contents;">
-                <label for="customer-firstName" class="bv:sr-only">Fornavn</label>
-                <div class="bv:relative bv:w-full">
-                    <input id="customer-firstName" autocomplete="given-name" class="${inputClass}" data-testid="customer_info_form_firstname" placeholder="Fornavn *" name="firstName">
-                </div>
-                </div>
-            `;
-        }
-
-        if (hasLastName) {
-            inputFieldsHtml += `
-                <div data-ei-autofield="lastName" style="display: contents;">
-                <label for="customer-lastName" class="bv:sr-only">Etternavn</label>
-                <div class="bv:relative bv:w-full">
-                    <input id="customer-lastName" autocomplete="family-name" class="${inputClass}" data-testid="customer_info_form_lastname" placeholder="Etternavn *" name="lastName">
-                </div>
-                </div>
-            `;
-        }
 
         if (hasEmail) {
             inputFieldsHtml += `
                 <div data-ei-autofield="email" style="display: contents;">
-                <label for="customer-emailAddress" class="bv:sr-only">${emailLabel}</label>
+                <label for="ei-contact-email" class="bv:sr-only">${emailLabel}</label>
                 <div class="bv:relative bv:w-full">
-                    <input id="customer-emailAddress" autocomplete="email" class="${inputClass}" data-testid="customer_info_form_email" placeholder="${emailLabel} *" type="email" name="emailAddress">
+                    <input id="ei-contact-email" data-ei-contact="emailAddress" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="${inputClass}" placeholder="${emailLabel}" type="text" name="ei-contact-email">
                 </div>
                 </div>
             `;
@@ -1240,23 +1346,23 @@ export class AbandonedCartTool {
         if (hasPhone) {
             inputFieldsHtml += `
                 <div data-ei-autofield="phoneNumber" style="display: contents;">
-                <div class="bv:relative" data-testid="customer_info_form_phone_number">
+                <div class="bv:relative">
                     <div class="bv:flex bv:flex-col bv:justify-start">
                         <div class="bv:flex bv:flex-row bv:flex-nowrap bv:items-center bv:justify-start bv:gap-[8px]">
                             <div class="bv:relative bv:m-0 bv:min-w-[80px] bv:max-w-[80px] bv:p-0">
-                                <label for="customer-phoneCountryCode" class="bv:sr-only">${phoneLabel}</label>
+                                <label for="ei-contact-phone-country-code" class="bv:sr-only">${phoneLabel}</label>
                                 <span class="bv:absolute bv:left-[6px] bv:top-1/2 bv:z-2 bv:block bv:w-auto bv:-translate-y-1/2 bv:border-2 bv:border-solid bv:border-transparent bv:text-bv_inputColor bv:opacity-70 bv:shadow-none">
                                     <svg data-prefix="far" data-icon="plus" class="svg-inline--fa fa-plus " role="img" viewBox="0 0 448 512" aria-hidden="true">
                                         <path fill="currentColor" d="M248 56c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 176-176 0c-13.3 0-24 10.7-24 24s10.7 24 24 24l176 0 0 176c0 13.3 10.7 24 24 24s24-10.7 24-24l0-176 176 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-176 0 0-176z"></path>
                                     </svg>
                                 </span>
                                 <div class="bv:relative bv:w-full">
-                                    <input id="customer-phoneCountryCode" inputmode="numeric" aria-label="${phoneLabel} - country code" pattern="[0-9]*" autocomplete="tel-country-code" class="bv:box-border bv:flex bv:h-[40px] bv:w-full bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor bv:min-w-[80px] bv:max-w-[80px] bv:pl-[26px]" data-testid="checkout_phonecountrycode" placeholder="" type="tel" name="phoneCountryCode">
+                                    <input id="ei-contact-phone-country-code" data-ei-contact="phoneCountryCode" inputmode="numeric" aria-label="${phoneLabel} - country code" pattern="[0-9]*" autocomplete="tel-country-code" class="bv:box-border bv:flex bv:h-[40px] bv:w-full bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor bv:min-w-[80px] bv:max-w-[80px] bv:pl-[26px]" placeholder="" type="text" name="ei-contact-phone-country-code">
                                 </div>
                             </div>
-                            <label for="customer-phoneNumber" class="bv:sr-only">${phoneLabel}</label>
+                            <label for="ei-contact-phone" class="bv:sr-only">${phoneLabel}</label>
                             <div class="bv:relative bv:w-full">
-                                <input id="customer-phoneNumber" inputmode="tel" pattern="[0-9]*" autocomplete="tel-national" class="${inputClass}" data-testid="checkout_phonenumber" placeholder="${phoneLabel} *" type="tel" name="phoneNumber">
+                                <input id="ei-contact-phone" data-ei-contact="phoneNumber" inputmode="tel" pattern="[0-9]*" autocomplete="tel-national" class="${inputClass}" placeholder="${phoneLabel}" type="text" name="ei-contact-phone">
                             </div>
                         </div>
                     </div>
@@ -1267,15 +1373,15 @@ export class AbandonedCartTool {
 
         inputFieldsHtml += "</div>";
 
-        // Build the complete section HTML
         const sectionHtml = `
-            <div data-ei-autofields data-testid="checkout_responsible_for_booking_section" class="bv:mx-0 bv:px-0 bv:pt-0 bv:pb-[40px] bv:w-full" aria-label="Ansvarlig for bestilling" role="group" style="scroll-margin-top: 20px;">
+            <div data-ei-autofields class="bv:mx-0 bv:px-0 bv:pt-0 bv:pb-[40px] bv:w-full" aria-label="${heading}" role="group" style="scroll-margin-top: 20px;">
                 <div class="bv:mb-[15px] bv:flex bv:items-center bv:justify-between bv:gap-[15px]">
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
-                    <p class="bv:bv_text bv:font-bv_bodyBoldFontWeight bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily" role="group" tabindex="-1">Ansvarlig for bestilling</p>
+                    <p data-ei-autofields-heading class="bv:bv_text bv:font-bv_bodyBoldFontWeight bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily" role="group" tabindex="-1">${heading}</p>
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
                 </div>
-                <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]" data-testid="customer_info_section">
+                <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
+                    <p data-ei-autofields-note class="bv:bv_text bv:m-0 bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily">${note}</p>
                     ${inputFieldsHtml}
                 </div>
             </div>
@@ -2217,204 +2323,217 @@ export class AbandonedCartTool {
     }
 
     /**
-     * Set up autofield listeners with retry logic
-     * This ensures both InputDetector listeners and sessionStorage listeners are attached
+     * sessionStorage key for each contact input, by the BookVisit field it
+     * stands in for. Read again on the payment page.
      */
-    private setupAutofieldListenersWithRetry(): void {
-        let retries = 0;
-        const maxRetries = 5;
-        const retryInterval = 100;
-
-        const trySetup = () => {
-            const emailInput = document.querySelector<HTMLInputElement>(
-                'input[name="emailAddress"]',
-            );
-            const phoneCountryCodeInput =
-                document.querySelector<HTMLInputElement>(
-                    'input[name="phoneCountryCode"]',
-                );
-            const phoneNumberInput = document.querySelector<HTMLInputElement>(
-                'input[name="phoneNumber"]',
-            );
-            const firstNameInput = document.querySelector<HTMLInputElement>(
-                'input[name="firstName"]',
-            );
-            const lastNameInput = document.querySelector<HTMLInputElement>(
-                'input[name="lastName"]',
-            );
-
-            const allFound =
-                emailInput ||
-                phoneCountryCodeInput ||
-                phoneNumberInput ||
-                firstNameInput ||
-                lastNameInput;
-
-            if (allFound) {
-                // Fields are found, set up all listeners
-                this.addDirectAutofieldListeners();
-                this.setupAutofieldStorageListeners();
-
-                // Re-initialize input detector to pick up the new fields
-                if (this.inputDetector) {
-                    this.inputDetector.stopListening();
-                    this.inputDetector.startListening();
-                }
-            } else if (retries < maxRetries) {
-                // Fields not found yet, retry
-                retries++;
-                setTimeout(trySetup, retryInterval);
-            } else {
-                console.warn(
-                    "Autofield inputs not found after retries, listeners may not be attached",
-                );
-            }
-        };
-
-        // Start trying immediately
-        trySetup();
-    }
-
-    /**
-     * Add direct listeners to autofields to ensure they're detected by InputDetector
-     * This is necessary because InputDetector might use specific selectors that don't match autofields
-     */
-    private addDirectAutofieldListeners(): void {
-        if (typeof document === "undefined" || !this.inputDetector) {
-            return;
-        }
-
-        // Find all autofield inputs
-        const autofieldInputs = [
-            document.querySelector<HTMLInputElement>('input[name="firstName"]'),
-            document.querySelector<HTMLInputElement>('input[name="lastName"]'),
-            document.querySelector<HTMLInputElement>(
-                'input[name="emailAddress"]',
-            ),
-            document.querySelector<HTMLInputElement>(
-                'input[name="phoneCountryCode"]',
-            ),
-            document.querySelector<HTMLInputElement>(
-                'input[name="phoneNumber"]',
-            ),
-        ].filter((input): input is HTMLInputElement => input !== null);
-
-        // Add blur listeners that manually trigger the content update
-        autofieldInputs.forEach((input) => {
-            // Same function reference every time, so a repeated call cannot
-            // stack duplicate listeners (addEventListener ignores an
-            // identical listener).
-            input.addEventListener("blur", this.boundHandleAutofieldBlur);
-        });
-    }
-
-    private readonly boundHandleAutofieldBlur = (event: Event) =>
-        this.handleAutofieldBlur(event);
-
-    /**
-     * Handle blur event on autofield inputs
-     * Manually triggers the content update callback to ensure autofields are detected
-     */
-    private handleAutofieldBlur(event: Event): void {
-        if (!this.inputDetector) {
-            return;
-        }
-
-        const input = event.target as HTMLInputElement;
-        const value = input.value.trim();
-
-        if (!value) {
-            return;
-        }
-
-        // Get the current content from InputDetector
-        const currentContent = this.inputDetector.getContent();
-
-        // Determine field name based on input name and apply field mapping
-        let fieldName = input.name;
-        const inputMapping = (this.inputDetector as any).inputMapping;
-
-        // Apply field mapping if available (same logic as InputDetector)
-        if (inputMapping?.field_mappings?.[fieldName]) {
-            fieldName = inputMapping.field_mappings[fieldName];
-        } else {
-            // Default mappings for autofields
-            if (fieldName === "emailAddress") {
-                fieldName = "email";
-            } else if (fieldName === "phoneNumber") {
-                fieldName = "phone_number";
-            } else if (fieldName === "firstName") {
-                fieldName = "first_name";
-            } else if (fieldName === "lastName") {
-                fieldName = "last_name";
-            }
-        }
-
-        // Update content
-        const updatedContent = { ...currentContent, [fieldName]: value };
-
-        // Check if this is email or phone (using InputDetector's logic)
-        const isEmail =
-            fieldName === "email" ||
-            fieldName.toLowerCase().includes("email") ||
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-        const isPhone =
-            fieldName === "phone_number" ||
-            fieldName.toLowerCase().includes("phone") ||
-            /^[\+]?[0-9\s\-\(\)]{7,}$/.test(value);
-
-        // If we have email or phone, trigger the content update callback
-        if (isEmail || isPhone || this.inputDetector.hasEmailOrPhoneNumber()) {
-            // Get the session ID from InputDetector
-            const sessionId = (this.inputDetector as any).sessionId;
-            // Trigger the debounced content update callback directly
-            this.debouncedHandleContentUpdate(updatedContent, sessionId);
-        }
-    }
-
-    /**
-     * sessionStorage key for each autofield input name
-     */
-    private static readonly AUTOFIELD_STORAGE_KEYS: Record<string, string> = {
+    private static readonly CONTACT_STORAGE_KEYS: Record<string, string> = {
         emailAddress: "autofield_email",
         phoneCountryCode: "autofield_phoneCountryCode",
         phoneNumber: "autofield_phoneNumber",
     };
 
-    private readonly boundSaveAutofieldToStorage = (event: Event) => {
-        const target = event.target as HTMLInputElement;
-        const key = AbandonedCartTool.AUTOFIELD_STORAGE_KEYS[target.name];
-        if (key && target.value) {
-            this.saveToSessionStorage(key, target.value);
-        }
+    /** Session content key for each contact input without a field mapping. */
+    private static readonly CONTACT_DEFAULT_FIELDS: Record<string, string> = {
+        emailAddress: "email",
+        phoneCountryCode: "phoneCountryCode",
+        phoneNumber: "phone_number",
     };
 
+    private contactInput(kind: string): HTMLInputElement | null {
+        return (
+            this.autofieldSection?.querySelector<HTMLInputElement>(
+                `input[data-ei-contact="${kind}"]`,
+            ) ?? null
+        );
+    }
+
+    private contactInputs(): HTMLInputElement[] {
+        return Array.from(
+            this.autofieldSection?.querySelectorAll<HTMLInputElement>(
+                "input[data-ei-contact]",
+            ) ?? [],
+        );
+    }
+
     /**
-     * Set up event listeners on autofield inputs to store values in sessionStorage
+     * The session content key a contact input is stored under: the campaign's
+     * field mapping for the BookVisit field it stands in for, so sessions
+     * keep the keys they had when the address came from BookVisit's own form.
      */
-    private setupAutofieldStorageListeners(): void {
-        if (typeof document === "undefined") {
+    private contactFieldName(kind: string): string {
+        return (
+            this.campaign?.input_mapping?.field_mappings?.[kind] ??
+            AbandonedCartTool.CONTACT_DEFAULT_FIELDS[kind] ??
+            kind
+        );
+    }
+
+    /**
+     * Keep contact details for our contact section that were not typed into
+     * it: the ones a restored cart was saved with. Never over a value the
+     * visitor has given since.
+     */
+    public static rememberContact(contact: CheckoutContact): void {
+        const { countryCode, number } = contact.phone
+            ? CheckoutPrefill.splitPhone(contact)
+            : { countryCode: null, number: "" };
+        const values: Record<string, string | null | undefined> = {
+            emailAddress: contact.email,
+            phoneCountryCode: countryCode,
+            phoneNumber: number,
+        };
+        try {
+            for (const kind of Object.keys(values)) {
+                const key = AbandonedCartTool.CONTACT_STORAGE_KEYS[kind]!;
+                if (values[kind] && !sessionStorage.getItem(key)) {
+                    sessionStorage.setItem(key, values[kind] as string);
+                }
+            }
+        } catch {
+            /* the contact is still filled into BookVisit's own fields */
+        }
+    }
+
+    /**
+     * Listen on our contact inputs. They are created once and kept while off
+     * the page, so this runs once.
+     */
+    private attachContactListeners(): void {
+        for (const input of this.contactInputs()) {
+            input.addEventListener("input", this.boundSaveContactToStorage);
+            input.addEventListener("blur", this.boundHandleContactBlur);
+        }
+    }
+
+    /**
+     * Put what the visitor already gave in this browser session into the
+     * empty inputs of our section: typed here before a reload, typed into the
+     * search box's e-mail field, or saved with a cart they restored. It shows
+     * in the section, where they can take it back, and counts as given. It is
+     * not uploaded by itself, only with the next thing the visitor fills in.
+     */
+    private seedContactInputs(): void {
+        for (const input of this.contactInputs()) {
+            if (input.value) {
+                continue;
+            }
+            const kind = input.dataset.eiContact ?? "";
+            const key = AbandonedCartTool.CONTACT_STORAGE_KEYS[kind];
+            const stored =
+                (key ? this.getFromSessionStorage(key) : null) ||
+                (kind === "emailAddress"
+                    ? CheckoutPrefill.clean(
+                          this.getFromSessionStorage(SearchEmailTool.STORAGE_KEY),
+                          null,
+                          null,
+                      )?.email
+                    : null);
+            if (!stored) {
+                continue;
+            }
+            input.value = stored;
+            this.saveContactToStorage(input);
+            this.inputDetector?.setField(this.contactFieldName(kind), stored, {
+                silent: true,
+            });
+        }
+    }
+
+    private readonly boundSaveContactToStorage = (event: Event) =>
+        this.saveContactToStorage(event.target as HTMLInputElement);
+
+    private readonly boundHandleContactBlur = (event: Event) =>
+        this.handleContactBlur(event);
+
+    /** An emptied input forgets its stored value too. */
+    private saveContactToStorage(input: HTMLInputElement): void {
+        const key =
+            AbandonedCartTool.CONTACT_STORAGE_KEYS[
+                input.dataset.eiContact ?? ""
+            ];
+        if (!key) {
+            return;
+        }
+        const value = input.value.trim();
+        if (value) {
+            this.saveToSessionStorage(key, value);
+            // A corrected address replaces the one from the search box, which
+            // is otherwise filled into BookVisit's field again.
+            if (
+                input.dataset.eiContact === "emailAddress" &&
+                this.getFromSessionStorage(SearchEmailTool.STORAGE_KEY) &&
+                CheckoutPrefill.clean(value, null, null)?.email
+            ) {
+                this.saveToSessionStorage(SearchEmailTool.STORAGE_KEY, value);
+            }
+            return;
+        }
+        this.removeFromSessionStorage(key);
+        // Or the search box's address would be put straight back
+        if (input.dataset.eiContact === "emailAddress") {
+            this.removeFromSessionStorage(SearchEmailTool.STORAGE_KEY);
+        }
+    }
+
+    /**
+     * A contact input the visitor filled in is stored on the cart session and
+     * copied to BookVisit's own field. One they emptied is taken off the
+     * session again: removing the address is how a visitor says they do not
+     * want to be contacted about this cart.
+     */
+    private handleContactBlur(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        this.saveContactToStorage(input);
+        if (!this.inputDetector) {
             return;
         }
 
-        // Same function reference every time, so calling this again when the
-        // inputs on the page change cannot stack duplicate listeners. Only the
-        // first match, so e.g. a guest's phone field cannot overwrite it.
-        Object.keys(AbandonedCartTool.AUTOFIELD_STORAGE_KEYS).forEach(
-            (name) => {
-                const input = document.querySelector<HTMLInputElement>(
-                    `input[name="${name}"]`,
+        const kind = input.dataset.eiContact ?? "";
+        const value = input.value.trim();
+        if (value) {
+            // The country code belongs to the number: it may have been taken
+            // off the session with an earlier, emptied number.
+            const countryCode =
+                kind === "phoneNumber"
+                    ? this.contactInput("phoneCountryCode")?.value.trim()
+                    : "";
+            if (countryCode) {
+                this.inputDetector.setField(
+                    this.contactFieldName("phoneCountryCode"),
+                    countryCode,
+                    { silent: true },
                 );
-                input?.addEventListener(
-                    "input",
-                    this.boundSaveAutofieldToStorage,
-                );
-                input?.addEventListener(
-                    "blur",
-                    this.boundSaveAutofieldToStorage,
-                );
-            },
+            }
+            this.inputDetector.setField(this.contactFieldName(kind), value);
+            this.copyContactToCheckout();
+            return;
+        }
+
+        this.inputDetector.removeField(this.contactFieldName(kind));
+        // A country code on its own is not a phone number.
+        if (kind === "phoneNumber") {
+            this.inputDetector.removeField(
+                this.contactFieldName("phoneCountryCode"),
+            );
+        }
+    }
+
+    /**
+     * Fill what the visitor gave us into BookVisit's own checkout fields, so
+     * they do not type it twice. Fields they already filled are left alone.
+     */
+    private copyContactToCheckout(): void {
+        if (!this.autofieldSection?.isConnected) {
+            return;
+        }
+        const contact = CheckoutPrefill.clean(
+            this.contactInput("emailAddress")?.value,
+            this.contactInput("phoneNumber")?.value,
+            this.contactInput("phoneCountryCode")?.value,
         );
+        if (contact) {
+            this.contactPrefill.fill(contact);
+        }
     }
 
     /**
@@ -2800,6 +2919,19 @@ export class AbandonedCartTool {
             } catch (error) {
                 console.warn(
                     `Failed to save to sessionStorage (${key}):`,
+                    error,
+                );
+            }
+        }
+    }
+
+    private removeFromSessionStorage(key: string): void {
+        if (typeof window !== "undefined" && window.sessionStorage) {
+            try {
+                sessionStorage.removeItem(key);
+            } catch (error) {
+                console.warn(
+                    `Failed to remove from sessionStorage (${key}):`,
                     error,
                 );
             }

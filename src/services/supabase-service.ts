@@ -165,6 +165,38 @@ export class SupabaseService {
     }
 
     /**
+     * Mark a cart session completed when the browser was not allowed to keep
+     * its session id: the booking engine's own cart ids find it instead.
+     */
+    async completeCartSessionByEngineIds(payload: {
+        organization_id: string;
+        checkout_campaign_id: string;
+        metadata: Record<string, unknown>;
+    }): Promise<boolean> {
+        try {
+            const { error } = await this.client.functions.invoke(
+                "delete-checkout-session",
+                {
+                    body: payload,
+                }
+            );
+
+            if (error) {
+                console.error(
+                    "Error calling delete-cart-session function:",
+                    error
+                );
+                return false;
+            }
+
+            return true;
+        } catch (error) {
+            console.error("Error calling delete-cart-session function:", error);
+            return false;
+        }
+    }
+
+    /**
      * Record an assistant event via the `create-event` edge function.
      *
      * The `funnel_subscriber` variant is used for shortlink-open tracking:
