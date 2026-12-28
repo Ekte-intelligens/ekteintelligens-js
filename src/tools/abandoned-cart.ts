@@ -1262,7 +1262,7 @@ export class AbandonedCartTool {
             heading: {
                 en: "Contact details in case of interruption",
                 nb: "Kontaktinfo i tilfelle avbrudd", // Norwegian Bokmål
-                nn: "Kontaktinfo i tilfelle avbrot", // Norwegian Nynorsk
+                nn: "Kontaktinfo i tilfelle avbrudd", // Nynorsk browsers get Bokmål, like the sites themselves
                 no: "Kontaktinfo i tilfelle avbrudd", // Norwegian (generic)
             },
             email: {
