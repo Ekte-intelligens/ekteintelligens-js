@@ -1558,7 +1558,7 @@ function Pr() {
     return self.WebSocket;
   throw new Error("`WebSocket` is not supported in this environment");
 }
-const xr = Pr(), Or = "2.11.15", Rr = `realtime-js/${Or}`, Lr = "1.0.0", fn = 1e4, jr = 1e3;
+const xr = Pr(), Or = "2.11.15", Rr = `realtime-js/${Or}`, Lr = "1.0.0", fn = 1e4, $r = 1e3;
 var ze;
 (function(i) {
   i[i.connecting = 0] = "connecting", i[i.open = 1] = "open", i[i.closing = 2] = "closing", i[i.closed = 3] = "closed";
@@ -1579,7 +1579,7 @@ var be;
 (function(i) {
   i.Connecting = "connecting", i.Open = "open", i.Closing = "closing", i.Closed = "closed";
 })(be || (be = {}));
-class $r {
+class jr {
   constructor() {
     this.HEADER_LENGTH = 1;
   }
@@ -1625,7 +1625,7 @@ const Cs = (i, e, t = {}) => {
   return Object.keys(e).reduce((r, o) => (r[o] = Dr(o, i, e, n), r), {});
 }, Dr = (i, e, t, s) => {
   const n = e.find((a) => a.name === i), r = n == null ? void 0 : n.type, o = t[i];
-  return r && !s.includes(r) ? gn(r, o) : jt(o);
+  return r && !s.includes(r) ? gn(r, o) : $t(o);
 }, gn = (i, e) => {
   if (i.charAt(0) === "_") {
     const t = i.slice(1, i.length);
@@ -1660,11 +1660,11 @@ const Cs = (i, e, t = {}) => {
     case x.timetz:
     case x.tsrange:
     case x.tstzrange:
-      return jt(e);
+      return $t(e);
     default:
-      return jt(e);
+      return $t(e);
   }
-}, jt = (i) => i, Nr = (i) => {
+}, $t = (i) => i, Nr = (i) => {
   switch (i) {
     case "t":
       return !0;
@@ -2285,7 +2285,7 @@ class zr {
    */
   constructor(e, t) {
     var s;
-    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = fn, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = Ps, this.ref = 0, this.logger = Ps, this.conn = null, this.sendBuffer = [], this.serializer = new $r(), this.stateChangeCallbacks = {
+    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = fn, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = Ps, this.ref = 0, this.logger = Ps, this.conn = null, this.sendBuffer = [], this.serializer = new jr(), this.stateChangeCallbacks = {
       open: [],
       close: [],
       error: [],
@@ -2435,7 +2435,7 @@ class zr {
       return;
     }
     if (this.pendingHeartbeatRef) {
-      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close(jr, "hearbeat timeout");
+      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close($r, "hearbeat timeout");
       return;
     }
     this.pendingHeartbeatRef = this._makeRef(), this.push({
@@ -2553,7 +2553,7 @@ class es extends Error {
     super(e), this.__isStorageError = !0, this.name = "StorageError";
   }
 }
-function j(i) {
+function $(i) {
   return typeof i == "object" && i !== null && "__isStorageError" in i;
 }
 class Kr extends es {
@@ -2569,7 +2569,7 @@ class Kr extends es {
     };
   }
 }
-class $t extends es {
+class jt extends es {
   constructor(e, t) {
     super(e), this.name = "StorageUnknownError", this.originalError = t;
   }
@@ -2655,8 +2655,8 @@ const St = (i) => i.msg || i.message || i.error_description || i.error || JSON.s
     const r = i.status || 500, o = (n == null ? void 0 : n.statusCode) || r + "";
     e(new Kr(St(n), r, o));
   }).catch((n) => {
-    e(new $t(St(n), n));
-  }) : e(new $t(St(i), i));
+    e(new jt(St(n), n));
+  }) : e(new jt(St(i), i));
 }), Jr = (i, e, t, s) => {
   const n = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
   return i === "GET" || !s ? n : (Wr(s) ? (n.headers = Object.assign({ "Content-Type": "application/json" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s)) : n.body = s, Object.assign(Object.assign({}, n), t));
@@ -2761,7 +2761,7 @@ class Qr {
           error: null
         };
       } catch (r) {
-        if (j(r))
+        if ($(r))
           return { data: null, error: r };
         throw r;
       }
@@ -2798,7 +2798,7 @@ class Qr {
           error: null
         };
       } catch (c) {
-        if (j(c))
+        if ($(c))
           return { data: null, error: c };
         throw c;
       }
@@ -2822,7 +2822,7 @@ class Qr {
           throw new es("No token returned by API");
         return { data: { signedUrl: o.toString(), path: e, token: a }, error: null };
       } catch (s) {
-        if (j(s))
+        if ($(s))
           return { data: null, error: s };
         throw s;
       }
@@ -2856,7 +2856,7 @@ class Qr {
           destinationBucket: s == null ? void 0 : s.destinationBucket
         }, { headers: this.headers }), error: null };
       } catch (n) {
-        if (j(n))
+        if ($(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2879,7 +2879,7 @@ class Qr {
           destinationBucket: s == null ? void 0 : s.destinationBucket
         }, { headers: this.headers })).Key }, error: null };
       } catch (n) {
-        if (j(n))
+        if ($(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2900,7 +2900,7 @@ class Qr {
         const o = s != null && s.download ? `&download=${s.download === !0 ? "" : s.download}` : "";
         return r = { signedUrl: encodeURI(`${this.url}${r.signedURL}${o}`) }, { data: r, error: null };
       } catch (n) {
-        if (j(n))
+        if ($(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2922,7 +2922,7 @@ class Qr {
           error: null
         };
       } catch (n) {
-        if (j(n))
+        if ($(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2944,7 +2944,7 @@ class Qr {
           noResolveJson: !0
         })).blob(), error: null };
       } catch (a) {
-        if (j(a))
+        if ($(a))
           return { data: null, error: a };
         throw a;
       }
@@ -2963,7 +2963,7 @@ class Qr {
         });
         return { data: Dt(s), error: null };
       } catch (s) {
-        if (j(s))
+        if ($(s))
           return { data: null, error: s };
         throw s;
       }
@@ -2981,7 +2981,7 @@ class Qr {
           headers: this.headers
         }), { data: !0, error: null };
       } catch (s) {
-        if (j(s) && s instanceof $t) {
+        if ($(s) && s instanceof jt) {
           const n = s.originalError;
           if ([400, 404].includes(n == null ? void 0 : n.status))
             return { data: !1, error: s };
@@ -3018,7 +3018,7 @@ class Qr {
       try {
         return { data: yield vn(this.fetch, `${this.url}/object/${this.bucketId}`, { prefixes: e }, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if ($(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3094,7 +3094,7 @@ class Qr {
         const n = Object.assign(Object.assign(Object.assign({}, Xr), t), { prefix: e || "" });
         return { data: yield Z(this.fetch, `${this.url}/object/list/${this.bucketId}`, n, { headers: this.headers }, s), error: null };
       } catch (n) {
-        if (j(n))
+        if ($(n))
           return { data: null, error: n };
         throw n;
       }
@@ -3158,7 +3158,7 @@ class ti {
       try {
         return { data: yield nt(this.fetch, `${this.url}/bucket`, { headers: this.headers }), error: null };
       } catch (e) {
-        if (j(e))
+        if ($(e))
           return { data: null, error: e };
         throw e;
       }
@@ -3174,7 +3174,7 @@ class ti {
       try {
         return { data: yield nt(this.fetch, `${this.url}/bucket/${e}`, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if ($(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3209,7 +3209,7 @@ class ti {
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
       } catch (s) {
-        if (j(s))
+        if ($(s))
           return { data: null, error: s };
         throw s;
       }
@@ -3238,7 +3238,7 @@ class ti {
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
       } catch (s) {
-        if (j(s))
+        if ($(s))
           return { data: null, error: s };
         throw s;
       }
@@ -3254,7 +3254,7 @@ class ti {
       try {
         return { data: yield Z(this.fetch, `${this.url}/bucket/${e}/empty`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if ($(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3271,7 +3271,7 @@ class ti {
       try {
         return { data: yield vn(this.fetch, `${this.url}/bucket/${e}`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if ($(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3495,7 +3495,7 @@ const rt = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".sp
     i[rt[e].charCodeAt(0)] = e;
   return i;
 })();
-function js(i, e, t) {
+function $s(i, e, t) {
   if (i !== null)
     for (e.queue = e.queue << 8 | i, e.queuedBits += 8; e.queuedBits >= 6; ) {
       const s = e.queue >> e.queuedBits - 6 & 63;
@@ -3518,7 +3518,7 @@ function Sn(i, e, t) {
     throw new Error(`Invalid Base64-URL character "${String.fromCharCode(i)}"`);
   }
 }
-function $s(i) {
+function js(i) {
   const e = [], t = (o) => {
     e.push(String.fromCodePoint(o));
   }, s = {
@@ -3599,7 +3599,7 @@ function Oi(i) {
   const e = [], t = { queue: 0, queuedBits: 0 }, s = (n) => {
     e.push(n);
   };
-  return i.forEach((n) => js(n, t, s)), js(null, t, s), e.join("");
+  return i.forEach((n) => $s(n, t, s)), $s(null, t, s), e.join("");
 }
 function Ri(i) {
   return Math.round(Date.now() / 1e3) + i;
@@ -3632,7 +3632,7 @@ const H = () => typeof window < "u" && typeof document < "u", me = {
   }
   return me.writable;
 };
-function ji(i) {
+function $i(i) {
   const e = {}, t = new URL(i);
   if (t.hash && t.hash[0] === "#")
     try {
@@ -3648,7 +3648,7 @@ function ji(i) {
 const En = (i) => {
   let e;
   return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
-}, $i = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Oe = async (i, e, t) => {
+}, ji = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Oe = async (i, e, t) => {
   await i.setItem(e, JSON.stringify(t));
 }, ye = async (i, e) => {
   const t = await i.getItem(e);
@@ -3679,8 +3679,8 @@ function Ct(i) {
       throw new Bt("JWT not in base64url format");
   return {
     // using base64url lib
-    header: JSON.parse($s(e[0])),
-    payload: JSON.parse($s(e[1])),
+    header: JSON.parse(js(e[0])),
+    payload: JSON.parse(js(e[1])),
     signature: Pi(e[2]),
     raw: {
       header: e[0],
@@ -3818,7 +3818,7 @@ var Wi = function(i, e) {
 const ve = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), Gi = [502, 503, 504];
 async function Ns(i) {
   var e;
-  if (!$i(i))
+  if (!ji(i))
     throw new Mt(ve(i), 0);
   if (Gi.includes(i.status))
     throw new Mt(ve(i), i.status);
@@ -4291,7 +4291,7 @@ class He {
   async _initialize() {
     var e;
     try {
-      const t = ji(window.location.href);
+      const t = $i(window.location.href);
       let s = "none";
       if (this._isImplicitGrantCallback(t) ? s = "implicit" : await this._isPKCECallback(t) && (s = "pkce"), H() && this.detectSessionInUrl && s !== "none") {
         const { data: n, error: r } = await this._getSessionFromURL(t, s);
@@ -6652,7 +6652,7 @@ function Eo() {
 function zt(i) {
   return typeof i.activeMs == "number" && i.activeMs > 0 ? i.activeMs : typeof i.leftAt == "number" && i.leftAt > i.enteredAt ? i.leftAt - i.enteredAt : 0;
 }
-let G = {}, Re = null, je = !0, Bs = !1, qs = !1, At, $e = null, zs = !1, X;
+let G = {}, Re = null, $e = !0, Bs = !1, qs = !1, At, je = null, zs = !1, X;
 const xn = [];
 function Je(i) {
   if (typeof document > "u") return [];
@@ -6824,7 +6824,7 @@ function Lo() {
     ([t, s]) => t !== e && s && typeof s == "object" && !Array.isArray(s)
   ).map(([, t]) => t);
 }
-function jo(i, e) {
+function $o(i, e) {
   if (e.length === 0) return i;
   const t = i ? [i, ...e] : e, s = (h) => typeof h == "number" && isFinite(h) ? h : 0;
   let n = 0, r = 0, o = 0;
@@ -6852,7 +6852,7 @@ function jo(i, e) {
   };
   return t.every((h) => typeof h.session_count == "number") && (d.session_count = r), l && (d.first_visit_at = l), u && (d.last_visit_at = u), i && Array.isArray(i.visits) && (d.visits = i.visits), d;
 }
-function jn() {
+function $n() {
   try {
     const i = window, e = i.Cookiebot;
     if (e && e.consent && typeof e.consent.statistics == "boolean" && e.hasResponse)
@@ -6863,7 +6863,7 @@ function jn() {
   }
   return null;
 }
-function $o() {
+function jo() {
   try {
     const i = window.dataLayer;
     if (!i || typeof i.length != "number")
@@ -6897,22 +6897,22 @@ function Ks() {
   }
 }
 function pe() {
-  const i = jn();
-  return i !== null ? i : $o();
+  const i = $n();
+  return i !== null ? i : jo();
 }
 function Do() {
   if (Me()) return !1;
   const i = pe();
   return i !== null ? i : Je(fe).indexOf("1") !== -1;
 }
-function $n() {
+function jn() {
   wt(fe), bt(fe, 1, In);
 }
 function it() {
   try {
     if (Me()) return;
     const i = pe(), e = Je(fe).indexOf("1") !== -1;
-    i === !0 && !e ? $n() : i === !1 && e && wt(fe), Fe() && Mn();
+    i === !0 && !e ? jn() : i === !1 && e && wt(fe), Fe() && Mn();
   } catch {
   }
 }
@@ -6935,10 +6935,10 @@ function No() {
   }
 }
 function is() {
-  const i = $e, e = pe();
-  if ($e = e, e !== null) {
-    if (e === !1 && jn() === null && !(i === !0 || Je(fe).indexOf("1") !== -1)) {
-      je = !1;
+  const i = je, e = pe();
+  if (je = e, e !== null) {
+    if (e === !1 && $n() === null && !(i === !0 || Je(fe).indexOf("1") !== -1)) {
+      $e = !1;
       return;
     }
     as(e);
@@ -6971,8 +6971,8 @@ function Mo() {
     try {
       At && clearInterval(At), At = setInterval(() => {
         try {
-          if (G.requireConsent && Dn(), pe() === $e) return;
-          G.requireConsent ? is() : ($e = pe(), it());
+          if (G.requireConsent && Dn(), pe() === je) return;
+          G.requireConsent ? is() : (je = pe(), it());
         } catch {
         }
       }, Fo);
@@ -6980,7 +6980,7 @@ function Mo() {
     }
 }
 function Fe() {
-  return Me() ? !1 : !G.requireConsent || je;
+  return Me() ? !1 : !G.requireConsent || $e;
 }
 function Me() {
   return Je(fe).indexOf("0") !== -1;
@@ -6989,9 +6989,9 @@ function os(i) {
   xn.push(i);
 }
 function as(i) {
-  const e = i !== je;
-  if (je = i, i)
-    $n(), Mn();
+  const e = i !== $e;
+  if ($e = i, i)
+    jn(), Mn();
   else {
     bt(fe, 0, In), Po(), wt(rs);
     try {
@@ -7151,7 +7151,7 @@ function Yo(i) {
         n,
         a
       );
-      Re = Ht(c, n.date_visited), G.requireConsent ? (Uo(), $e = null, pe() === null ? je = !1 : is()) : (je = !0, $e = pe(), it()), No(), Mo();
+      Re = Ht(c, n.date_visited), G.requireConsent ? (Uo(), je = null, pe() === null ? $e = !1 : is()) : ($e = !0, je = pe(), it()), No(), Mo();
     } catch {
     }
   }
@@ -7215,7 +7215,7 @@ function Qo() {
     }
     Object.keys(i).length === 0 && Re && (i = { ...Re });
     let e = qn();
-    G.shareInsightsAcrossSubdomains !== !1 && (e = jo(
+    G.shareInsightsAcrossSubdomains !== !1 && (e = $o(
       e,
       Lo()
     )), e && (i.enhanced_insights = e);
@@ -7774,9 +7774,9 @@ const B = class B {
       l.forEach((f) => {
         var _, P, k, C;
         const g = u.find(
-          ($) => $.id === f.roomId
+          (j) => j.id === f.roomId
         ), y = f.totalPrice || 0, m = (P = (_ = g == null ? void 0 : g.images) == null ? void 0 : _[0]) == null ? void 0 : P.uri, b = (k = g == null ? void 0 : g.images) == null ? void 0 : k.map(
-          ($) => $.uri
+          (j) => j.uri
         ), E = {
           id: f.roomId,
           name: (g == null ? void 0 : g.name) || "Room",
@@ -7791,27 +7791,27 @@ const B = class B {
           ...c ? { guestCountry: c } : {}
         };
         if (f.priceInfo && f.priceInfo.length > 0) {
-          const $ = f.priceInfo[0].ratePlanId;
-          $ && (E.ratePlanId = $);
+          const j = f.priceInfo[0].ratePlanId;
+          j && (E.ratePlanId = j);
           const ee = (C = a.ratePlanDescriptions) == null ? void 0 : C.find(
-            (te) => te.id === $
+            (te) => te.id === j
           );
           ee && (E.ratePlan = ee.name);
         }
-        t.push(E), (f.mandatoryAddOns || []).forEach(($) => {
-          const ee = $.totalPrice || 0;
+        t.push(E), (f.mandatoryAddOns || []).forEach((j) => {
+          const ee = j.totalPrice || 0;
           if (ee > 0) {
             const te = d.find(
-              (Ye) => Ye.id === $.addOnId
+              (Ye) => Ye.id === j.addOnId
             );
             t.push({
-              id: $.addOnId,
+              id: j.addOnId,
               name: (te == null ? void 0 : te.name) || "Add-on",
               price: ee,
-              quantity: $.numberOfUnits || 1,
+              quantity: j.numberOfUnits || 1,
               type: "addon",
               roomId: f.roomId,
-              date: $.date
+              date: j.date
             });
           }
         });
@@ -8006,12 +8006,6 @@ const B = class B {
         no: "Kontaktinfo i tilfelle avbrudd"
         // Norwegian (generic)
       },
-      note: {
-        en: "We will send you a reminder with your booking if it is not completed. Remove your email or phone number here if you would rather not.",
-        nb: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det.",
-        nn: "Vi sender deg ei påminning med bestillinga di om ho ikkje blir fullført. Fjern e-post eller telefonnummer her om du ikkje ønskjer det.",
-        no: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det."
-      },
       email: {
         en: "Email",
         nb: "E-post",
@@ -8072,40 +8066,40 @@ const B = class B {
    * BookVisit's fields. Nothing here is required.
    */
   createBookVisitFormSection(e) {
-    const t = e.includes("email"), s = e.includes("phoneNumber"), n = this.getLocalizedText("heading"), r = this.getLocalizedText("note"), o = this.getLocalizedText("email"), a = this.getLocalizedText("phoneNumber"), c = "bv:box-border bv:flex bv:h-[40px] bv:w-full bv:pl-[14px] bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor";
-    let l = '<div data-ei-autofield-grid class="bv:m-0 bv:grid bv:gap-[10px] bv:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bv:mt-[20px] bv:bv_small:grid-cols-1">';
-    return t && (l += `
+    const t = e.includes("email"), s = e.includes("phoneNumber"), n = this.getLocalizedText("heading"), r = this.getLocalizedText("email"), o = this.getLocalizedText("phoneNumber"), a = "bv:box-border bv:flex bv:h-[40px] bv:w-full bv:pl-[14px] bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor";
+    let c = '<div data-ei-autofield-grid class="bv:m-0 bv:grid bv:gap-[10px] bv:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bv:mt-[20px] bv:bv_small:grid-cols-1">';
+    return t && (c += `
                 <div data-ei-autofield="email" style="display: contents;">
-                <label for="ei-contact-email" class="bv:sr-only">${o}</label>
+                <label for="ei-contact-email" class="bv:sr-only">${r}</label>
                 <div class="bv:relative bv:w-full">
-                    <input id="ei-contact-email" data-ei-contact="emailAddress" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="${c}" placeholder="${o}" type="text" name="ei-contact-email">
+                    <input id="ei-contact-email" data-ei-contact="emailAddress" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="${a}" placeholder="${r}" type="text" name="ei-contact-email">
                 </div>
                 </div>
-            `), s && (l += `
+            `), s && (c += `
                 <div data-ei-autofield="phoneNumber" style="display: contents;">
                 <div class="bv:relative">
                     <div class="bv:flex bv:flex-col bv:justify-start">
                         <div class="bv:flex bv:flex-row bv:flex-nowrap bv:items-center bv:justify-start bv:gap-[8px]">
                             <div class="bv:relative bv:m-0 bv:min-w-[80px] bv:max-w-[80px] bv:p-0">
-                                <label for="ei-contact-phone-country-code" class="bv:sr-only">${a}</label>
+                                <label for="ei-contact-phone-country-code" class="bv:sr-only">${o}</label>
                                 <span class="bv:absolute bv:left-[6px] bv:top-1/2 bv:z-2 bv:block bv:w-auto bv:-translate-y-1/2 bv:border-2 bv:border-solid bv:border-transparent bv:text-bv_inputColor bv:opacity-70 bv:shadow-none">
                                     <svg data-prefix="far" data-icon="plus" class="svg-inline--fa fa-plus " role="img" viewBox="0 0 448 512" aria-hidden="true">
                                         <path fill="currentColor" d="M248 56c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 176-176 0c-13.3 0-24 10.7-24 24s10.7 24 24 24l176 0 0 176c0 13.3 10.7 24 24 24s24-10.7 24-24l0-176 176 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-176 0 0-176z"></path>
                                     </svg>
                                 </span>
                                 <div class="bv:relative bv:w-full">
-                                    <input id="ei-contact-phone-country-code" data-ei-contact="phoneCountryCode" inputmode="numeric" aria-label="${a} - country code" pattern="[0-9]*" autocomplete="tel-country-code" class="bv:box-border bv:flex bv:h-[40px] bv:w-full bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor bv:min-w-[80px] bv:max-w-[80px] bv:pl-[26px]" placeholder="" type="text" name="ei-contact-phone-country-code">
+                                    <input id="ei-contact-phone-country-code" data-ei-contact="phoneCountryCode" inputmode="numeric" aria-label="${o} - country code" pattern="[0-9]*" autocomplete="tel-country-code" class="bv:box-border bv:flex bv:h-[40px] bv:w-full bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor bv:min-w-[80px] bv:max-w-[80px] bv:pl-[26px]" placeholder="" type="text" name="ei-contact-phone-country-code">
                                 </div>
                             </div>
-                            <label for="ei-contact-phone" class="bv:sr-only">${a}</label>
+                            <label for="ei-contact-phone" class="bv:sr-only">${o}</label>
                             <div class="bv:relative bv:w-full">
-                                <input id="ei-contact-phone" data-ei-contact="phoneNumber" inputmode="tel" pattern="[0-9]*" autocomplete="tel-national" class="${c}" placeholder="${a}" type="text" name="ei-contact-phone">
+                                <input id="ei-contact-phone" data-ei-contact="phoneNumber" inputmode="tel" pattern="[0-9]*" autocomplete="tel-national" class="${a}" placeholder="${o}" type="text" name="ei-contact-phone">
                             </div>
                         </div>
                     </div>
                 </div>
                 </div>
-            `), l += "</div>", `
+            `), c += "</div>", `
             <div data-ei-autofields class="bv:mx-0 bv:px-0 bv:pt-0 bv:pb-[40px] bv:w-full" aria-label="${n}" role="group" style="scroll-margin-top: 20px;">
                 <div class="bv:mb-[15px] bv:flex bv:items-center bv:justify-between bv:gap-[15px]">
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
@@ -8113,8 +8107,7 @@ const B = class B {
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
                 </div>
                 <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
-                    <p data-ei-autofields-note class="bv:bv_text bv:m-0 bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily">${r}</p>
-                    ${l}
+                    ${c}
                 </div>
             </div>
         `;
@@ -8190,7 +8183,7 @@ const B = class B {
    * React internals, so it is deliberately not read here.
    */
   extractSynxisCartApiData(e) {
-    var c, l, u, d, h, f, g, y, m, b, E, v, _, P, k, C, $, ee, te, Ye;
+    var c, l, u, d, h, f, g, y, m, b, E, v, _, P, k, C, j, ee, te, Ye;
     const t = [];
     let s = 0;
     const n = [], r = this.getSynxisActualTotal(), o = this._synxisSessionIds;
@@ -8244,7 +8237,7 @@ const B = class B {
           dailyPrices: hs,
           taxes: ((_ = (v = (E = L == null ? void 0 : L.Total) == null ? void 0 : E.Price) == null ? void 0 : v.Tax) == null ? void 0 : _.Amount) || 0,
           fees: ((C = (k = (P = L == null ? void 0 : L.Total) == null ? void 0 : P.Price) == null ? void 0 : k.Fees) == null ? void 0 : C.Amount) || 0,
-          startDate: ($ = ke.startDate) == null ? void 0 : $.split("T")[0],
+          startDate: (j = ke.startDate) == null ? void 0 : j.split("T")[0],
           endDate: (ee = ke.endDate) == null ? void 0 : ee.split("T")[0],
           nights: hs.length || null,
           adults: us.numAdults || 1,

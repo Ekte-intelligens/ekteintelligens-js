@@ -1253,7 +1253,7 @@ export class AbandonedCartTool {
      * Get localized text for the contact section
      */
     private getLocalizedText(
-        key: "heading" | "note" | "email" | "phoneNumber",
+        key: "heading" | "email" | "phoneNumber",
     ): string {
         const locale = Locale.getUserLocale();
 
@@ -1264,12 +1264,6 @@ export class AbandonedCartTool {
                 nb: "Kontaktinfo i tilfelle avbrudd", // Norwegian Bokmål
                 nn: "Kontaktinfo i tilfelle avbrot", // Norwegian Nynorsk
                 no: "Kontaktinfo i tilfelle avbrudd", // Norwegian (generic)
-            },
-            note: {
-                en: "We will send you a reminder with your booking if it is not completed. Remove your email or phone number here if you would rather not.",
-                nb: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det.",
-                nn: "Vi sender deg ei påminning med bestillinga di om ho ikkje blir fullført. Fjern e-post eller telefonnummer her om du ikkje ønskjer det.",
-                no: "Vi sender deg en påminnelse med bestillingen din hvis den ikke blir fullført. Fjern e-post eller telefonnummer her hvis du ikke ønsker det.",
             },
             email: {
                 en: "Email",
@@ -1322,7 +1316,6 @@ export class AbandonedCartTool {
         const hasPhone = fields.includes("phoneNumber");
 
         const heading = this.getLocalizedText("heading");
-        const note = this.getLocalizedText("note");
         const emailLabel = this.getLocalizedText("email");
         const phoneLabel = this.getLocalizedText("phoneNumber");
 
@@ -1381,7 +1374,6 @@ export class AbandonedCartTool {
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
                 </div>
                 <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
-                    <p data-ei-autofields-note class="bv:bv_text bv:m-0 bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily">${note}</p>
                     ${inputFieldsHtml}
                 </div>
             </div>

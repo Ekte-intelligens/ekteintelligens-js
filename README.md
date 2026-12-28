@@ -158,9 +158,6 @@ e-mail field and a phone field. It is on for every BookVisit campaign; set
     search box's e-mail field, or the contact a restored cart was saved
     with. That is stored with the next field the visitor fills in, and can be
     removed in the section like anything typed there.
--   **It says what the details are for**: a line under the heading tells the
-    visitor a reminder is sent if the booking is not completed, and that
-    removing the e-mail address or phone number there stops it.
 -   The fields have their own names (`ei-contact-email`,
     `ei-contact-phone-country-code`, `ei-contact-phone`) and nothing in the
     section is required.
