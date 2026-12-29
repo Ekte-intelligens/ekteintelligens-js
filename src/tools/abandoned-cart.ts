@@ -27,19 +27,45 @@ import {
 
 let hasInitializedAutofields = false;
 
-// The cart session id. It is always kept here, for as long as the page lives,
-// and by default on the device too (localStorage `ei_session_id`).
+// The cart session id. It is always kept here, for as long as the page lives.
 //
-// With `sessionIdStorage: "consent"` it is only written to the device when
-// the visitor has accepted storage (or the site set `requireConsent: false`),
-// or has given their contact details in our contact section, which asks for
-// them for exactly this purpose. Without it a later page finds its session
-// again through the contact details (reloads) or the booking engine's own
-// cart ids (the confirmation page). That last step has not been confirmed for
-// every engine, and a completed booking that is not reported gets a
-// reminder, which is why this is not the default.
+// By default (`sessionIdStorage: "consent"`) it is only written to the device
+// (localStorage `ei_session_id`) when the visitor has accepted storage (or the
+// site set `requireConsent: false`), or has given their contact details in our
+// contact section, which asks for them for exactly this purpose. Without it a
+// later page finds its session again through the contact details (reloads) or
+// the booking engine's own cart ids (the confirmation page). That last step
+// has not been confirmed for every engine, and `default` campaigns have no
+// engine id: a completed booking that is not reported gets a reminder. A site
+// where that happens can set `sessionIdStorage: "always"`, which writes the id
+// to the device at once, as before.
 const SESSION_ID_STORAGE_KEY = "ei_session_id";
-let sessionIdStorage: "always" | "consent" = "always";
+// When the id on the device was first stored (ms since epoch). The id is
+// dropped 30 days after that: the same time the attribution cookie lives, and
+// well past the 24 hours the backend lets a session take updates. Until then
+// it is still needed to report a late booking as completed, which stops the
+// reminders for that cart.
+//
+// The value is "<ms>:<id>". The id is repeated so that a date left behind by
+// another id is not taken for this one's: a cached older build of this script
+// writes the id without touching the date.
+const SESSION_ID_STORED_AT_KEY = "ei_session_id_at";
+export const SESSION_ID_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** When `id` was first stored, or null when no date on the device is its own. */
+function sessionIdStoredAt(id: string): number | null {
+    const raw = localStorage.getItem(SESSION_ID_STORED_AT_KEY);
+    if (!raw) return null;
+    const cut = raw.indexOf(":");
+    if (cut < 1 || raw.slice(cut + 1) !== id) return null;
+    const storedAt = Number(raw.slice(0, cut));
+    return Number.isFinite(storedAt) && storedAt > 0 ? storedAt : null;
+}
+
+function stampSessionId(id: string): void {
+    localStorage.setItem(SESSION_ID_STORED_AT_KEY, `${Date.now()}:${id}`);
+}
+let sessionIdStorage: "always" | "consent" = "consent";
 let memorySessionId: string | undefined;
 // Whether the visitor has seen our contact section on this page load.
 let contactSectionShown = false;
@@ -47,9 +73,26 @@ let hasSessionConsentListener = false;
 
 function storedSessionId(): string | null {
     try {
-        return typeof window !== "undefined" && window.localStorage
-            ? localStorage.getItem(SESSION_ID_STORAGE_KEY)
-            : null;
+        if (typeof window === "undefined" || !window.localStorage) {
+            return null;
+        }
+        const id = localStorage.getItem(SESSION_ID_STORAGE_KEY);
+        if (!id) {
+            return null;
+        }
+        const storedAt = sessionIdStoredAt(id);
+        if (storedAt === null) {
+            // Stored by a version that kept no date: its age is unknown, so
+            // the 30 days count from now.
+            stampSessionId(id);
+            return id;
+        }
+        if (Date.now() - storedAt > SESSION_ID_MAX_AGE_MS) {
+            localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+            localStorage.removeItem(SESSION_ID_STORED_AT_KEY);
+            return null;
+        }
+        return id;
     } catch {
         return null;
     }
@@ -59,6 +102,7 @@ function removeStoredSessionId(): void {
     try {
         if (typeof window !== "undefined" && window.localStorage) {
             localStorage.removeItem(SESSION_ID_STORAGE_KEY);
+            localStorage.removeItem(SESSION_ID_STORED_AT_KEY);
         }
     } catch (error) {
         console.warn("Failed to clear session ID from localStorage:", error);
@@ -156,9 +200,9 @@ export class AbandonedCartTool {
         try {
             // Check for existing session ID in localStorage
             sessionIdStorage =
-                this.options.sessionIdStorage === "consent"
-                    ? "consent"
-                    : "always";
+                this.options.sessionIdStorage === "always"
+                    ? "always"
+                    : "consent";
             this.loadSessionIdFromStorage();
             followSessionConsent();
 
@@ -661,6 +705,11 @@ export class AbandonedCartTool {
         memorySessionId = sessionId;
         if (typeof window !== "undefined" && window.localStorage) {
             try {
+                // The date follows the id: a session that is still the same
+                // one keeps the date it was first stored.
+                if (sessionIdStoredAt(sessionId) === null) {
+                    stampSessionId(sessionId);
+                }
                 localStorage.setItem(SESSION_ID_STORAGE_KEY, sessionId);
             } catch (error) {
                 console.warn(

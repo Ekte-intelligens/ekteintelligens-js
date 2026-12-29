@@ -1,4 +1,7 @@
-import { AbandonedCartTool } from "../src/tools/abandoned-cart";
+import {
+    AbandonedCartTool,
+    SESSION_ID_MAX_AGE_MS,
+} from "../src/tools/abandoned-cart";
 import {
     ensureAnalyticsPayload,
     setAnalyticsConsent,
@@ -86,12 +89,7 @@ describe("where the cart session id is kept", () => {
         jest.useRealTimers();
     });
 
-    it("is written to the device as before unless the site asks for consent-based storage", async () => {
-        await start({ type: "default" }, undefined, undefined);
-        tool.destroy();
-        service = undefined as any;
-        SupabaseService.mockReset();
-        // No sessionIdStorage option at all
+    it("is not written to the device by default, when the site sets no option at all", async () => {
         const plain = {
             getCheckoutCampaign: jest.fn().mockResolvedValue({
                 id: "test-campaign-id",
@@ -103,17 +101,24 @@ describe("where the cart session id is kept", () => {
             submitCartSession: jest.fn().mockResolvedValue({ id: "session-1", success: true }),
         };
         SupabaseService.mockImplementation(() => plain);
+        // No sessionIdStorage option at all
         tool = new AbandonedCartTool({
             organizationId: "test-org-id",
             checkoutCampaignId: "test-campaign-id",
             features: { abandonedCart: true },
         });
-        await tool.initialize();
+        expect(await tool.initialize()).toBe(true);
         await giveEmail();
 
-        expect(stored()).toBe("session-1");
+        expect(plain.submitCartSession).toHaveBeenCalled();
+        expect(stored()).toBeNull();
+        expect(tool.getSessionId()).toBe("session-1");
+    });
 
-        setAnalyticsConsent(false);
+    it("is written to the device at once on a site that set sessionIdStorage: \"always\"", async () => {
+        await start({ type: "default" }, undefined, "always");
+        await giveEmail();
+
         expect(stored()).toBe("session-1");
     });
 
@@ -209,6 +214,78 @@ describe("where the cart session id is kept", () => {
 
         expect(service.deleteCartSession).not.toHaveBeenCalled();
         expect(service.completeCartSessionByEngineIds).not.toHaveBeenCalled();
+    });
+
+    it("stores the date with the id, and keeps that date while the session is the same", async () => {
+        ensureAnalyticsPayload({ requireConsent: false });
+        await start();
+        await giveEmail();
+
+        const storedAt = localStorage.getItem("ei_session_id_at");
+        expect(storedAt).toMatch(/^\d+:session-1$/);
+
+        AbandonedCartTool.saveSessionIdToStorage("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toBe(storedAt);
+    });
+
+    it("drops an id stored more than 30 days ago and does not use it", async () => {
+        localStorage.setItem("ei_session_id", "old-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now() - SESSION_ID_MAX_AGE_MS - 1000}:old-session`,
+        );
+        await start();
+
+        expect(stored()).toBeNull();
+        expect(localStorage.getItem("ei_session_id_at")).toBeNull();
+        expect(tool.getSessionId()).toBeUndefined();
+    });
+
+    it("keeps an id stored less than 30 days ago", async () => {
+        localStorage.setItem("ei_session_id", "recent-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now() - SESSION_ID_MAX_AGE_MS + 60_000}:recent-session`,
+        );
+        await start();
+
+        expect(stored()).toBe("recent-session");
+        expect(tool.getSessionId()).toBe("recent-session");
+    });
+
+    it("gives an id stored without a date 30 days from now", async () => {
+        localStorage.setItem("ei_session_id", "undated-session");
+        await start();
+
+        expect(stored()).toBe("undated-session");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:undated-session$/,
+        );
+    });
+
+    it("does not take another id's old date for this one's", async () => {
+        // As a cached older build leaves it: a new id, the date untouched
+        localStorage.setItem("ei_session_id", "newer-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now() - SESSION_ID_MAX_AGE_MS - 1000}:older-session`,
+        );
+        await start();
+
+        expect(stored()).toBe("newer-session");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:newer-session$/,
+        );
+    });
+
+    it("takes the date away with the id when a checkout is completed", async () => {
+        localStorage.setItem("ei_session_id", "session-9");
+        localStorage.setItem("ei_session_id_at", `${Date.now()}:session-9`);
+
+        await start({ type: "synxis" }, { completedCheckout: true });
+
+        expect(stored()).toBeNull();
+        expect(localStorage.getItem("ei_session_id_at")).toBeNull();
     });
 
     // Last: the contact section counts as shown for the rest of the page load
