@@ -46,29 +46,79 @@ const SESSION_ID_STORAGE_KEY = "ei_session_id";
 // it is still needed to report a late booking as completed, which stops the
 // reminders for that cart.
 //
-// The value is "<ms>:<id>". The id is repeated so that a date left behind by
-// another id is not taken for this one's: a cached older build of this script
-// writes the id without touching the date.
+// The value is "<ms>:<why>:<id>". The id is repeated so that a date left
+// behind by another id is not taken for this one's: a cached older build of
+// this script writes the id without touching the date.
+//
+// <why> is the reason the id is on the device, one letter (SESSION_ID_BASES).
+// It decides what may happen to the id later: an id that is there because the
+// visitor accepted storage, or from the time ids were stored for everyone,
+// must not be replaced by a new one without consent, and goes on a refusal.
+// One that is there because the visitor gave their contact details in our
+// contact section, or asked for a cart back through a link, stays for that
+// purpose and is carried over to the session that follows it.
 const SESSION_ID_STORED_AT_KEY = "ei_session_id_at";
 export const SESSION_ID_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** When `id` was first stored, or null when no date on the device is its own. */
-function sessionIdStoredAt(id: string): number | null {
+type SessionIdBasis = "consent" | "contact" | "restore" | "always" | "unknown";
+const SESSION_ID_BASES: Record<string, SessionIdBasis> = {
+    c: "consent",
+    s: "contact",
+    r: "restore",
+    a: "always",
+    u: "unknown",
+};
+const basisCode = (basis: SessionIdBasis): string =>
+    Object.keys(SESSION_ID_BASES).find(
+        (code) => SESSION_ID_BASES[code] === basis,
+    ) ?? "u";
+
+/**
+ * When `id` was first stored and why, or null when no date on the device is
+ * its own. A date without a reason ("<ms>:<id>") counts as "unknown".
+ */
+function sessionIdMark(
+    id: string,
+): { storedAt: number; basis: SessionIdBasis } | null {
     const raw = localStorage.getItem(SESSION_ID_STORED_AT_KEY);
     if (!raw) return null;
     const cut = raw.indexOf(":");
-    if (cut < 1 || raw.slice(cut + 1) !== id) return null;
+    if (cut < 1) return null;
     const storedAt = Number(raw.slice(0, cut));
-    return Number.isFinite(storedAt) && storedAt > 0 ? storedAt : null;
+    if (!Number.isFinite(storedAt) || storedAt <= 0) return null;
+    const rest = raw.slice(cut + 1);
+    if (rest === id) return { storedAt, basis: "unknown" };
+    const basis = SESSION_ID_BASES[rest.charAt(0)];
+    if (basis && rest.charAt(1) === ":" && rest.slice(2) === id) {
+        return { storedAt, basis };
+    }
+    return null;
 }
 
-function stampSessionId(id: string): void {
-    localStorage.setItem(SESSION_ID_STORED_AT_KEY, `${Date.now()}:${id}`);
+/** When `id` was first stored, or null when no date on the device is its own. */
+function sessionIdStoredAt(id: string): number | null {
+    return sessionIdMark(id)?.storedAt ?? null;
+}
+
+function stampSessionId(
+    id: string,
+    basis: SessionIdBasis = "unknown",
+    storedAt: number = Date.now(),
+): void {
+    localStorage.setItem(
+        SESSION_ID_STORED_AT_KEY,
+        `${storedAt}:${basisCode(basis)}:${id}`,
+    );
 }
 let sessionIdStorage: "always" | "consent" = "consent";
 let memorySessionId: string | undefined;
 // Whether the visitor has seen our contact section on this page load.
 let contactSectionShown = false;
+// Whether this site's campaign uses the contact section at all (BookVisit).
+// There the id is kept through a refusal: the section is why it is stored.
+let contactSectionInUse = false;
+// Whether initialize() has read the campaign, so the line above can be relied on.
+let campaignKnown = false;
 let hasSessionConsentListener = false;
 
 function storedSessionId(): string | null {
@@ -83,8 +133,8 @@ function storedSessionId(): string | null {
         const storedAt = sessionIdStoredAt(id);
         if (storedAt === null) {
             // Stored by a version that kept no date: its age is unknown, so
-            // the 30 days count from now.
-            stampSessionId(id);
+            // the 30 days count from now. So is the reason it is there.
+            stampSessionId(id, "unknown");
             return id;
         }
         if (Date.now() - storedAt > SESSION_ID_MAX_AGE_MS) {
@@ -109,15 +159,47 @@ function removeStoredSessionId(): void {
     }
 }
 
+/** Why the id now on the device is there, or null when none is. */
+function storedSessionIdBasis(): SessionIdBasis | null {
+    try {
+        const id = storedSessionId();
+        return id ? (sessionIdMark(id)?.basis ?? "unknown") : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
- * Whether the session id may be on the device. A refusal takes it off again,
- * unless it is there because of the contact section.
+ * Whether the id on the device stays there through a refusal: it does when
+ * the visitor's own request is why it is stored (contact section, a cart
+ * they asked to get back).
  */
-function maySessionIdBeStored(): boolean {
-    if (sessionIdStorage !== "consent") return true;
-    if (contactSectionShown || isAnalyticsConsentGranted()) return true;
-    // Already there from when it was allowed: kept up to date until refused.
-    return !!storedSessionId() && !isAnalyticsConsentDenied();
+function storedIdOutlastsRefusal(): boolean {
+    const basis = storedSessionIdBasis();
+    return basis === "contact" || basis === "restore";
+}
+
+/**
+ * The reason `id` may be written to the device now, or null when it may not.
+ * A null answer for an id other than the stored one means the stored one is
+ * out of date and has to go (see where this is used).
+ */
+function basisForStoring(id: string): SessionIdBasis | null {
+    const current = storedSessionId();
+    const basis = current ? (storedSessionIdBasis() ?? "unknown") : null;
+    // The visitor's own request comes first and carries over to the session
+    // that follows: an id that is there for that reason must not turn into
+    // one stored "on consent", which a later refusal would take away.
+    if (basis === "contact" || basis === "restore") return basis;
+    if (sessionIdStorage !== "consent") return "always";
+    if (contactSectionShown) return "contact";
+    if (isAnalyticsConsentGranted()) return "consent";
+    if (!current || !basis) return null;
+    // Anything else was stored on consent, or before consent was asked for:
+    // it stays while it is the same id and has not been refused, but a new
+    // id would be a new write, and that needs consent.
+    if (current === id && !isAnalyticsConsentDenied()) return basis;
+    return null;
 }
 
 /** Follow the visitor's answer about storage as it changes. */
@@ -127,9 +209,21 @@ function followSessionConsent(): void {
     onAnalyticsConsentChange((granted) => {
         if (granted) {
             if (memorySessionId) {
-                AbandonedCartTool.saveSessionIdToStorage(memorySessionId);
+                AbandonedCartTool.saveSessionIdToStorage(
+                    memorySessionId,
+                    basisForStoring(memorySessionId) ?? "consent",
+                );
             }
-        } else if (sessionIdStorage === "consent" && !contactSectionShown) {
+        } else if (
+            // Until the campaign is known it is not known whether the site
+            // uses the contact section; initialize() settles a refusal that
+            // comes before that, once it knows.
+            campaignKnown &&
+            sessionIdStorage === "consent" &&
+            !contactSectionShown &&
+            !contactSectionInUse &&
+            !storedIdOutlastsRefusal()
+        ) {
             removeStoredSessionId();
         }
     });
@@ -204,6 +298,8 @@ export class AbandonedCartTool {
                     ? "always"
                     : "consent";
             this.loadSessionIdFromStorage();
+            // Not known again until the campaign has been read below.
+            campaignKnown = false;
             followSessionConsent();
 
             // Check if checkout is completed and clean up session if needed
@@ -282,13 +378,19 @@ export class AbandonedCartTool {
             const usesContactSection =
                 campaign.type === "bookvisit" &&
                 campaign.config?.bookvisit?.autofields !== false;
+            contactSectionInUse = usesContactSection;
+            campaignKnown = true;
+            // (A refusal given while the campaign was being read is settled
+            // by the check just below.)
             // A session id kept from before the visitor refused storage goes,
-            // unless the contact section is what it is kept for. It stays in
-            // memory for this page.
+            // unless the contact section is what it is kept for, or the id
+            // is there at the visitor's own request (a restored cart). It
+            // stays in memory for this page.
             if (
                 sessionIdStorage === "consent" &&
                 !usesContactSection &&
-                isAnalyticsConsentDenied()
+                isAnalyticsConsentDenied() &&
+                !storedIdOutlastsRefusal()
             ) {
                 removeStoredSessionId();
             }
@@ -321,6 +423,21 @@ export class AbandonedCartTool {
         } catch (error) {
             console.error("Failed to initialize abandoned cart tool:", error);
             return false;
+        } finally {
+            // Ended before the campaign was read (a completed checkout, no
+            // campaign, an error): a refusal given meanwhile was held back
+            // by the listener and is settled here instead.
+            if (!campaignKnown) {
+                campaignKnown = true;
+                if (
+                    sessionIdStorage === "consent" &&
+                    !contactSectionShown &&
+                    isAnalyticsConsentDenied() &&
+                    !storedIdOutlastsRefusal()
+                ) {
+                    removeStoredSessionId();
+                }
+            }
         }
     }
 
@@ -503,9 +620,21 @@ export class AbandonedCartTool {
                 memorySessionId = response.id;
                 this.inputDetector?.setSessionId(response.id);
 
-                // On the device only when the visitor allows it
-                if (maySessionIdBeStored()) {
-                    AbandonedCartTool.saveSessionIdToStorage(response.id);
+                // On the device only when the visitor allows it. When it
+                // may not be written and another id is on the device, that
+                // one belongs to a session the backend no longer uses: it
+                // goes, so nothing stays stored that consent does not cover.
+                const basis = basisForStoring(response.id);
+                if (basis) {
+                    AbandonedCartTool.saveSessionIdToStorage(
+                        response.id,
+                        basis,
+                    );
+                } else {
+                    const current = storedSessionId();
+                    if (current && current !== response.id) {
+                        removeStoredSessionId();
+                    }
                 }
 
                 // Update previous content after successful upload
@@ -701,15 +830,32 @@ export class AbandonedCartTool {
      * for that cart back by opening its link, and the restore moves on to
      * checkout with a page load.
      */
-    public static saveSessionIdToStorage(sessionId: string): void {
+    public static saveSessionIdToStorage(
+        sessionId: string,
+        basis: SessionIdBasis = "unknown",
+    ): void {
         memorySessionId = sessionId;
         if (typeof window !== "undefined" && window.localStorage) {
             try {
                 // The date follows the id: a session that is still the same
-                // one keeps the date it was first stored.
-                if (sessionIdStoredAt(sessionId) === null) {
-                    stampSessionId(sessionId);
-                }
+                // one keeps the date it was first stored. The reason is
+                // written each time, except that "unknown" never replaces a
+                // reason already recorded for this id.
+                // Nor does anything replace "contact" or "restore": an id that
+                // is there at the visitor's own request stays so.
+                const mark = sessionIdMark(sessionId);
+                const keepsItsReason =
+                    !!mark &&
+                    (basis === "unknown" ||
+                        ((mark.basis === "contact" ||
+                            mark.basis === "restore") &&
+                            basis !== "contact" &&
+                            basis !== "restore"));
+                stampSessionId(
+                    sessionId,
+                    keepsItsReason ? mark!.basis : basis,
+                    mark?.storedAt,
+                );
                 localStorage.setItem(SESSION_ID_STORAGE_KEY, sessionId);
             } catch (error) {
                 console.warn(

@@ -121,9 +121,22 @@ is held in memory while the page lives, and written to the device
     which asks for them for this purpose, or
 -   the visitor opened an abandoned-cart link and the cart was restored.
 
-A refusal takes it off the device again, except in the last two cases. Once
-on the device, the id is removed 30 days after it was first stored (the date
-is kept beside it in `ei_session_id_at`), and when the booking is completed.
+A refusal takes it off the device again at once, except in the last two
+cases, where the visitor's own request is why it is there. On a BookVisit
+site that uses the contact section the id is kept through a refusal as well.
+
+The reason an id was stored is kept with it, and decides what may follow:
+
+-   An id stored on acceptance, or left from the time every visitor got one,
+    is never replaced by a new one without consent. When the backend starts a
+    new session for such a visitor, the new id stays in memory and the old
+    one is taken off the device.
+-   An id stored through the contact section or a cart restore is followed by
+    the session that replaces it, for the same reason.
+
+Once on the device, the id is removed 30 days after it was first stored, and
+when the booking is completed. The date and the reason are kept beside it in
+`ei_session_id_at` (`<time>:<reason>:<id>`).
 
 With `sessionIdStorage: "always"` the id is written to the device at once,
 without waiting for an answer. That was the default until 2026-12-29.

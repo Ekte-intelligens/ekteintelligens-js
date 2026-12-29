@@ -280,7 +280,10 @@ export class CartRestoreTool {
         // Keep uploading to the original cart session, so restoring on a new
         // device does not start a second session (and a second email).
         if (spec.session_id) {
-            AbandonedCartTool.saveSessionIdToStorage(spec.session_id);
+            AbandonedCartTool.saveSessionIdToStorage(
+                spec.session_id,
+                "restore",
+            );
         }
 
         stage.current = "search";

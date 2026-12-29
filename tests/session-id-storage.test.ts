@@ -222,7 +222,8 @@ describe("where the cart session id is kept", () => {
         await giveEmail();
 
         const storedAt = localStorage.getItem("ei_session_id_at");
-        expect(storedAt).toMatch(/^\d+:session-1$/);
+        // "c": on the device because storage is allowed
+        expect(storedAt).toMatch(/^\d+:c:session-1$/);
 
         AbandonedCartTool.saveSessionIdToStorage("session-1");
         expect(localStorage.getItem("ei_session_id_at")).toBe(storedAt);
@@ -258,8 +259,9 @@ describe("where the cart session id is kept", () => {
         await start();
 
         expect(stored()).toBe("undated-session");
+        // "u": the reason it is there is not known either
         expect(localStorage.getItem("ei_session_id_at")).toMatch(
-            /^\d+:undated-session$/,
+            /^\d+:u:undated-session$/,
         );
     });
 
@@ -274,7 +276,7 @@ describe("where the cart session id is kept", () => {
 
         expect(stored()).toBe("newer-session");
         expect(localStorage.getItem("ei_session_id_at")).toMatch(
-            /^\d+:newer-session$/,
+            /^\d+:u:newer-session$/,
         );
     });
 
@@ -286,6 +288,283 @@ describe("where the cart session id is kept", () => {
 
         expect(stored()).toBeNull();
         expect(localStorage.getItem("ei_session_id_at")).toBeNull();
+    });
+
+    // --- An id may only be replaced or kept for the reason it was stored ---
+
+    it("does not store a new id for a visitor who has given no answer, and drops the outdated one", async () => {
+        // As left by the time every visitor got one: an id, no answer
+        localStorage.setItem("ei_session_id", "legacy-session");
+        await start();
+        expect(stored()).toBe("legacy-session");
+
+        // The backend starts a new session (the old one is past its day)
+        await giveEmail();
+
+        expect(tool.getSessionId()).toBe("session-1");
+        expect(stored()).toBeNull();
+        expect(localStorage.getItem("ei_session_id_at")).toBeNull();
+    });
+
+    it("keeps the same id for a visitor who has given no answer, with its first date", async () => {
+        const storedAt = Date.now() - 5 * 24 * 60 * 60 * 1000;
+        localStorage.setItem("ei_session_id", "session-1");
+        localStorage.setItem("ei_session_id_at", `${storedAt}:u:session-1`);
+        await start();
+        await giveEmail();
+
+        expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toBe(
+            `${storedAt}:u:session-1`,
+        );
+    });
+
+    it("takes a stored id off at once on the first refusal, without waiting for the next page", async () => {
+        localStorage.setItem("ei_session_id", "legacy-session");
+        await start();
+        expect(stored()).toBe("legacy-session");
+
+        setAnalyticsConsent(false);
+
+        expect(stored()).toBeNull();
+        expect(localStorage.getItem("ei_session_id_at")).toBeNull();
+        expect(tool.getSessionId()).toBe("legacy-session");
+    });
+
+    it("records consent as the reason when the visitor accepts", async () => {
+        await start();
+        await giveEmail();
+        setAnalyticsConsent(true);
+
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:c:session-1$/,
+        );
+    });
+
+    it("keeps a restored cart's id when the visitor refuses storage on this page", async () => {
+        // As the cart restore leaves it: the visitor asked for the cart back
+        AbandonedCartTool.saveSessionIdToStorage("restored-session", "restore");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:r:restored-session$/,
+        );
+        await start();
+
+        setAnalyticsConsent(false);
+
+        expect(stored()).toBe("restored-session");
+    });
+
+    it("keeps a restored cart's id on a later page for a visitor who has refused storage", async () => {
+        setAnalyticsConsent(false);
+        AbandonedCartTool.saveSessionIdToStorage("restored-session", "restore");
+        await start();
+
+        expect(stored()).toBe("restored-session");
+        expect(tool.getSessionId()).toBe("restored-session");
+    });
+
+    it("lets a restored cart's id be followed by the session that replaces it, without an answer", async () => {
+        AbandonedCartTool.saveSessionIdToStorage("restored-session", "restore");
+        await start();
+        await giveEmail();
+
+        expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:r:session-1$/,
+        );
+    });
+
+    it("lets an id stored through the contact section be followed on a later page without it", async () => {
+        localStorage.setItem("ei_session_id", "contact-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now()}:s:contact-session`,
+        );
+        await start();
+        await giveEmail();
+
+        expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:s:session-1$/,
+        );
+    });
+
+    it("does not let an id stored on consent be replaced once the acceptance is no longer known", async () => {
+        localStorage.setItem("ei_session_id", "accepted-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now()}:c:accepted-session`,
+        );
+        await start();
+        await giveEmail();
+
+        expect(tool.getSessionId()).toBe("session-1");
+        expect(stored()).toBeNull();
+    });
+
+    it("keeps a BookVisit visitor's id on a first refusal too, since the contact section is why it is there", async () => {
+        localStorage.setItem("ei_session_id", "old-session");
+        await start({ type: "bookvisit" });
+
+        setAnalyticsConsent(false);
+
+        expect(stored()).toBe("old-session");
+    });
+
+    it("still writes the id at once on a site that set sessionIdStorage: \"always\", whatever is stored", async () => {
+        localStorage.setItem("ei_session_id", "legacy-session");
+        await start({ type: "default" }, undefined, "always");
+        await giveEmail();
+
+        expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:a:session-1$/,
+        );
+    });
+
+    it("keeps a restored cart's id when the visitor accepts and later refuses", async () => {
+        AbandonedCartTool.saveSessionIdToStorage("restored-session", "restore");
+        await start();
+
+        setAnalyticsConsent(true);
+        // Still there at the visitor's own request, not "on consent"
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:r:restored-session$/,
+        );
+
+        setAnalyticsConsent(false);
+        expect(stored()).toBe("restored-session");
+    });
+
+    it("keeps the restore reason when a visitor who had accepted gets a new id after a restore", async () => {
+        setAnalyticsConsent(true);
+        AbandonedCartTool.saveSessionIdToStorage("restored-session", "restore");
+        await start();
+        await giveEmail();
+
+        expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:r:session-1$/,
+        );
+
+        setAnalyticsConsent(false);
+        expect(stored()).toBe("session-1");
+    });
+
+    it("keeps an id stored through the contact section on a refusal, on a page without the section", async () => {
+        localStorage.setItem("ei_session_id", "contact-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now()}:s:contact-session`,
+        );
+        await start();
+
+        setAnalyticsConsent(false);
+
+        expect(stored()).toBe("contact-session");
+    });
+
+    it("does not replace an id left by \"always\" storage once the site asks for consent", async () => {
+        localStorage.setItem("ei_session_id", "always-session");
+        localStorage.setItem(
+            "ei_session_id_at",
+            `${Date.now()}:a:always-session`,
+        );
+        await start();
+        await giveEmail();
+
+        expect(tool.getSessionId()).toBe("session-1");
+        expect(stored()).toBeNull();
+    });
+
+    it("reads a date written without a reason as an id whose reason is unknown", async () => {
+        const storedAt = Date.now() - 1000;
+        localStorage.setItem("ei_session_id", "older-format");
+        localStorage.setItem("ei_session_id_at", `${storedAt}:older-format`);
+        await start();
+
+        expect(stored()).toBe("older-format");
+        setAnalyticsConsent(false);
+        expect(stored()).toBeNull();
+    });
+
+    it("keeps a BookVisit visitor's id when the refusal comes while the campaign is still being read", async () => {
+        localStorage.setItem("ei_session_id", "old-session");
+        let deliver: (campaign: unknown) => void = () => undefined;
+        service = {
+            getCheckoutCampaign: jest.fn().mockReturnValue(
+                new Promise((resolve) => {
+                    deliver = resolve;
+                }),
+            ),
+            submitCartSession: jest.fn().mockResolvedValue({ id: "session-1", success: true }),
+            deleteCartSession: jest.fn().mockResolvedValue(true),
+            completeCartSessionByEngineIds: jest.fn().mockResolvedValue(true),
+        };
+        SupabaseService.mockImplementation(() => service);
+        tool = new AbandonedCartTool({ ...options });
+        (tool as any).fetchBookVisitBasket = jest.fn().mockResolvedValue(null);
+        const initialized = tool.initialize();
+
+        setAnalyticsConsent(false);
+        expect(stored()).toBe("old-session");
+
+        deliver({
+            id: "test-campaign-id",
+            product_mapping: {},
+            input_mapping: null,
+            config: {},
+            type: "bookvisit",
+        });
+        expect(await initialized).toBe(true);
+        expect(stored()).toBe("old-session");
+    });
+
+    it("takes the id off after all when that late refusal comes on a site without the contact section", async () => {
+        localStorage.setItem("ei_session_id", "old-session");
+        let deliver: (campaign: unknown) => void = () => undefined;
+        service = {
+            getCheckoutCampaign: jest.fn().mockReturnValue(
+                new Promise((resolve) => {
+                    deliver = resolve;
+                }),
+            ),
+            submitCartSession: jest.fn().mockResolvedValue({ id: "session-1", success: true }),
+            deleteCartSession: jest.fn().mockResolvedValue(true),
+            completeCartSessionByEngineIds: jest.fn().mockResolvedValue(true),
+        };
+        SupabaseService.mockImplementation(() => service);
+        tool = new AbandonedCartTool({ ...options });
+        const initialized = tool.initialize();
+
+        setAnalyticsConsent(false);
+
+        deliver({
+            id: "test-campaign-id",
+            product_mapping: {},
+            input_mapping: null,
+            config: {},
+            type: "default",
+        });
+        expect(await initialized).toBe(true);
+        expect(stored()).toBeNull();
+    });
+
+    it("takes the id off when the campaign cannot be read and the visitor has refused", async () => {
+        localStorage.setItem("ei_session_id", "old-session");
+        service = {
+            getCheckoutCampaign: jest.fn().mockResolvedValue(null),
+            submitCartSession: jest.fn(),
+            deleteCartSession: jest.fn(),
+            completeCartSessionByEngineIds: jest.fn(),
+        };
+        SupabaseService.mockImplementation(() => service);
+        tool = new AbandonedCartTool({ ...options });
+        const initialized = tool.initialize();
+        setAnalyticsConsent(false);
+
+        expect(await initialized).toBe(false);
+        expect(stored()).toBeNull();
     });
 
     // Last: the contact section counts as shown for the rest of the page load

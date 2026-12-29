@@ -204,6 +204,8 @@ let lastDetectedConsent: boolean | null = null;
 let lifetimeListenersAttached = false;
 let resolvedCookieDomain: string | null | undefined; // undefined = not probed yet
 const consentListeners: Array<(granted: boolean) => void> = [];
+// The answer the listeners were last told about (null: none on this page).
+let lastNotifiedConsent: boolean | null = null;
 
 // ---------------------------------------------------------------------------
 // Cookie helpers
@@ -920,6 +922,11 @@ export function onAnalyticsConsentChange(
  */
 export function setAnalyticsConsent(granted: boolean): void {
     const changed = granted !== consentGranted;
+    // Before any answer the state is already "not granted", so the first
+    // explicit refusal is no change. It is still the moment what was stored
+    // has to go, so the listeners hear it, once.
+    const firstRefusal = !granted && lastNotifiedConsent !== false;
+    lastNotifiedConsent = granted;
     consentGranted = granted;
     if (granted) {
         rememberAcceptance();
@@ -939,7 +946,7 @@ export function setAnalyticsConsent(granted: boolean): void {
             /* ignore */
         }
     }
-    if (changed) {
+    if (changed || firstRefusal) {
         for (const listener of consentListeners) {
             try {
                 listener(granted);
@@ -1273,6 +1280,7 @@ export function ensureAnalyticsPayload(
         );
         memoryPayload = composePayload(history, current.date_visited as string);
 
+        lastNotifiedConsent = null;
         if (options.requireConsent) {
             attachCmpListeners();
             lastDetectedConsent = null;
