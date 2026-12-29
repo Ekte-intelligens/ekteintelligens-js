@@ -1,5 +1,6 @@
 import { SDKOptions, CheckoutContact } from '../types';
 
+export declare const SESSION_ID_MAX_AGE_MS: number;
 export declare class AbandonedCartTool {
     private options;
     private supabaseService;

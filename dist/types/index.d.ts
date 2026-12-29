@@ -54,16 +54,19 @@ export interface SDKOptions {
     /**
      * Where the cart session id (`ei_session_id`) is kept.
      *
-     * - `"always"` (default): in localStorage, as before v1.5.0.
-     * - `"consent"`: in memory, and in localStorage only once the visitor has
-     *   accepted storage, has given their contact details in the BookVisit
-     *   contact section, or has restored a cart from a link. A completed
-     *   checkout is then reported by the booking engine's own cart ids.
+     * - `"consent"` (default): in memory, and in localStorage only once the
+     *   visitor has accepted storage, has given their contact details in the
+     *   BookVisit contact section, or has restored a cart from a link. A
+     *   completed checkout is then reported by the booking engine's own cart
+     *   ids.
+     * - `"always"`: in localStorage at once, without waiting for an answer
+     *   (the behaviour before this became the default).
      *
-     * Only switch a site to `"consent"` after checking on its confirmation
-     * page that a booking made without a stored id is still marked
-     * completed. Campaigns of type `default` have no engine id to fall back
-     * on, so their buyers would be reminded of a booking they finished.
+     * With `"consent"`, check on a site's confirmation page that a booking
+     * made without a stored id is still marked completed. Campaigns of type
+     * `default` have no engine id to fall back on, so a buyer who has not
+     * accepted storage and books after a page load is reminded of a booking
+     * they finished.
      */
     sessionIdStorage?: "always" | "consent";
     /**
