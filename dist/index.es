@@ -1,6 +1,6 @@
-var Zn = Object.defineProperty;
-var er = (i, e, t) => e in i ? Zn(i, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : i[e] = t;
-var p = (i, e, t) => er(i, typeof e != "symbol" ? e + "" : e, t);
+var or = Object.defineProperty;
+var ar = (i, e, t) => e in i ? or(i, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : i[e] = t;
+var p = (i, e, t) => ar(i, typeof e != "symbol" ? e + "" : e, t);
 const q = class q {
   constructor(e) {
     p(this, "inputMapping");
@@ -192,8 +192,8 @@ p(q, "IGNORED_INPUT_TYPES", /* @__PURE__ */ new Set([
 // "businessName" contains "ssn", "accNumber" contains "ccnumber",
 // "cardNotes" starts like "cardNo".
 p(q, "SENSITIVE_NAME", /passw|passord|pwd|cvc|cvv|card[-_ ]?(number|(num|no)([^a-z]|$))|security[-_ ]?code|kontonummer|account[-_ ]?number|personnummer|f[oø]dselsnummer|(^|[^a-z])(ssn|iban)([^a-z]|$)|(^|[^a-z])cc[-_]?(number|num|csc|exp)/i);
-let st = q;
-class tr {
+let it = q;
+class cr {
   constructor(e) {
     p(this, "productMapping");
     this.productMapping = this.cleanProductMapping(e);
@@ -403,7 +403,7 @@ class tr {
     return Array.from(t);
   }
 }
-class sr {
+class lr {
   constructor(e) {
     p(this, "totalSelector");
     this.totalSelector = e ? this.cleanSelector(e) : void 0;
@@ -459,35 +459,35 @@ class sr {
     return !!this.totalSelector;
   }
 }
-const nr = (i) => {
+const ur = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ue).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
 };
-class Zt extends Error {
+class is extends Error {
   constructor(e, t = "FunctionsError", s) {
     super(e), this.name = t, this.context = s;
   }
 }
-class rr extends Zt {
+class dr extends is {
   constructor(e) {
     super("Failed to send a request to the Edge Function", "FunctionsFetchError", e);
   }
 }
-class Es extends Zt {
+class xs extends is {
   constructor(e) {
     super("Relay Error invoking the Edge Function", "FunctionsRelayError", e);
   }
 }
-class Cs extends Zt {
+class Os extends is {
   constructor(e) {
     super("Edge Function returned a non-2xx status code", "FunctionsHttpError", e);
   }
 }
-var $t;
+var Ut;
 (function(i) {
   i.Any = "any", i.ApNortheast1 = "ap-northeast-1", i.ApNortheast2 = "ap-northeast-2", i.ApSouth1 = "ap-south-1", i.ApSoutheast1 = "ap-southeast-1", i.ApSoutheast2 = "ap-southeast-2", i.CaCentral1 = "ca-central-1", i.EuCentral1 = "eu-central-1", i.EuWest1 = "eu-west-1", i.EuWest2 = "eu-west-2", i.EuWest3 = "eu-west-3", i.SaEast1 = "sa-east-1", i.UsEast1 = "us-east-1", i.UsWest1 = "us-west-1", i.UsWest2 = "us-west-2";
-})($t || ($t = {}));
-var ir = function(i, e, t, s) {
+})(Ut || (Ut = {}));
+var hr = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -514,9 +514,9 @@ var ir = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-class or {
-  constructor(e, { headers: t = {}, customFetch: s, region: n = $t.Any } = {}) {
-    this.url = e, this.headers = t, this.region = n, this.fetch = nr(s);
+class fr {
+  constructor(e, { headers: t = {}, customFetch: s, region: n = Ut.Any } = {}) {
+    this.url = e, this.headers = t, this.region = n, this.fetch = ur(s);
   }
   /**
    * Updates the authorization header
@@ -532,7 +532,7 @@ class or {
    */
   invoke(e, t = {}) {
     var s;
-    return ir(this, void 0, void 0, function* () {
+    return hr(this, void 0, void 0, function* () {
       try {
         const { headers: n, method: r, body: o } = t;
         let a = {}, { region: c } = t;
@@ -550,26 +550,26 @@ class or {
           headers: Object.assign(Object.assign(Object.assign({}, a), this.headers), n),
           body: u
         }).catch((y) => {
-          throw new rr(y);
+          throw new dr(y);
         }), h = d.headers.get("x-relay-error");
         if (h && h === "true")
-          throw new Es(d);
+          throw new xs(d);
         if (!d.ok)
-          throw new Cs(d);
+          throw new Os(d);
         let f = ((s = d.headers.get("Content-Type")) !== null && s !== void 0 ? s : "text/plain").split(";")[0].trim(), g;
         return f === "application/json" ? g = yield d.json() : f === "application/octet-stream" ? g = yield d.blob() : f === "text/event-stream" ? g = d : f === "multipart/form-data" ? g = yield d.formData() : g = yield d.text(), { data: g, error: null, response: d };
       } catch (n) {
         return {
           data: null,
           error: n,
-          response: n instanceof Cs || n instanceof Es ? n.context : void 0
+          response: n instanceof Os || n instanceof xs ? n.context : void 0
         };
       }
     });
   }
 }
 var z = typeof globalThis < "u" ? globalThis : typeof window < "u" ? window : typeof global < "u" ? global : typeof self < "u" ? self : {};
-function ar(i) {
+function pr(i) {
   if (i.__esModule) return i;
   var e = i.default;
   if (typeof e == "function") {
@@ -588,7 +588,7 @@ function ar(i) {
     });
   }), t;
 }
-var M = {}, es = {}, ht = {}, We = {}, ft = {}, pt = {}, cr = function() {
+var M = {}, os = {}, mt = {}, Ye = {}, yt = {}, vt = {}, gr = function() {
   if (typeof self < "u")
     return self;
   if (typeof window < "u")
@@ -596,31 +596,31 @@ var M = {}, es = {}, ht = {}, We = {}, ft = {}, pt = {}, cr = function() {
   if (typeof global < "u")
     return global;
   throw new Error("unable to locate global object");
-}, Le = cr();
-const lr = Le.fetch, sn = Le.fetch.bind(Le), nn = Le.Headers, ur = Le.Request, dr = Le.Response, Ne = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+}, $e = gr();
+const mr = $e.fetch, ln = $e.fetch.bind($e), un = $e.Headers, yr = $e.Request, vr = $e.Response, Ue = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
-  Headers: nn,
-  Request: ur,
-  Response: dr,
-  default: sn,
-  fetch: lr
-}, Symbol.toStringTag, { value: "Module" })), hr = /* @__PURE__ */ ar(Ne);
-var gt = {};
-Object.defineProperty(gt, "__esModule", { value: !0 });
-let fr = class extends Error {
+  Headers: un,
+  Request: yr,
+  Response: vr,
+  default: ln,
+  fetch: mr
+}, Symbol.toStringTag, { value: "Module" })), br = /* @__PURE__ */ pr(Ue);
+var bt = {};
+Object.defineProperty(bt, "__esModule", { value: !0 });
+let wr = class extends Error {
   constructor(e) {
     super(e.message), this.name = "PostgrestError", this.details = e.details, this.hint = e.hint, this.code = e.code;
   }
 };
-gt.default = fr;
-var rn = z && z.__importDefault || function(i) {
+bt.default = wr;
+var dn = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(pt, "__esModule", { value: !0 });
-const pr = rn(hr), gr = rn(gt);
-let mr = class {
+Object.defineProperty(vt, "__esModule", { value: !0 });
+const _r = dn(br), Sr = dn(bt);
+let kr = class {
   constructor(e) {
-    this.shouldThrowOnError = !1, this.method = e.method, this.url = e.url, this.headers = e.headers, this.schema = e.schema, this.body = e.body, this.shouldThrowOnError = e.shouldThrowOnError, this.signal = e.signal, this.isMaybeSingle = e.isMaybeSingle, e.fetch ? this.fetch = e.fetch : typeof fetch > "u" ? this.fetch = pr.default : this.fetch = fetch;
+    this.shouldThrowOnError = !1, this.method = e.method, this.url = e.url, this.headers = e.headers, this.schema = e.schema, this.body = e.body, this.shouldThrowOnError = e.shouldThrowOnError, this.signal = e.signal, this.isMaybeSingle = e.isMaybeSingle, e.fetch ? this.fetch = e.fetch : typeof fetch > "u" ? this.fetch = _r.default : this.fetch = fetch;
   }
   /**
    * If there's an error with the query, throwOnError will reject the promise by
@@ -671,7 +671,7 @@ let mr = class {
           };
         }
         if (l && this.isMaybeSingle && (!((c = l == null ? void 0 : l.details) === null || c === void 0) && c.includes("0 rows")) && (l = null, h = 200, f = "OK"), l && this.shouldThrowOnError)
-          throw new gr.default(l);
+          throw new Sr.default(l);
       }
       return {
         error: l,
@@ -732,13 +732,13 @@ let mr = class {
     return this;
   }
 };
-pt.default = mr;
-var yr = z && z.__importDefault || function(i) {
+vt.default = kr;
+var Er = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(ft, "__esModule", { value: !0 });
-const vr = yr(pt);
-let br = class extends vr.default {
+Object.defineProperty(yt, "__esModule", { value: !0 });
+const Cr = Er(vt);
+let Tr = class extends Cr.default {
   /**
    * Perform a SELECT on the query result.
    *
@@ -901,13 +901,13 @@ let br = class extends vr.default {
     return this;
   }
 };
-ft.default = br;
-var wr = z && z.__importDefault || function(i) {
+yt.default = Tr;
+var Ir = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(We, "__esModule", { value: !0 });
-const _r = wr(ft);
-let Sr = class extends _r.default {
+Object.defineProperty(Ye, "__esModule", { value: !0 });
+const Ar = Ir(yt);
+let Pr = class extends Ar.default {
   /**
    * Match only rows where `column` is equal to `value`.
    *
@@ -1206,13 +1206,13 @@ let Sr = class extends _r.default {
     return this.url.searchParams.append(e, `${t}.${s}`), this;
   }
 };
-We.default = Sr;
-var kr = z && z.__importDefault || function(i) {
+Ye.default = Pr;
+var xr = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(ht, "__esModule", { value: !0 });
-const Be = kr(We);
-let Er = class {
+Object.defineProperty(mt, "__esModule", { value: !0 });
+const Be = xr(Ye);
+let Or = class {
   constructor(e, { headers: t = {}, schema: s, fetch: n }) {
     this.url = e, this.headers = t, this.schema = s, this.fetch = n;
   }
@@ -1416,21 +1416,21 @@ let Er = class {
     });
   }
 };
-ht.default = Er;
-var mt = {}, yt = {};
-Object.defineProperty(yt, "__esModule", { value: !0 });
-yt.version = void 0;
-yt.version = "0.0.0-automated";
-Object.defineProperty(mt, "__esModule", { value: !0 });
-mt.DEFAULT_HEADERS = void 0;
-const Cr = yt;
-mt.DEFAULT_HEADERS = { "X-Client-Info": `postgrest-js/${Cr.version}` };
-var on = z && z.__importDefault || function(i) {
+mt.default = Or;
+var wt = {}, _t = {};
+Object.defineProperty(_t, "__esModule", { value: !0 });
+_t.version = void 0;
+_t.version = "0.0.0-automated";
+Object.defineProperty(wt, "__esModule", { value: !0 });
+wt.DEFAULT_HEADERS = void 0;
+const Rr = _t;
+wt.DEFAULT_HEADERS = { "X-Client-Info": `postgrest-js/${Rr.version}` };
+var hn = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(es, "__esModule", { value: !0 });
-const Tr = on(ht), Ir = on(We), Ar = mt;
-let Pr = class an {
+Object.defineProperty(os, "__esModule", { value: !0 });
+const Lr = hn(mt), $r = hn(Ye), jr = wt;
+let Dr = class fn {
   // TODO: Add back shouldThrowOnError once we figure out the typings
   /**
    * Creates a PostgREST client.
@@ -1442,7 +1442,7 @@ let Pr = class an {
    * @param options.fetch - Custom fetch
    */
   constructor(e, { headers: t = {}, schema: s, fetch: n } = {}) {
-    this.url = e, this.headers = Object.assign(Object.assign({}, Ar.DEFAULT_HEADERS), t), this.schemaName = s, this.fetch = n;
+    this.url = e, this.headers = Object.assign(Object.assign({}, jr.DEFAULT_HEADERS), t), this.schemaName = s, this.fetch = n;
   }
   /**
    * Perform a query on a table or a view.
@@ -1451,7 +1451,7 @@ let Pr = class an {
    */
   from(e) {
     const t = new URL(`${this.url}/${e}`);
-    return new Tr.default(t, {
+    return new Lr.default(t, {
       headers: Object.assign({}, this.headers),
       schema: this.schemaName,
       fetch: this.fetch
@@ -1465,7 +1465,7 @@ let Pr = class an {
    * @param schema - The schema to query
    */
   schema(e) {
-    return new an(this.url, {
+    return new fn(this.url, {
       headers: this.headers,
       schema: e,
       fetch: this.fetch
@@ -1502,7 +1502,7 @@ let Pr = class an {
       a.searchParams.append(u, d);
     })) : (o = "POST", c = t);
     const l = Object.assign({}, this.headers);
-    return r && (l.Prefer = `count=${r}`), new Ir.default({
+    return r && (l.Prefer = `count=${r}`), new $r.default({
       method: o,
       url: a,
       headers: l,
@@ -1513,41 +1513,41 @@ let Pr = class an {
     });
   }
 };
-es.default = Pr;
-var Ue = z && z.__importDefault || function(i) {
+os.default = Dr;
+var Fe = z && z.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
 Object.defineProperty(M, "__esModule", { value: !0 });
 M.PostgrestError = M.PostgrestBuilder = M.PostgrestTransformBuilder = M.PostgrestFilterBuilder = M.PostgrestQueryBuilder = M.PostgrestClient = void 0;
-const cn = Ue(es);
-M.PostgrestClient = cn.default;
-const ln = Ue(ht);
-M.PostgrestQueryBuilder = ln.default;
-const un = Ue(We);
-M.PostgrestFilterBuilder = un.default;
-const dn = Ue(ft);
-M.PostgrestTransformBuilder = dn.default;
-const hn = Ue(pt);
-M.PostgrestBuilder = hn.default;
-const fn = Ue(gt);
-M.PostgrestError = fn.default;
-var xr = M.default = {
-  PostgrestClient: cn.default,
-  PostgrestQueryBuilder: ln.default,
-  PostgrestFilterBuilder: un.default,
-  PostgrestTransformBuilder: dn.default,
-  PostgrestBuilder: hn.default,
-  PostgrestError: fn.default
+const pn = Fe(os);
+M.PostgrestClient = pn.default;
+const gn = Fe(mt);
+M.PostgrestQueryBuilder = gn.default;
+const mn = Fe(Ye);
+M.PostgrestFilterBuilder = mn.default;
+const yn = Fe(yt);
+M.PostgrestTransformBuilder = yn.default;
+const vn = Fe(vt);
+M.PostgrestBuilder = vn.default;
+const bn = Fe(bt);
+M.PostgrestError = bn.default;
+var Nr = M.default = {
+  PostgrestClient: pn.default,
+  PostgrestQueryBuilder: gn.default,
+  PostgrestFilterBuilder: mn.default,
+  PostgrestTransformBuilder: yn.default,
+  PostgrestBuilder: vn.default,
+  PostgrestError: bn.default
 };
 const {
-  PostgrestClient: Or,
-  PostgrestQueryBuilder: Ca,
-  PostgrestFilterBuilder: Ta,
-  PostgrestTransformBuilder: Ia,
-  PostgrestBuilder: Aa,
-  PostgrestError: Pa
-} = xr;
-function Rr() {
+  PostgrestClient: Ur,
+  PostgrestQueryBuilder: La,
+  PostgrestFilterBuilder: $a,
+  PostgrestTransformBuilder: ja,
+  PostgrestBuilder: Da,
+  PostgrestError: Na
+} = Nr;
+function Fr() {
   if (typeof WebSocket < "u")
     return WebSocket;
   if (typeof global.WebSocket < "u")
@@ -1558,11 +1558,11 @@ function Rr() {
     return self.WebSocket;
   throw new Error("`WebSocket` is not supported in this environment");
 }
-const Lr = Rr(), $r = "2.11.15", jr = `realtime-js/${$r}`, Dr = "1.0.0", pn = 1e4, Nr = 1e3;
-var ze;
+const Mr = Fr(), Br = "2.11.15", qr = `realtime-js/${Br}`, zr = "1.0.0", wn = 1e4, Kr = 1e3;
+var He;
 (function(i) {
   i[i.connecting = 0] = "connecting", i[i.open = 1] = "open", i[i.closing = 2] = "closing", i[i.closed = 3] = "closed";
-})(ze || (ze = {}));
+})(He || (He = {}));
 var D;
 (function(i) {
   i.closed = "closed", i.errored = "errored", i.joined = "joined", i.joining = "joining", i.leaving = "leaving";
@@ -1571,15 +1571,15 @@ var W;
 (function(i) {
   i.close = "phx_close", i.error = "phx_error", i.join = "phx_join", i.reply = "phx_reply", i.leave = "phx_leave", i.access_token = "access_token";
 })(W || (W = {}));
-var jt;
+var Ft;
 (function(i) {
   i.websocket = "websocket";
-})(jt || (jt = {}));
+})(Ft || (Ft = {}));
 var be;
 (function(i) {
   i.Connecting = "connecting", i.Open = "open", i.Closing = "closing", i.Closed = "closed";
 })(be || (be = {}));
-class Ur {
+class Hr {
   constructor() {
     this.HEADER_LENGTH = 1;
   }
@@ -1601,7 +1601,7 @@ class Ur {
     return { ref: null, topic: a, event: c, payload: l };
   }
 }
-class gn {
+class _n {
   constructor(e, t) {
     this.callback = e, this.timerCalc = t, this.timer = void 0, this.tries = 0, this.callback = e, this.timerCalc = t;
   }
@@ -1619,21 +1619,21 @@ var x;
 (function(i) {
   i.abstime = "abstime", i.bool = "bool", i.date = "date", i.daterange = "daterange", i.float4 = "float4", i.float8 = "float8", i.int2 = "int2", i.int4 = "int4", i.int4range = "int4range", i.int8 = "int8", i.int8range = "int8range", i.json = "json", i.jsonb = "jsonb", i.money = "money", i.numeric = "numeric", i.oid = "oid", i.reltime = "reltime", i.text = "text", i.time = "time", i.timestamp = "timestamp", i.timestamptz = "timestamptz", i.timetz = "timetz", i.tsrange = "tsrange", i.tstzrange = "tstzrange";
 })(x || (x = {}));
-const Ts = (i, e, t = {}) => {
+const Rs = (i, e, t = {}) => {
   var s;
   const n = (s = t.skipTypes) !== null && s !== void 0 ? s : [];
-  return Object.keys(e).reduce((r, o) => (r[o] = Fr(o, i, e, n), r), {});
-}, Fr = (i, e, t, s) => {
+  return Object.keys(e).reduce((r, o) => (r[o] = Vr(o, i, e, n), r), {});
+}, Vr = (i, e, t, s) => {
   const n = e.find((a) => a.name === i), r = n == null ? void 0 : n.type, o = t[i];
-  return r && !s.includes(r) ? mn(r, o) : Dt(o);
-}, mn = (i, e) => {
+  return r && !s.includes(r) ? Sn(r, o) : Mt(o);
+}, Sn = (i, e) => {
   if (i.charAt(0) === "_") {
     const t = i.slice(1, i.length);
-    return zr(e, t);
+    return Yr(e, t);
   }
   switch (i) {
     case x.bool:
-      return Mr(e);
+      return Wr(e);
     case x.float4:
     case x.float8:
     case x.int2:
@@ -1641,12 +1641,12 @@ const Ts = (i, e, t = {}) => {
     case x.int8:
     case x.numeric:
     case x.oid:
-      return Br(e);
+      return Gr(e);
     case x.json:
     case x.jsonb:
-      return qr(e);
+      return Jr(e);
     case x.timestamp:
-      return Kr(e);
+      return Xr(e);
     case x.abstime:
     case x.date:
     case x.daterange:
@@ -1660,11 +1660,11 @@ const Ts = (i, e, t = {}) => {
     case x.timetz:
     case x.tsrange:
     case x.tstzrange:
-      return Dt(e);
+      return Mt(e);
     default:
-      return Dt(e);
+      return Mt(e);
   }
-}, Dt = (i) => i, Mr = (i) => {
+}, Mt = (i) => i, Wr = (i) => {
   switch (i) {
     case "t":
       return !0;
@@ -1673,14 +1673,14 @@ const Ts = (i, e, t = {}) => {
     default:
       return i;
   }
-}, Br = (i) => {
+}, Gr = (i) => {
   if (typeof i == "string") {
     const e = parseFloat(i);
     if (!Number.isNaN(e))
       return e;
   }
   return i;
-}, qr = (i) => {
+}, Jr = (i) => {
   if (typeof i == "string")
     try {
       return JSON.parse(i);
@@ -1688,7 +1688,7 @@ const Ts = (i, e, t = {}) => {
       return console.log(`JSON parse error: ${e}`), i;
     }
   return i;
-}, zr = (i, e) => {
+}, Yr = (i, e) => {
   if (typeof i != "string")
     return i;
   const t = i.length - 1, s = i[t];
@@ -1700,14 +1700,14 @@ const Ts = (i, e, t = {}) => {
     } catch {
       r = o ? o.split(",") : [];
     }
-    return r.map((a) => mn(e, a));
+    return r.map((a) => Sn(e, a));
   }
   return i;
-}, Kr = (i) => typeof i == "string" ? i.replace(" ", "T") : i, yn = (i) => {
+}, Xr = (i) => typeof i == "string" ? i.replace(" ", "T") : i, kn = (i) => {
   let e = i;
   return e = e.replace(/^ws/i, "http"), e = e.replace(/(\/socket\/websocket|\/socket|\/websocket)\/?$/i, ""), e.replace(/\/+$/, "");
 };
-class kt {
+class It {
   /**
    * Initializes the Push
    *
@@ -1716,7 +1716,7 @@ class kt {
    * @param payload The payload, for example `{user_id: 123}`
    * @param timeout The push timeout in milliseconds
    */
-  constructor(e, t, s = {}, n = pn) {
+  constructor(e, t, s = {}, n = wn) {
     this.channel = e, this.event = t, this.payload = s, this.timeout = n, this.sent = !1, this.timeoutTimer = void 0, this.ref = "", this.receivedResp = null, this.recHooks = [], this.refEvent = null;
   }
   resend(e) {
@@ -1768,11 +1768,11 @@ class kt {
     return this.receivedResp && this.receivedResp.status === e;
   }
 }
-var Is;
+var Ls;
 (function(i) {
   i.SYNC = "sync", i.JOIN = "join", i.LEAVE = "leave";
-})(Is || (Is = {}));
-class Ke {
+})(Ls || (Ls = {}));
+class Ve {
   /**
    * Initializes the Presence.
    *
@@ -1795,12 +1795,12 @@ class Ke {
     };
     this.channel._on(s.state, {}, (n) => {
       const { onJoin: r, onLeave: o, onSync: a } = this.caller;
-      this.joinRef = this.channel._joinRef(), this.state = Ke.syncState(this.state, n, r, o), this.pendingDiffs.forEach((c) => {
-        this.state = Ke.syncDiff(this.state, c, r, o);
+      this.joinRef = this.channel._joinRef(), this.state = Ve.syncState(this.state, n, r, o), this.pendingDiffs.forEach((c) => {
+        this.state = Ve.syncDiff(this.state, c, r, o);
       }), this.pendingDiffs = [], a();
     }), this.channel._on(s.diff, {}, (n) => {
       const { onJoin: r, onLeave: o, onSync: a } = this.caller;
-      this.inPendingSyncState() ? this.pendingDiffs.push(n) : (this.state = Ke.syncDiff(this.state, n, r, o), a());
+      this.inPendingSyncState() ? this.pendingDiffs.push(n) : (this.state = Ve.syncDiff(this.state, n, r, o), a());
     }), this.onJoin((n, r, o) => {
       this.channel._trigger("presence", {
         event: "join",
@@ -1929,25 +1929,25 @@ class Ke {
     return !this.joinRef || this.joinRef !== this.channel._joinRef();
   }
 }
-var As;
+var $s;
 (function(i) {
   i.ALL = "*", i.INSERT = "INSERT", i.UPDATE = "UPDATE", i.DELETE = "DELETE";
-})(As || (As = {}));
-var Ps;
+})($s || ($s = {}));
+var js;
 (function(i) {
   i.BROADCAST = "broadcast", i.PRESENCE = "presence", i.POSTGRES_CHANGES = "postgres_changes", i.SYSTEM = "system";
-})(Ps || (Ps = {}));
+})(js || (js = {}));
 var Q;
 (function(i) {
   i.SUBSCRIBED = "SUBSCRIBED", i.TIMED_OUT = "TIMED_OUT", i.CLOSED = "CLOSED", i.CHANNEL_ERROR = "CHANNEL_ERROR";
 })(Q || (Q = {}));
-class ts {
+class as {
   constructor(e, t = { config: {} }, s) {
     this.topic = e, this.params = t, this.socket = s, this.bindings = {}, this.state = D.closed, this.joinedOnce = !1, this.pushBuffer = [], this.subTopic = e.replace(/^realtime:/i, ""), this.params.config = Object.assign({
       broadcast: { ack: !1, self: !1 },
       presence: { key: "" },
       private: !1
-    }, t.config), this.timeout = this.socket.timeout, this.joinPush = new kt(this, W.join, this.params, this.timeout), this.rejoinTimer = new gn(() => this._rejoinUntilConnected(), this.socket.reconnectAfterMs), this.joinPush.receive("ok", () => {
+    }, t.config), this.timeout = this.socket.timeout, this.joinPush = new It(this, W.join, this.params, this.timeout), this.rejoinTimer = new _n(() => this._rejoinUntilConnected(), this.socket.reconnectAfterMs), this.joinPush.receive("ok", () => {
       this.state = D.joined, this.rejoinTimer.reset(), this.pushBuffer.forEach((n) => n.send()), this.pushBuffer = [];
     }), this._onClose(() => {
       this.rejoinTimer.reset(), this.socket.log("channel", `close ${this.topic} ${this._joinRef()}`), this.state = D.closed, this.socket._remove(this);
@@ -1957,7 +1957,7 @@ class ts {
       this._isJoining() && (this.socket.log("channel", `timeout ${this.topic}`, this.joinPush.timeout), this.state = D.errored, this.rejoinTimer.scheduleTimeout());
     }), this._on(W.reply, {}, (n, r) => {
       this._trigger(this._replyEventName(r), n);
-    }), this.presence = new Ke(this), this.broadcastEndpointURL = yn(this.socket.endPoint) + "/api/broadcast", this.private = this.params.config.private || !1;
+    }), this.presence = new Ve(this), this.broadcastEndpointURL = kn(this.socket.endPoint) + "/api/broadcast", this.private = this.params.config.private || !1;
   }
   /** Subscribe registers your client with the server */
   subscribe(e, t = this.timeout) {
@@ -1979,8 +1979,8 @@ class ts {
         } else {
           const h = this.bindings.postgres_changes, f = (d = h == null ? void 0 : h.length) !== null && d !== void 0 ? d : 0, g = [];
           for (let y = 0; y < f; y++) {
-            const m = h[y], { filter: { event: b, schema: E, table: v, filter: _ } } = m, P = u && u[y];
-            if (P && P.event === b && P.schema === E && P.table === v && P.filter === _)
+            const m = h[y], { filter: { event: b, schema: C, table: v, filter: _ } } = m, P = u && u[y];
+            if (P && P.event === b && P.schema === C && P.table === v && P.filter === _)
               g.push(Object.assign(Object.assign({}, m), { id: P.id }));
             else {
               this.unsubscribe(), this.state = D.errored, e == null || e(Q.CHANNEL_ERROR, new Error("mismatch between server and client bindings for postgres changes"));
@@ -2080,7 +2080,7 @@ class ts {
     this.joinPush.destroy();
     let s = null;
     return new Promise((n) => {
-      s = new kt(this, W.leave, {}, e), s.receive("ok", () => {
+      s = new It(this, W.leave, {}, e), s.receive("ok", () => {
         t(), n("ok");
       }).receive("timeout", () => {
         t(), n("timed out");
@@ -2108,7 +2108,7 @@ class ts {
   _push(e, t, s = this.timeout) {
     if (!this.joinedOnce)
       throw `tried to push '${e}' to '${this.topic}' before joining. Use channel.subscribe() before pushing events`;
-    let n = new kt(this, e, t, s);
+    let n = new It(this, e, t, s);
     return this._canPush() ? n.send() : (n.startTimeout(), this.pushBuffer.push(n)), n;
   }
   /**
@@ -2143,25 +2143,25 @@ class ts {
       var g, y, m;
       return ((g = f.filter) === null || g === void 0 ? void 0 : g.event) === "*" || ((m = (y = f.filter) === null || y === void 0 ? void 0 : y.event) === null || m === void 0 ? void 0 : m.toLocaleLowerCase()) === o;
     }).map((f) => f.callback(h, s)) : (r = this.bindings[o]) === null || r === void 0 || r.filter((f) => {
-      var g, y, m, b, E, v;
+      var g, y, m, b, C, v;
       if (["broadcast", "presence", "postgres_changes"].includes(o))
         if ("id" in f) {
           const _ = f.id, P = (g = f.filter) === null || g === void 0 ? void 0 : g.event;
           return _ && ((y = t.ids) === null || y === void 0 ? void 0 : y.includes(_)) && (P === "*" || (P == null ? void 0 : P.toLocaleLowerCase()) === ((m = t.data) === null || m === void 0 ? void 0 : m.type.toLocaleLowerCase()));
         } else {
-          const _ = (E = (b = f == null ? void 0 : f.filter) === null || b === void 0 ? void 0 : b.event) === null || E === void 0 ? void 0 : E.toLocaleLowerCase();
+          const _ = (C = (b = f == null ? void 0 : f.filter) === null || b === void 0 ? void 0 : b.event) === null || C === void 0 ? void 0 : C.toLocaleLowerCase();
           return _ === "*" || _ === ((v = t == null ? void 0 : t.event) === null || v === void 0 ? void 0 : v.toLocaleLowerCase());
         }
       else
         return f.type.toLocaleLowerCase() === o;
     }).map((f) => {
       if (typeof h == "object" && "ids" in h) {
-        const g = h.data, { schema: y, table: m, commit_timestamp: b, type: E, errors: v } = g;
+        const g = h.data, { schema: y, table: m, commit_timestamp: b, type: C, errors: v } = g;
         h = Object.assign(Object.assign({}, {
           schema: y,
           table: m,
           commit_timestamp: b,
-          eventType: E,
+          eventType: C,
           new: {},
           old: {},
           errors: v
@@ -2204,7 +2204,7 @@ class ts {
     const s = e.toLocaleLowerCase();
     return this.bindings[s] = this.bindings[s].filter((n) => {
       var r;
-      return !(((r = n.type) === null || r === void 0 ? void 0 : r.toLocaleLowerCase()) === s && ts.isEqual(n.filter, t));
+      return !(((r = n.type) === null || r === void 0 ? void 0 : r.toLocaleLowerCase()) === s && as.isEqual(n.filter, t));
     }), this;
   }
   /** @internal */
@@ -2254,17 +2254,17 @@ class ts {
       new: {},
       old: {}
     };
-    return (e.type === "INSERT" || e.type === "UPDATE") && (t.new = Ts(e.columns, e.record)), (e.type === "UPDATE" || e.type === "DELETE") && (t.old = Ts(e.columns, e.old_record)), t;
+    return (e.type === "INSERT" || e.type === "UPDATE") && (t.new = Rs(e.columns, e.record)), (e.type === "UPDATE" || e.type === "DELETE") && (t.old = Rs(e.columns, e.old_record)), t;
   }
 }
-const xs = () => {
-}, Hr = `
+const Ds = () => {
+}, Qr = `
   addEventListener("message", (e) => {
     if (e.data.event === "start") {
       setInterval(() => postMessage({ event: "keepAlive" }), e.data.interval);
     }
   });`;
-class Vr {
+class Zr {
   /**
    * Initializes the Socket.
    *
@@ -2285,17 +2285,17 @@ class Vr {
    */
   constructor(e, t) {
     var s;
-    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = pn, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = xs, this.ref = 0, this.logger = xs, this.conn = null, this.sendBuffer = [], this.serializer = new Ur(), this.stateChangeCallbacks = {
+    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = wn, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = Ds, this.ref = 0, this.logger = Ds, this.conn = null, this.sendBuffer = [], this.serializer = new Hr(), this.stateChangeCallbacks = {
       open: [],
       close: [],
       error: [],
       message: []
     }, this.accessToken = null, this._resolveFetch = (r) => {
       let o;
-      return r ? o = r : typeof fetch > "u" ? o = (...a) => Promise.resolve().then(() => Ne).then(({ default: c }) => c(...a)) : o = fetch, (...a) => o(...a);
-    }, this.endPoint = `${e}/${jt.websocket}`, this.httpEndpoint = yn(e), t != null && t.transport ? this.transport = t.transport : this.transport = null, t != null && t.params && (this.params = t.params), t != null && t.timeout && (this.timeout = t.timeout), t != null && t.logger && (this.logger = t.logger), (t != null && t.logLevel || t != null && t.log_level) && (this.logLevel = t.logLevel || t.log_level, this.params = Object.assign(Object.assign({}, this.params), { log_level: this.logLevel })), t != null && t.heartbeatIntervalMs && (this.heartbeatIntervalMs = t.heartbeatIntervalMs);
+      return r ? o = r : typeof fetch > "u" ? o = (...a) => Promise.resolve().then(() => Ue).then(({ default: c }) => c(...a)) : o = fetch, (...a) => o(...a);
+    }, this.endPoint = `${e}/${Ft.websocket}`, this.httpEndpoint = kn(e), t != null && t.transport ? this.transport = t.transport : this.transport = null, t != null && t.params && (this.params = t.params), t != null && t.timeout && (this.timeout = t.timeout), t != null && t.logger && (this.logger = t.logger), (t != null && t.logLevel || t != null && t.log_level) && (this.logLevel = t.logLevel || t.log_level, this.params = Object.assign(Object.assign({}, this.params), { log_level: this.logLevel })), t != null && t.heartbeatIntervalMs && (this.heartbeatIntervalMs = t.heartbeatIntervalMs);
     const n = (s = t == null ? void 0 : t.params) === null || s === void 0 ? void 0 : s.apikey;
-    if (n && (this.accessTokenValue = n, this.apiKey = n), this.reconnectAfterMs = t != null && t.reconnectAfterMs ? t.reconnectAfterMs : (r) => [1e3, 2e3, 5e3, 1e4][r - 1] || 1e4, this.encode = t != null && t.encode ? t.encode : (r, o) => o(JSON.stringify(r)), this.decode = t != null && t.decode ? t.decode : this.serializer.decode.bind(this.serializer), this.reconnectTimer = new gn(async () => {
+    if (n && (this.accessTokenValue = n, this.apiKey = n), this.reconnectAfterMs = t != null && t.reconnectAfterMs ? t.reconnectAfterMs : (r) => [1e3, 2e3, 5e3, 1e4][r - 1] || 1e4, this.encode = t != null && t.encode ? t.encode : (r, o) => o(JSON.stringify(r)), this.decode = t != null && t.decode ? t.decode : this.serializer.decode.bind(this.serializer), this.reconnectTimer = new _n(async () => {
       this.disconnect(), this.connect();
     }, this.reconnectAfterMs), this.fetch = this._resolveFetch(t == null ? void 0 : t.fetch), t != null && t.worker) {
       if (typeof window < "u" && !window.Worker)
@@ -2309,7 +2309,7 @@ class Vr {
    */
   connect() {
     if (!this.conn) {
-      if (this.transport || (this.transport = Lr), !this.transport)
+      if (this.transport || (this.transport = Mr), !this.transport)
         throw new Error("No transport provided");
       this.conn = new this.transport(this.endpointURL()), this.setupConnection();
     }
@@ -2319,7 +2319,7 @@ class Vr {
    * @returns string The URL of the websocket.
    */
   endpointURL() {
-    return this._appendParams(this.endPoint, Object.assign({}, this.params, { vsn: Dr }));
+    return this._appendParams(this.endPoint, Object.assign({}, this.params, { vsn: zr }));
   }
   /**
    * Disconnects the socket.
@@ -2365,11 +2365,11 @@ class Vr {
    */
   connectionState() {
     switch (this.conn && this.conn.readyState) {
-      case ze.connecting:
+      case He.connecting:
         return be.Connecting;
-      case ze.open:
+      case He.open:
         return be.Open;
-      case ze.closing:
+      case He.closing:
         return be.Closing;
       default:
         return be.Closed;
@@ -2386,7 +2386,7 @@ class Vr {
     if (n)
       return n;
     {
-      const r = new ts(`realtime:${e}`, t, this);
+      const r = new as(`realtime:${e}`, t, this);
       return this.channels.push(r), r;
     }
   }
@@ -2418,7 +2418,7 @@ class Vr {
     this.accessTokenValue != t && (this.accessTokenValue = t, this.channels.forEach((s) => {
       const n = {
         access_token: t,
-        version: jr
+        version: qr
       };
       t && s.updateJoinPayload(n), s.joinedOnce && s._isJoined() && s._push(W.access_token, {
         access_token: t
@@ -2435,7 +2435,7 @@ class Vr {
       return;
     }
     if (this.pendingHeartbeatRef) {
-      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close(Nr, "hearbeat timeout");
+      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close(Kr, "hearbeat timeout");
       return;
     }
     this.pendingHeartbeatRef = this._makeRef(), this.push({
@@ -2542,21 +2542,21 @@ class Vr {
     if (e)
       t = e;
     else {
-      const s = new Blob([Hr], { type: "application/javascript" });
+      const s = new Blob([Qr], { type: "application/javascript" });
       t = URL.createObjectURL(s);
     }
     return t;
   }
 }
-class ss extends Error {
+class cs extends Error {
   constructor(e) {
     super(e), this.__isStorageError = !0, this.name = "StorageError";
   }
 }
-function $(i) {
+function j(i) {
   return typeof i == "object" && i !== null && "__isStorageError" in i;
 }
-class Wr extends ss {
+class ei extends cs {
   constructor(e, t, s) {
     super(e), this.name = "StorageApiError", this.status = t, this.statusCode = s;
   }
@@ -2569,12 +2569,12 @@ class Wr extends ss {
     };
   }
 }
-class Nt extends ss {
+class Bt extends cs {
   constructor(e, t) {
     super(e), this.name = "StorageUnknownError", this.originalError = t;
   }
 }
-var Gr = function(i, e, t, s) {
+var ti = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -2601,28 +2601,28 @@ var Gr = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-const vn = (i) => {
+const En = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
-}, Jr = () => Gr(void 0, void 0, void 0, function* () {
-  return typeof Response > "u" ? (yield Promise.resolve().then(() => Ne)).Response : Response;
-}), Ut = (i) => {
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ue).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
+}, si = () => ti(void 0, void 0, void 0, function* () {
+  return typeof Response > "u" ? (yield Promise.resolve().then(() => Ue)).Response : Response;
+}), qt = (i) => {
   if (Array.isArray(i))
-    return i.map((t) => Ut(t));
+    return i.map((t) => qt(t));
   if (typeof i == "function" || i !== Object(i))
     return i;
   const e = {};
   return Object.entries(i).forEach(([t, s]) => {
     const n = t.replace(/([-_][a-z])/gi, (r) => r.toUpperCase().replace(/[-_]/g, ""));
-    e[n] = Ut(s);
+    e[n] = qt(s);
   }), e;
-}, Yr = (i) => {
+}, ni = (i) => {
   if (typeof i != "object" || i === null)
     return !1;
   const e = Object.getPrototypeOf(i);
   return (e === null || e === Object.prototype || Object.getPrototypeOf(e) === null) && !(Symbol.toStringTag in i) && !(Symbol.iterator in i);
 };
-var Se = function(i, e, t, s) {
+var ke = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -2649,52 +2649,52 @@ var Se = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-const Et = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), Xr = (i, e, t) => Se(void 0, void 0, void 0, function* () {
-  const s = yield Jr();
+const At = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), ri = (i, e, t) => ke(void 0, void 0, void 0, function* () {
+  const s = yield si();
   i instanceof s && !(t != null && t.noResolveJson) ? i.json().then((n) => {
     const r = i.status || 500, o = (n == null ? void 0 : n.statusCode) || r + "";
-    e(new Wr(Et(n), r, o));
+    e(new ei(At(n), r, o));
   }).catch((n) => {
-    e(new Nt(Et(n), n));
-  }) : e(new Nt(Et(i), i));
-}), Qr = (i, e, t, s) => {
+    e(new Bt(At(n), n));
+  }) : e(new Bt(At(i), i));
+}), ii = (i, e, t, s) => {
   const n = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
-  return i === "GET" || !s ? n : (Yr(s) ? (n.headers = Object.assign({ "Content-Type": "application/json" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s)) : n.body = s, Object.assign(Object.assign({}, n), t));
+  return i === "GET" || !s ? n : (ni(s) ? (n.headers = Object.assign({ "Content-Type": "application/json" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s)) : n.body = s, Object.assign(Object.assign({}, n), t));
 };
-function Ge(i, e, t, s, n, r) {
-  return Se(this, void 0, void 0, function* () {
+function Xe(i, e, t, s, n, r) {
+  return ke(this, void 0, void 0, function* () {
     return new Promise((o, a) => {
-      i(t, Qr(e, s, n, r)).then((c) => {
+      i(t, ii(e, s, n, r)).then((c) => {
         if (!c.ok)
           throw c;
         return s != null && s.noResolveJson ? c : c.json();
-      }).then((c) => o(c)).catch((c) => Xr(c, a, s));
+      }).then((c) => o(c)).catch((c) => ri(c, a, s));
     });
   });
 }
-function nt(i, e, t, s) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "GET", e, t, s);
+function ot(i, e, t, s) {
+  return ke(this, void 0, void 0, function* () {
+    return Xe(i, "GET", e, t, s);
   });
 }
 function Z(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "POST", e, s, n, t);
+  return ke(this, void 0, void 0, function* () {
+    return Xe(i, "POST", e, s, n, t);
   });
 }
-function Ft(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "PUT", e, s, n, t);
+function zt(i, e, t, s, n) {
+  return ke(this, void 0, void 0, function* () {
+    return Xe(i, "PUT", e, s, n, t);
   });
 }
-function Zr(i, e, t, s) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "HEAD", e, Object.assign(Object.assign({}, t), { noResolveJson: !0 }), s);
+function oi(i, e, t, s) {
+  return ke(this, void 0, void 0, function* () {
+    return Xe(i, "HEAD", e, Object.assign(Object.assign({}, t), { noResolveJson: !0 }), s);
   });
 }
-function bn(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "DELETE", e, s, n, t);
+function Cn(i, e, t, s, n) {
+  return ke(this, void 0, void 0, function* () {
+    return Xe(i, "DELETE", e, s, n, t);
   });
 }
 var F = function(i, e, t, s) {
@@ -2724,21 +2724,21 @@ var F = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-const ei = {
+const ai = {
   limit: 100,
   offset: 0,
   sortBy: {
     column: "name",
     order: "asc"
   }
-}, Os = {
+}, Ns = {
   cacheControl: "3600",
   contentType: "text/plain;charset=UTF-8",
   upsert: !1
 };
-class ti {
+class ci {
   constructor(e, t = {}, s, n) {
-    this.url = e, this.headers = t, this.bucketId = s, this.fetch = vn(n);
+    this.url = e, this.headers = t, this.bucketId = s, this.fetch = En(n);
   }
   /**
    * Uploads a file to an existing bucket or replaces an existing file at the specified path with a new one.
@@ -2751,17 +2751,17 @@ class ti {
     return F(this, void 0, void 0, function* () {
       try {
         let r;
-        const o = Object.assign(Object.assign({}, Os), n);
+        const o = Object.assign(Object.assign({}, Ns), n);
         let a = Object.assign(Object.assign({}, this.headers), e === "POST" && { "x-upsert": String(o.upsert) });
         const c = o.metadata;
         typeof Blob < "u" && s instanceof Blob ? (r = new FormData(), r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c)), r.append("", s)) : typeof FormData < "u" && s instanceof FormData ? (r = s, r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c))) : (r = s, a["cache-control"] = `max-age=${o.cacheControl}`, a["content-type"] = o.contentType, c && (a["x-metadata"] = this.toBase64(this.encodeMetadata(c)))), n != null && n.headers && (a = Object.assign(Object.assign({}, a), n.headers));
-        const l = this._removeEmptyFolders(t), u = this._getFinalPath(l), d = yield (e == "PUT" ? Ft : Z)(this.fetch, `${this.url}/object/${u}`, r, Object.assign({ headers: a }, o != null && o.duplex ? { duplex: o.duplex } : {}));
+        const l = this._removeEmptyFolders(t), u = this._getFinalPath(l), d = yield (e == "PUT" ? zt : Z)(this.fetch, `${this.url}/object/${u}`, r, Object.assign({ headers: a }, o != null && o.duplex ? { duplex: o.duplex } : {}));
         return {
           data: { path: l, id: d.Id, fullPath: d.Key },
           error: null
         };
       } catch (r) {
-        if ($(r))
+        if (j(r))
           return { data: null, error: r };
         throw r;
       }
@@ -2790,15 +2790,15 @@ class ti {
       a.searchParams.set("token", t);
       try {
         let c;
-        const l = Object.assign({ upsert: Os.upsert }, n), u = Object.assign(Object.assign({}, this.headers), { "x-upsert": String(l.upsert) });
+        const l = Object.assign({ upsert: Ns.upsert }, n), u = Object.assign(Object.assign({}, this.headers), { "x-upsert": String(l.upsert) });
         typeof Blob < "u" && s instanceof Blob ? (c = new FormData(), c.append("cacheControl", l.cacheControl), c.append("", s)) : typeof FormData < "u" && s instanceof FormData ? (c = s, c.append("cacheControl", l.cacheControl)) : (c = s, u["cache-control"] = `max-age=${l.cacheControl}`, u["content-type"] = l.contentType);
-        const d = yield Ft(this.fetch, a.toString(), c, { headers: u });
+        const d = yield zt(this.fetch, a.toString(), c, { headers: u });
         return {
           data: { path: r, fullPath: d.Key },
           error: null
         };
       } catch (c) {
-        if ($(c))
+        if (j(c))
           return { data: null, error: c };
         throw c;
       }
@@ -2819,10 +2819,10 @@ class ti {
         t != null && t.upsert && (n["x-upsert"] = "true");
         const r = yield Z(this.fetch, `${this.url}/object/upload/sign/${s}`, {}, { headers: n }), o = new URL(this.url + r.url), a = o.searchParams.get("token");
         if (!a)
-          throw new ss("No token returned by API");
+          throw new cs("No token returned by API");
         return { data: { signedUrl: o.toString(), path: e, token: a }, error: null };
       } catch (s) {
-        if ($(s))
+        if (j(s))
           return { data: null, error: s };
         throw s;
       }
@@ -2856,7 +2856,7 @@ class ti {
           destinationBucket: s == null ? void 0 : s.destinationBucket
         }, { headers: this.headers }), error: null };
       } catch (n) {
-        if ($(n))
+        if (j(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2879,7 +2879,7 @@ class ti {
           destinationBucket: s == null ? void 0 : s.destinationBucket
         }, { headers: this.headers })).Key }, error: null };
       } catch (n) {
-        if ($(n))
+        if (j(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2900,7 +2900,7 @@ class ti {
         const o = s != null && s.download ? `&download=${s.download === !0 ? "" : s.download}` : "";
         return r = { signedUrl: encodeURI(`${this.url}${r.signedURL}${o}`) }, { data: r, error: null };
       } catch (n) {
-        if ($(n))
+        if (j(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2922,7 +2922,7 @@ class ti {
           error: null
         };
       } catch (n) {
-        if ($(n))
+        if (j(n))
           return { data: null, error: n };
         throw n;
       }
@@ -2939,12 +2939,12 @@ class ti {
       const n = typeof (t == null ? void 0 : t.transform) < "u" ? "render/image/authenticated" : "object", r = this.transformOptsToQueryString((t == null ? void 0 : t.transform) || {}), o = r ? `?${r}` : "";
       try {
         const a = this._getFinalPath(e);
-        return { data: yield (yield nt(this.fetch, `${this.url}/${n}/${a}${o}`, {
+        return { data: yield (yield ot(this.fetch, `${this.url}/${n}/${a}${o}`, {
           headers: this.headers,
           noResolveJson: !0
         })).blob(), error: null };
       } catch (a) {
-        if ($(a))
+        if (j(a))
           return { data: null, error: a };
         throw a;
       }
@@ -2958,12 +2958,12 @@ class ti {
     return F(this, void 0, void 0, function* () {
       const t = this._getFinalPath(e);
       try {
-        const s = yield nt(this.fetch, `${this.url}/object/info/${t}`, {
+        const s = yield ot(this.fetch, `${this.url}/object/info/${t}`, {
           headers: this.headers
         });
-        return { data: Ut(s), error: null };
+        return { data: qt(s), error: null };
       } catch (s) {
-        if ($(s))
+        if (j(s))
           return { data: null, error: s };
         throw s;
       }
@@ -2977,11 +2977,11 @@ class ti {
     return F(this, void 0, void 0, function* () {
       const t = this._getFinalPath(e);
       try {
-        return yield Zr(this.fetch, `${this.url}/object/${t}`, {
+        return yield oi(this.fetch, `${this.url}/object/${t}`, {
           headers: this.headers
         }), { data: !0, error: null };
       } catch (s) {
-        if ($(s) && s instanceof Nt) {
+        if (j(s) && s instanceof Bt) {
           const n = s.originalError;
           if ([400, 404].includes(n == null ? void 0 : n.status))
             return { data: !1, error: s };
@@ -3016,9 +3016,9 @@ class ti {
   remove(e) {
     return F(this, void 0, void 0, function* () {
       try {
-        return { data: yield bn(this.fetch, `${this.url}/object/${this.bucketId}`, { prefixes: e }, { headers: this.headers }), error: null };
+        return { data: yield Cn(this.fetch, `${this.url}/object/${this.bucketId}`, { prefixes: e }, { headers: this.headers }), error: null };
       } catch (t) {
-        if ($(t))
+        if (j(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3091,10 +3091,10 @@ class ti {
   list(e, t, s) {
     return F(this, void 0, void 0, function* () {
       try {
-        const n = Object.assign(Object.assign(Object.assign({}, ei), t), { prefix: e || "" });
+        const n = Object.assign(Object.assign(Object.assign({}, ai), t), { prefix: e || "" });
         return { data: yield Z(this.fetch, `${this.url}/object/list/${this.bucketId}`, n, { headers: this.headers }, s), error: null };
       } catch (n) {
-        if ($(n))
+        if (j(n))
           return { data: null, error: n };
         throw n;
       }
@@ -3117,8 +3117,8 @@ class ti {
     return e.width && t.push(`width=${e.width}`), e.height && t.push(`height=${e.height}`), e.resize && t.push(`resize=${e.resize}`), e.format && t.push(`format=${e.format}`), e.quality && t.push(`quality=${e.quality}`), t.join("&");
   }
 }
-const si = "2.10.4", ni = { "X-Client-Info": `storage-js/${si}` };
-var Ce = function(i, e, t, s) {
+const li = "2.10.4", ui = { "X-Client-Info": `storage-js/${li}` };
+var Te = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -3145,20 +3145,20 @@ var Ce = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-class ri {
+class di {
   constructor(e, t = {}, s, n) {
     const r = new URL(e);
-    n != null && n.useNewHostname && /supabase\.(co|in|red)$/.test(r.hostname) && !r.hostname.includes("storage.supabase.") && (r.hostname = r.hostname.replace("supabase.", "storage.supabase.")), this.url = r.href, this.headers = Object.assign(Object.assign({}, ni), t), this.fetch = vn(s);
+    n != null && n.useNewHostname && /supabase\.(co|in|red)$/.test(r.hostname) && !r.hostname.includes("storage.supabase.") && (r.hostname = r.hostname.replace("supabase.", "storage.supabase.")), this.url = r.href, this.headers = Object.assign(Object.assign({}, ui), t), this.fetch = En(s);
   }
   /**
    * Retrieves the details of all Storage buckets within an existing project.
    */
   listBuckets() {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
-        return { data: yield nt(this.fetch, `${this.url}/bucket`, { headers: this.headers }), error: null };
+        return { data: yield ot(this.fetch, `${this.url}/bucket`, { headers: this.headers }), error: null };
       } catch (e) {
-        if ($(e))
+        if (j(e))
           return { data: null, error: e };
         throw e;
       }
@@ -3170,11 +3170,11 @@ class ri {
    * @param id The unique identifier of the bucket you would like to retrieve.
    */
   getBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
-        return { data: yield nt(this.fetch, `${this.url}/bucket/${e}`, { headers: this.headers }), error: null };
+        return { data: yield ot(this.fetch, `${this.url}/bucket/${e}`, { headers: this.headers }), error: null };
       } catch (t) {
-        if ($(t))
+        if (j(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3198,7 +3198,7 @@ class ri {
   createBucket(e, t = {
     public: !1
   }) {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
         return { data: yield Z(this.fetch, `${this.url}/bucket`, {
           id: e,
@@ -3209,7 +3209,7 @@ class ri {
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
       } catch (s) {
-        if ($(s))
+        if (j(s))
           return { data: null, error: s };
         throw s;
       }
@@ -3228,9 +3228,9 @@ class ri {
    * Each mime type specified can be a wildcard, e.g. image/*, or a specific mime type, e.g. image/png.
    */
   updateBucket(e, t) {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
-        return { data: yield Ft(this.fetch, `${this.url}/bucket/${e}`, {
+        return { data: yield zt(this.fetch, `${this.url}/bucket/${e}`, {
           id: e,
           name: e,
           public: t.public,
@@ -3238,7 +3238,7 @@ class ri {
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
       } catch (s) {
-        if ($(s))
+        if (j(s))
           return { data: null, error: s };
         throw s;
       }
@@ -3250,11 +3250,11 @@ class ri {
    * @param id The unique identifier of the bucket you would like to empty.
    */
   emptyBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
         return { data: yield Z(this.fetch, `${this.url}/bucket/${e}/empty`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if ($(t))
+        if (j(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3267,18 +3267,18 @@ class ri {
    * @param id The unique identifier of the bucket you would like to delete.
    */
   deleteBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Te(this, void 0, void 0, function* () {
       try {
-        return { data: yield bn(this.fetch, `${this.url}/bucket/${e}`, {}, { headers: this.headers }), error: null };
+        return { data: yield Cn(this.fetch, `${this.url}/bucket/${e}`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if ($(t))
+        if (j(t))
           return { data: null, error: t };
         throw t;
       }
     });
   }
 }
-class ii extends ri {
+class hi extends di {
   constructor(e, t = {}, s, n) {
     super(e, t, s, n);
   }
@@ -3288,23 +3288,23 @@ class ii extends ri {
    * @param id The bucket id to operate on.
    */
   from(e) {
-    return new ti(this.url, this.headers, e, this.fetch);
+    return new ci(this.url, this.headers, e, this.fetch);
   }
 }
-const oi = "2.53.0";
+const fi = "2.53.0";
 let qe = "";
 typeof Deno < "u" ? qe = "deno" : typeof document < "u" ? qe = "web" : typeof navigator < "u" && navigator.product === "ReactNative" ? qe = "react-native" : qe = "node";
-const ai = { "X-Client-Info": `supabase-js-${qe}/${oi}` }, ci = {
-  headers: ai
-}, li = {
+const pi = { "X-Client-Info": `supabase-js-${qe}/${fi}` }, gi = {
+  headers: pi
+}, mi = {
   schema: "public"
-}, ui = {
+}, yi = {
   autoRefreshToken: !0,
   persistSession: !0,
   detectSessionInUrl: !0,
   flowType: "implicit"
-}, di = {};
-var hi = function(i, e, t, s) {
+}, vi = {};
+var bi = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -3331,19 +3331,19 @@ var hi = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-const fi = (i) => {
+const wi = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = sn : e = fetch, (...t) => e(...t);
-}, pi = () => typeof Headers > "u" ? nn : Headers, gi = (i, e, t) => {
-  const s = fi(t), n = pi();
-  return (r, o) => hi(void 0, void 0, void 0, function* () {
+  return i ? e = i : typeof fetch > "u" ? e = ln : e = fetch, (...t) => e(...t);
+}, _i = () => typeof Headers > "u" ? un : Headers, Si = (i, e, t) => {
+  const s = wi(t), n = _i();
+  return (r, o) => bi(void 0, void 0, void 0, function* () {
     var a;
     const c = (a = yield e()) !== null && a !== void 0 ? a : i;
     let l = new n(o == null ? void 0 : o.headers);
     return l.has("apikey") || l.set("apikey", i), l.has("Authorization") || l.set("Authorization", `Bearer ${c}`), s(r, Object.assign(Object.assign({}, o), { headers: l }));
   });
 };
-var mi = function(i, e, t, s) {
+var ki = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -3370,10 +3370,10 @@ var mi = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-function yi(i) {
+function Ei(i) {
   return i.endsWith("/") ? i : i + "/";
 }
-function vi(i, e) {
+function Ci(i, e) {
   var t, s;
   const { db: n, auth: r, realtime: o, global: a } = i, { db: c, auth: l, realtime: u, global: d } = e, h = {
     db: Object.assign(Object.assign({}, c), n),
@@ -3381,19 +3381,19 @@ function vi(i, e) {
     realtime: Object.assign(Object.assign({}, u), o),
     storage: {},
     global: Object.assign(Object.assign(Object.assign({}, d), a), { headers: Object.assign(Object.assign({}, (t = d == null ? void 0 : d.headers) !== null && t !== void 0 ? t : {}), (s = a == null ? void 0 : a.headers) !== null && s !== void 0 ? s : {}) }),
-    accessToken: () => mi(this, void 0, void 0, function* () {
+    accessToken: () => ki(this, void 0, void 0, function* () {
       return "";
     })
   };
   return i.accessToken ? h.accessToken = i.accessToken : delete h.accessToken, h;
 }
-const wn = "2.71.1", xe = 30 * 1e3, Mt = 3, Ct = Mt * xe, bi = "http://localhost:9999", wi = "supabase.auth.token", _i = { "X-Client-Info": `gotrue-js/${wn}` }, Bt = "X-Supabase-Api-Version", _n = {
+const Tn = "2.71.1", Oe = 30 * 1e3, Kt = 3, Pt = Kt * Oe, Ti = "http://localhost:9999", Ii = "supabase.auth.token", Ai = { "X-Client-Info": `gotrue-js/${Tn}` }, Ht = "X-Supabase-Api-Version", In = {
   "2024-01-01": {
     timestamp: Date.parse("2024-01-01T00:00:00.0Z"),
     name: "2024-01-01"
   }
-}, Si = /^([a-z0-9_-]{4})*($|[a-z0-9_-]{3}$|[a-z0-9_-]{2}$)$/i, ki = 10 * 60 * 1e3;
-class ns extends Error {
+}, Pi = /^([a-z0-9_-]{4})*($|[a-z0-9_-]{3}$|[a-z0-9_-]{2}$)$/i, xi = 10 * 60 * 1e3;
+class ls extends Error {
   constructor(e, t, s) {
     super(e), this.__isAuthError = !0, this.name = "AuthError", this.status = t, this.code = s;
   }
@@ -3401,43 +3401,43 @@ class ns extends Error {
 function w(i) {
   return typeof i == "object" && i !== null && "__isAuthError" in i;
 }
-class Ei extends ns {
+class Oi extends ls {
   constructor(e, t, s) {
     super(e, t, s), this.name = "AuthApiError", this.status = t, this.code = s;
   }
 }
-function Ci(i) {
+function Ri(i) {
   return w(i) && i.name === "AuthApiError";
 }
-class Sn extends ns {
+class An extends ls {
   constructor(e, t) {
     super(e), this.name = "AuthUnknownError", this.originalError = t;
   }
 }
-class ge extends ns {
+class ge extends ls {
   constructor(e, t, s, n) {
     super(e, s, n), this.name = t, this.status = s;
   }
 }
-class re extends ge {
+class ie extends ge {
   constructor() {
     super("Auth session missing!", "AuthSessionMissingError", 400, void 0);
   }
 }
-function Ti(i) {
+function Li(i) {
   return w(i) && i.name === "AuthSessionMissingError";
 }
-class Qe extends ge {
+class tt extends ge {
   constructor() {
     super("Auth session or user missing", "AuthInvalidTokenResponseError", 500, void 0);
   }
 }
-class Ze extends ge {
+class st extends ge {
   constructor(e) {
     super(e, "AuthInvalidCredentialsError", 400, void 0);
   }
 }
-class et extends ge {
+class nt extends ge {
   constructor(e, t = null) {
     super(e, "AuthImplicitGrantRedirectError", 500, void 0), this.details = null, this.details = t;
   }
@@ -3450,10 +3450,10 @@ class et extends ge {
     };
   }
 }
-function Ii(i) {
+function $i(i) {
   return w(i) && i.name === "AuthImplicitGrantRedirectError";
 }
-class Rs extends ge {
+class Us extends ge {
   constructor(e, t = null) {
     super(e, "AuthPKCEGrantCodeExchangeError", 500, void 0), this.details = null, this.details = t;
   }
@@ -3466,49 +3466,49 @@ class Rs extends ge {
     };
   }
 }
-class qt extends ge {
+class Vt extends ge {
   constructor(e, t) {
     super(e, "AuthRetryableFetchError", t, void 0);
   }
 }
-function Tt(i) {
+function xt(i) {
   return w(i) && i.name === "AuthRetryableFetchError";
 }
-class Ls extends ge {
+class Fs extends ge {
   constructor(e, t, s) {
     super(e, "AuthWeakPasswordError", t, "weak_password"), this.reasons = s;
   }
 }
-class zt extends ge {
+class Wt extends ge {
   constructor(e) {
     super(e, "AuthInvalidJwtError", 400, "invalid_jwt");
   }
 }
-const rt = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split(""), $s = ` 	
-\r=`.split(""), Ai = (() => {
+const at = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split(""), Ms = ` 	
+\r=`.split(""), ji = (() => {
   const i = new Array(128);
   for (let e = 0; e < i.length; e += 1)
     i[e] = -1;
-  for (let e = 0; e < $s.length; e += 1)
-    i[$s[e].charCodeAt(0)] = -2;
-  for (let e = 0; e < rt.length; e += 1)
-    i[rt[e].charCodeAt(0)] = e;
+  for (let e = 0; e < Ms.length; e += 1)
+    i[Ms[e].charCodeAt(0)] = -2;
+  for (let e = 0; e < at.length; e += 1)
+    i[at[e].charCodeAt(0)] = e;
   return i;
 })();
-function js(i, e, t) {
+function Bs(i, e, t) {
   if (i !== null)
     for (e.queue = e.queue << 8 | i, e.queuedBits += 8; e.queuedBits >= 6; ) {
       const s = e.queue >> e.queuedBits - 6 & 63;
-      t(rt[s]), e.queuedBits -= 6;
+      t(at[s]), e.queuedBits -= 6;
     }
   else if (e.queuedBits > 0)
     for (e.queue = e.queue << 6 - e.queuedBits, e.queuedBits = 6; e.queuedBits >= 6; ) {
       const s = e.queue >> e.queuedBits - 6 & 63;
-      t(rt[s]), e.queuedBits -= 6;
+      t(at[s]), e.queuedBits -= 6;
     }
 }
-function kn(i, e, t) {
-  const s = Ai[i];
+function Pn(i, e, t) {
+  const s = ji[i];
   if (s > -1)
     for (e.queue = e.queue << 6 | s, e.queuedBits += 6; e.queuedBits >= 8; )
       t(e.queue >> e.queuedBits - 8 & 255), e.queuedBits -= 8;
@@ -3518,20 +3518,20 @@ function kn(i, e, t) {
     throw new Error(`Invalid Base64-URL character "${String.fromCharCode(i)}"`);
   }
 }
-function Ds(i) {
+function qs(i) {
   const e = [], t = (o) => {
     e.push(String.fromCodePoint(o));
   }, s = {
     utf8seq: 0,
     codepoint: 0
   }, n = { queue: 0, queuedBits: 0 }, r = (o) => {
-    Oi(o, s, t);
+    Ui(o, s, t);
   };
   for (let o = 0; o < i.length; o += 1)
-    kn(i.charCodeAt(o), n, r);
+    Pn(i.charCodeAt(o), n, r);
   return e.join("");
 }
-function Pi(i, e) {
+function Di(i, e) {
   if (i <= 127) {
     e(i);
     return;
@@ -3547,17 +3547,17 @@ function Pi(i, e) {
   }
   throw new Error(`Unrecognized Unicode codepoint: ${i.toString(16)}`);
 }
-function xi(i, e) {
+function Ni(i, e) {
   for (let t = 0; t < i.length; t += 1) {
     let s = i.charCodeAt(t);
     if (s > 55295 && s <= 56319) {
       const n = (s - 55296) * 1024 & 65535;
       s = (i.charCodeAt(t + 1) - 56320 & 65535 | n) + 65536, t += 1;
     }
-    Pi(s, e);
+    Di(s, e);
   }
 }
-function Oi(i, e, t) {
+function Ui(i, e, t) {
   if (e.utf8seq === 0) {
     if (i <= 127) {
       t(i);
@@ -3583,28 +3583,28 @@ function Oi(i, e, t) {
     e.codepoint = e.codepoint << 6 | i & 63, e.utf8seq -= 1, e.utf8seq === 0 && t(e.codepoint);
   }
 }
-function Ri(i) {
+function Fi(i) {
   const e = [], t = { queue: 0, queuedBits: 0 }, s = (n) => {
     e.push(n);
   };
   for (let n = 0; n < i.length; n += 1)
-    kn(i.charCodeAt(n), t, s);
+    Pn(i.charCodeAt(n), t, s);
   return new Uint8Array(e);
 }
-function Li(i) {
+function Mi(i) {
   const e = [];
-  return xi(i, (t) => e.push(t)), new Uint8Array(e);
+  return Ni(i, (t) => e.push(t)), new Uint8Array(e);
 }
-function $i(i) {
+function Bi(i) {
   const e = [], t = { queue: 0, queuedBits: 0 }, s = (n) => {
     e.push(n);
   };
-  return i.forEach((n) => js(n, t, s)), js(null, t, s), e.join("");
+  return i.forEach((n) => Bs(n, t, s)), Bs(null, t, s), e.join("");
 }
-function ji(i) {
+function qi(i) {
   return Math.round(Date.now() / 1e3) + i;
 }
-function Di() {
+function zi() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(i) {
     const e = Math.random() * 16 | 0;
     return (i == "x" ? e : e & 3 | 8).toString(16);
@@ -3613,7 +3613,7 @@ function Di() {
 const H = () => typeof window < "u" && typeof document < "u", me = {
   tested: !1,
   writable: !1
-}, En = () => {
+}, xn = () => {
   if (!H())
     return !1;
   try {
@@ -3632,7 +3632,7 @@ const H = () => typeof window < "u" && typeof document < "u", me = {
   }
   return me.writable;
 };
-function Ni(i) {
+function Ki(i) {
   const e = {}, t = new URL(i);
   if (t.hash && t.hash[0] === "#")
     try {
@@ -3645,10 +3645,10 @@ function Ni(i) {
     e[n] = s;
   }), e;
 }
-const Cn = (i) => {
+const On = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
-}, Ui = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Oe = async (i, e, t) => {
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ue).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
+}, Hi = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Re = async (i, e, t) => {
   await i.setItem(e, JSON.stringify(t));
 }, ye = async (i, e) => {
   const t = await i.getItem(e);
@@ -3659,41 +3659,41 @@ const Cn = (i) => {
   } catch {
     return t;
   }
-}, ne = async (i, e) => {
+}, re = async (i, e) => {
   await i.removeItem(e);
 };
-class vt {
+class St {
   constructor() {
-    this.promise = new vt.promiseConstructor((e, t) => {
+    this.promise = new St.promiseConstructor((e, t) => {
       this.resolve = e, this.reject = t;
     });
   }
 }
-vt.promiseConstructor = Promise;
-function It(i) {
+St.promiseConstructor = Promise;
+function Ot(i) {
   const e = i.split(".");
   if (e.length !== 3)
-    throw new zt("Invalid JWT structure");
+    throw new Wt("Invalid JWT structure");
   for (let s = 0; s < e.length; s++)
-    if (!Si.test(e[s]))
-      throw new zt("JWT not in base64url format");
+    if (!Pi.test(e[s]))
+      throw new Wt("JWT not in base64url format");
   return {
     // using base64url lib
-    header: JSON.parse(Ds(e[0])),
-    payload: JSON.parse(Ds(e[1])),
-    signature: Ri(e[2]),
+    header: JSON.parse(qs(e[0])),
+    payload: JSON.parse(qs(e[1])),
+    signature: Fi(e[2]),
     raw: {
       header: e[0],
       payload: e[1]
     }
   };
 }
-async function Fi(i) {
+async function Vi(i) {
   return await new Promise((e) => {
     setTimeout(() => e(null), i);
   });
 }
-function Mi(i, e) {
+function Wi(i, e) {
   return new Promise((s, n) => {
     (async () => {
       for (let r = 0; r < 1 / 0; r++)
@@ -3712,10 +3712,10 @@ function Mi(i, e) {
     })();
   });
 }
-function Bi(i) {
+function Gi(i) {
   return ("0" + i.toString(16)).substr(-2);
 }
-function qi() {
+function Ji() {
   const e = new Uint32Array(56);
   if (typeof crypto > "u") {
     const t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", s = t.length;
@@ -3724,29 +3724,29 @@ function qi() {
       n += t.charAt(Math.floor(Math.random() * s));
     return n;
   }
-  return crypto.getRandomValues(e), Array.from(e, Bi).join("");
+  return crypto.getRandomValues(e), Array.from(e, Gi).join("");
 }
-async function zi(i) {
+async function Yi(i) {
   const t = new TextEncoder().encode(i), s = await crypto.subtle.digest("SHA-256", t), n = new Uint8Array(s);
   return Array.from(n).map((r) => String.fromCharCode(r)).join("");
 }
-async function Ki(i) {
+async function Xi(i) {
   if (!(typeof crypto < "u" && typeof crypto.subtle < "u" && typeof TextEncoder < "u"))
     return console.warn("WebCrypto API is not supported. Code challenge method will default to use plain instead of sha256."), i;
-  const t = await zi(i);
+  const t = await Yi(i);
   return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-async function Te(i, e, t = !1) {
-  const s = qi();
+async function Ie(i, e, t = !1) {
+  const s = Ji();
   let n = s;
-  t && (n += "/PASSWORD_RECOVERY"), await Oe(i, `${e}-code-verifier`, n);
-  const r = await Ki(s);
+  t && (n += "/PASSWORD_RECOVERY"), await Re(i, `${e}-code-verifier`, n);
+  const r = await Xi(s);
   return [r, s === r ? "plain" : "s256"];
 }
-const Hi = /^2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-9]|3[0-1])$/i;
-function Vi(i) {
-  const e = i.headers.get(Bt);
-  if (!e || !e.match(Hi))
+const Qi = /^2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-9]|3[0-1])$/i;
+function Zi(i) {
+  const e = i.headers.get(Ht);
+  if (!e || !e.match(Qi))
     return null;
   try {
     return /* @__PURE__ */ new Date(`${e}T00:00:00.0Z`);
@@ -3754,14 +3754,14 @@ function Vi(i) {
     return null;
   }
 }
-function Wi(i) {
+function eo(i) {
   if (!i)
     throw new Error("Missing exp claim");
   const e = Math.floor(Date.now() / 1e3);
   if (i <= e)
     throw new Error("JWT has expired");
 }
-function Gi(i) {
+function to(i) {
   switch (i) {
     case "RS256":
       return {
@@ -3778,12 +3778,12 @@ function Gi(i) {
       throw new Error("Invalid alg claim");
   }
 }
-const Ji = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-function Ie(i) {
-  if (!Ji.test(i))
+const so = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function Ae(i) {
+  if (!so.test(i))
     throw new Error("@supabase/auth-js: Expected parameter to be UUID but is not");
 }
-function At() {
+function Rt() {
   const i = {};
   return new Proxy(i, {
     get: (e, t) => {
@@ -3804,10 +3804,10 @@ function At() {
     }
   });
 }
-function Ns(i) {
+function zs(i) {
   return JSON.parse(JSON.stringify(i));
 }
-var Yi = function(i, e) {
+var no = function(i, e) {
   var t = {};
   for (var s in i) Object.prototype.hasOwnProperty.call(i, s) && e.indexOf(s) < 0 && (t[s] = i[s]);
   if (i != null && typeof Object.getOwnPropertySymbols == "function")
@@ -3815,70 +3815,70 @@ var Yi = function(i, e) {
       e.indexOf(s[n]) < 0 && Object.prototype.propertyIsEnumerable.call(i, s[n]) && (t[s[n]] = i[s[n]]);
   return t;
 };
-const ve = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), Xi = [502, 503, 504];
-async function Us(i) {
+const ve = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), ro = [502, 503, 504];
+async function Ks(i) {
   var e;
-  if (!Ui(i))
-    throw new qt(ve(i), 0);
-  if (Xi.includes(i.status))
-    throw new qt(ve(i), i.status);
+  if (!Hi(i))
+    throw new Vt(ve(i), 0);
+  if (ro.includes(i.status))
+    throw new Vt(ve(i), i.status);
   let t;
   try {
     t = await i.json();
   } catch (r) {
-    throw new Sn(ve(r), r);
+    throw new An(ve(r), r);
   }
   let s;
-  const n = Vi(i);
-  if (n && n.getTime() >= _n["2024-01-01"].timestamp && typeof t == "object" && t && typeof t.code == "string" ? s = t.code : typeof t == "object" && t && typeof t.error_code == "string" && (s = t.error_code), s) {
+  const n = Zi(i);
+  if (n && n.getTime() >= In["2024-01-01"].timestamp && typeof t == "object" && t && typeof t.code == "string" ? s = t.code : typeof t == "object" && t && typeof t.error_code == "string" && (s = t.error_code), s) {
     if (s === "weak_password")
-      throw new Ls(ve(t), i.status, ((e = t.weak_password) === null || e === void 0 ? void 0 : e.reasons) || []);
+      throw new Fs(ve(t), i.status, ((e = t.weak_password) === null || e === void 0 ? void 0 : e.reasons) || []);
     if (s === "session_not_found")
-      throw new re();
+      throw new ie();
   } else if (typeof t == "object" && t && typeof t.weak_password == "object" && t.weak_password && Array.isArray(t.weak_password.reasons) && t.weak_password.reasons.length && t.weak_password.reasons.reduce((r, o) => r && typeof o == "string", !0))
-    throw new Ls(ve(t), i.status, t.weak_password.reasons);
-  throw new Ei(ve(t), i.status || 500, s);
+    throw new Fs(ve(t), i.status, t.weak_password.reasons);
+  throw new Oi(ve(t), i.status || 500, s);
 }
-const Qi = (i, e, t, s) => {
+const io = (i, e, t, s) => {
   const n = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
   return i === "GET" ? n : (n.headers = Object.assign({ "Content-Type": "application/json;charset=UTF-8" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s), Object.assign(Object.assign({}, n), t));
 };
 async function S(i, e, t, s) {
   var n;
   const r = Object.assign({}, s == null ? void 0 : s.headers);
-  r[Bt] || (r[Bt] = _n["2024-01-01"].name), s != null && s.jwt && (r.Authorization = `Bearer ${s.jwt}`);
+  r[Ht] || (r[Ht] = In["2024-01-01"].name), s != null && s.jwt && (r.Authorization = `Bearer ${s.jwt}`);
   const o = (n = s == null ? void 0 : s.query) !== null && n !== void 0 ? n : {};
   s != null && s.redirectTo && (o.redirect_to = s.redirectTo);
-  const a = Object.keys(o).length ? "?" + new URLSearchParams(o).toString() : "", c = await Zi(i, e, t + a, {
+  const a = Object.keys(o).length ? "?" + new URLSearchParams(o).toString() : "", c = await oo(i, e, t + a, {
     headers: r,
     noResolveJson: s == null ? void 0 : s.noResolveJson
   }, {}, s == null ? void 0 : s.body);
   return s != null && s.xform ? s == null ? void 0 : s.xform(c) : { data: Object.assign({}, c), error: null };
 }
-async function Zi(i, e, t, s, n, r) {
-  const o = Qi(e, s, n, r);
+async function oo(i, e, t, s, n, r) {
+  const o = io(e, s, n, r);
   let a;
   try {
     a = await i(t, Object.assign({}, o));
   } catch (c) {
-    throw console.error(c), new qt(ve(c), 0);
+    throw console.error(c), new Vt(ve(c), 0);
   }
-  if (a.ok || await Us(a), s != null && s.noResolveJson)
+  if (a.ok || await Ks(a), s != null && s.noResolveJson)
     return a;
   try {
     return await a.json();
   } catch (c) {
-    await Us(c);
+    await Ks(c);
   }
 }
 function Y(i) {
   var e;
   let t = null;
-  no(i) && (t = Object.assign({}, i), i.expires_at || (t.expires_at = ji(i.expires_in)));
+  uo(i) && (t = Object.assign({}, i), i.expires_at || (t.expires_at = qi(i.expires_in)));
   const s = (e = i.user) !== null && e !== void 0 ? e : i;
   return { data: { session: t, user: s }, error: null };
 }
-function Fs(i) {
+function Hs(i) {
   const e = Y(i);
   return !e.error && i.weak_password && typeof i.weak_password == "object" && Array.isArray(i.weak_password.reasons) && i.weak_password.reasons.length && i.weak_password.message && typeof i.weak_password.message == "string" && i.weak_password.reasons.reduce((t, s) => t && typeof s == "string", !0) && (e.data.weak_password = i.weak_password), e;
 }
@@ -3886,11 +3886,11 @@ function ue(i) {
   var e;
   return { data: { user: (e = i.user) !== null && e !== void 0 ? e : i }, error: null };
 }
-function eo(i) {
+function ao(i) {
   return { data: i, error: null };
 }
-function to(i) {
-  const { action_link: e, email_otp: t, hashed_token: s, redirect_to: n, verification_type: r } = i, o = Yi(i, ["action_link", "email_otp", "hashed_token", "redirect_to", "verification_type"]), a = {
+function co(i) {
+  const { action_link: e, email_otp: t, hashed_token: s, redirect_to: n, verification_type: r } = i, o = no(i, ["action_link", "email_otp", "hashed_token", "redirect_to", "verification_type"]), a = {
     action_link: e,
     email_otp: t,
     hashed_token: s,
@@ -3905,14 +3905,14 @@ function to(i) {
     error: null
   };
 }
-function so(i) {
+function lo(i) {
   return i;
 }
-function no(i) {
+function uo(i) {
   return i.access_token && i.refresh_token && i.expires_in;
 }
-const Pt = ["global", "local", "others"];
-var ro = function(i, e) {
+const Lt = ["global", "local", "others"];
+var ho = function(i, e) {
   var t = {};
   for (var s in i) Object.prototype.hasOwnProperty.call(i, s) && e.indexOf(s) < 0 && (t[s] = i[s]);
   if (i != null && typeof Object.getOwnPropertySymbols == "function")
@@ -3920,9 +3920,9 @@ var ro = function(i, e) {
       e.indexOf(s[n]) < 0 && Object.prototype.propertyIsEnumerable.call(i, s[n]) && (t[s[n]] = i[s[n]]);
   return t;
 };
-class io {
+class fo {
   constructor({ url: e = "", headers: t = {}, fetch: s }) {
-    this.url = e, this.headers = t, this.fetch = Cn(s), this.mfa = {
+    this.url = e, this.headers = t, this.fetch = On(s), this.mfa = {
       listFactors: this._listFactors.bind(this),
       deleteFactor: this._deleteFactor.bind(this)
     };
@@ -3932,9 +3932,9 @@ class io {
    * @param jwt A valid, logged-in JWT.
    * @param scope The logout sope.
    */
-  async signOut(e, t = Pt[0]) {
-    if (Pt.indexOf(t) < 0)
-      throw new Error(`@supabase/auth-js: Parameter scope must be one of ${Pt.join(", ")}`);
+  async signOut(e, t = Lt[0]) {
+    if (Lt.indexOf(t) < 0)
+      throw new Error(`@supabase/auth-js: Parameter scope must be one of ${Lt.join(", ")}`);
     try {
       return await S(this.fetch, "POST", `${this.url}/logout?scope=${t}`, {
         headers: this.headers,
@@ -3975,11 +3975,11 @@ class io {
    */
   async generateLink(e) {
     try {
-      const { options: t } = e, s = ro(e, ["options"]), n = Object.assign(Object.assign({}, s), t);
+      const { options: t } = e, s = ho(e, ["options"]), n = Object.assign(Object.assign({}, s), t);
       return "newEmail" in s && (n.new_email = s == null ? void 0 : s.newEmail, delete n.newEmail), await S(this.fetch, "POST", `${this.url}/admin/generate_link`, {
         body: n,
         headers: this.headers,
-        xform: to,
+        xform: co,
         redirectTo: t == null ? void 0 : t.redirectTo
       });
     } catch (t) {
@@ -4028,7 +4028,7 @@ class io {
           page: (s = (t = e == null ? void 0 : e.page) === null || t === void 0 ? void 0 : t.toString()) !== null && s !== void 0 ? s : "",
           per_page: (r = (n = e == null ? void 0 : e.perPage) === null || n === void 0 ? void 0 : n.toString()) !== null && r !== void 0 ? r : ""
         },
-        xform: so
+        xform: lo
       });
       if (u.error)
         throw u.error;
@@ -4051,7 +4051,7 @@ class io {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async getUserById(e) {
-    Ie(e);
+    Ae(e);
     try {
       return await S(this.fetch, "GET", `${this.url}/admin/users/${e}`, {
         headers: this.headers,
@@ -4071,7 +4071,7 @@ class io {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async updateUserById(e, t) {
-    Ie(e);
+    Ae(e);
     try {
       return await S(this.fetch, "PUT", `${this.url}/admin/users/${e}`, {
         body: t,
@@ -4094,7 +4094,7 @@ class io {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async deleteUser(e, t = !1) {
-    Ie(e);
+    Ae(e);
     try {
       return await S(this.fetch, "DELETE", `${this.url}/admin/users/${e}`, {
         headers: this.headers,
@@ -4110,7 +4110,7 @@ class io {
     }
   }
   async _listFactors(e) {
-    Ie(e.userId);
+    Ae(e.userId);
     try {
       const { data: t, error: s } = await S(this.fetch, "GET", `${this.url}/admin/users/${e.userId}/factors`, {
         headers: this.headers,
@@ -4124,7 +4124,7 @@ class io {
     }
   }
   async _deleteFactor(e) {
-    Ie(e.userId), Ie(e.id);
+    Ae(e.userId), Ae(e.id);
     try {
       return { data: await S(this.fetch, "DELETE", `${this.url}/admin/users/${e.userId}/factors/${e.id}`, {
         headers: this.headers
@@ -4136,7 +4136,7 @@ class io {
     }
   }
 }
-function Ms(i = {}) {
+function Vs(i = {}) {
   return {
     getItem: (e) => i[e] || null,
     setItem: (e, t) => {
@@ -4147,7 +4147,7 @@ function Ms(i = {}) {
     }
   };
 }
-function oo() {
+function po() {
   if (typeof globalThis != "object")
     try {
       Object.defineProperty(Object.prototype, "__magic__", {
@@ -4160,24 +4160,24 @@ function oo() {
       typeof self < "u" && (self.globalThis = self);
     }
 }
-const Ae = {
+const Pe = {
   /**
    * @experimental
    */
-  debug: !!(globalThis && En() && globalThis.localStorage && globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug") === "true")
+  debug: !!(globalThis && xn() && globalThis.localStorage && globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug") === "true")
 };
-class Tn extends Error {
+class Rn extends Error {
   constructor(e) {
     super(e), this.isAcquireTimeout = !0;
   }
 }
-class ao extends Tn {
+class go extends Rn {
 }
-async function co(i, e, t) {
-  Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: acquire lock", i, e);
+async function mo(i, e, t) {
+  Pe.debug && console.log("@supabase/gotrue-js: navigatorLock: acquire lock", i, e);
   const s = new globalThis.AbortController();
   return e > 0 && setTimeout(() => {
-    s.abort(), Ae.debug && console.log("@supabase/gotrue-js: navigatorLock acquire timed out", i);
+    s.abort(), Pe.debug && console.log("@supabase/gotrue-js: navigatorLock acquire timed out", i);
   }, e), await Promise.resolve().then(() => globalThis.navigator.locks.request(i, e === 0 ? {
     mode: "exclusive",
     ifAvailable: !0
@@ -4186,16 +4186,16 @@ async function co(i, e, t) {
     signal: s.signal
   }, async (n) => {
     if (n) {
-      Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: acquired", i, n.name);
+      Pe.debug && console.log("@supabase/gotrue-js: navigatorLock: acquired", i, n.name);
       try {
         return await t();
       } finally {
-        Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: released", i, n.name);
+        Pe.debug && console.log("@supabase/gotrue-js: navigatorLock: released", i, n.name);
       }
     } else {
       if (e === 0)
-        throw Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: not immediately available", i), new ao(`Acquiring an exclusive Navigator LockManager lock "${i}" immediately failed`);
-      if (Ae.debug)
+        throw Pe.debug && console.log("@supabase/gotrue-js: navigatorLock: not immediately available", i), new go(`Acquiring an exclusive Navigator LockManager lock "${i}" immediately failed`);
+      if (Pe.debug)
         try {
           const r = await globalThis.navigator.locks.query();
           console.log("@supabase/gotrue-js: Navigator LockManager state", JSON.stringify(r, null, "  "));
@@ -4206,35 +4206,35 @@ async function co(i, e, t) {
     }
   }));
 }
-oo();
-const lo = {
-  url: bi,
-  storageKey: wi,
+po();
+const yo = {
+  url: Ti,
+  storageKey: Ii,
   autoRefreshToken: !0,
   persistSession: !0,
   detectSessionInUrl: !0,
-  headers: _i,
+  headers: Ai,
   flowType: "implicit",
   debug: !1,
   hasCustomAuthorizationHeader: !1
 };
-async function Bs(i, e, t) {
+async function Ws(i, e, t) {
   return await t();
 }
-const Pe = {};
-class He {
+const xe = {};
+class Ge {
   /**
    * Create a new client for use in the browser.
    */
   constructor(e) {
     var t, s;
-    this.userStorage = null, this.memoryStorage = null, this.stateChangeEmitters = /* @__PURE__ */ new Map(), this.autoRefreshTicker = null, this.visibilityChangedCallback = null, this.refreshingDeferred = null, this.initializePromise = null, this.detectSessionInUrl = !0, this.hasCustomAuthorizationHeader = !1, this.suppressGetSessionWarning = !1, this.lockAcquired = !1, this.pendingInLock = [], this.broadcastChannel = null, this.logger = console.log, this.instanceID = He.nextInstanceID, He.nextInstanceID += 1, this.instanceID > 0 && H() && console.warn("Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.");
-    const n = Object.assign(Object.assign({}, lo), e);
-    if (this.logDebugMessages = !!n.debug, typeof n.debug == "function" && (this.logger = n.debug), this.persistSession = n.persistSession, this.storageKey = n.storageKey, this.autoRefreshToken = n.autoRefreshToken, this.admin = new io({
+    this.userStorage = null, this.memoryStorage = null, this.stateChangeEmitters = /* @__PURE__ */ new Map(), this.autoRefreshTicker = null, this.visibilityChangedCallback = null, this.refreshingDeferred = null, this.initializePromise = null, this.detectSessionInUrl = !0, this.hasCustomAuthorizationHeader = !1, this.suppressGetSessionWarning = !1, this.lockAcquired = !1, this.pendingInLock = [], this.broadcastChannel = null, this.logger = console.log, this.instanceID = Ge.nextInstanceID, Ge.nextInstanceID += 1, this.instanceID > 0 && H() && console.warn("Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.");
+    const n = Object.assign(Object.assign({}, yo), e);
+    if (this.logDebugMessages = !!n.debug, typeof n.debug == "function" && (this.logger = n.debug), this.persistSession = n.persistSession, this.storageKey = n.storageKey, this.autoRefreshToken = n.autoRefreshToken, this.admin = new fo({
       url: n.url,
       headers: n.headers,
       fetch: n.fetch
-    }), this.url = n.url, this.headers = n.headers, this.fetch = Cn(n.fetch), this.lock = n.lock || Bs, this.detectSessionInUrl = n.detectSessionInUrl, this.flowType = n.flowType, this.hasCustomAuthorizationHeader = n.hasCustomAuthorizationHeader, n.lock ? this.lock = n.lock : H() && (!((t = globalThis == null ? void 0 : globalThis.navigator) === null || t === void 0) && t.locks) ? this.lock = co : this.lock = Bs, this.jwks || (this.jwks = { keys: [] }, this.jwks_cached_at = Number.MIN_SAFE_INTEGER), this.mfa = {
+    }), this.url = n.url, this.headers = n.headers, this.fetch = On(n.fetch), this.lock = n.lock || Ws, this.detectSessionInUrl = n.detectSessionInUrl, this.flowType = n.flowType, this.hasCustomAuthorizationHeader = n.hasCustomAuthorizationHeader, n.lock ? this.lock = n.lock : H() && (!((t = globalThis == null ? void 0 : globalThis.navigator) === null || t === void 0) && t.locks) ? this.lock = mo : this.lock = Ws, this.jwks || (this.jwks = { keys: [] }, this.jwks_cached_at = Number.MIN_SAFE_INTEGER), this.mfa = {
       verify: this._verify.bind(this),
       enroll: this._enroll.bind(this),
       unenroll: this._unenroll.bind(this),
@@ -4242,7 +4242,7 @@ class He {
       listFactors: this._listFactors.bind(this),
       challengeAndVerify: this._challengeAndVerify.bind(this),
       getAuthenticatorAssuranceLevel: this._getAuthenticatorAssuranceLevel.bind(this)
-    }, this.persistSession ? (n.storage ? this.storage = n.storage : En() ? this.storage = globalThis.localStorage : (this.memoryStorage = {}, this.storage = Ms(this.memoryStorage)), n.userStorage && (this.userStorage = n.userStorage)) : (this.memoryStorage = {}, this.storage = Ms(this.memoryStorage)), H() && globalThis.BroadcastChannel && this.persistSession && this.storageKey) {
+    }, this.persistSession ? (n.storage ? this.storage = n.storage : xn() ? this.storage = globalThis.localStorage : (this.memoryStorage = {}, this.storage = Vs(this.memoryStorage)), n.userStorage && (this.userStorage = n.userStorage)) : (this.memoryStorage = {}, this.storage = Vs(this.memoryStorage)), H() && globalThis.BroadcastChannel && this.persistSession && this.storageKey) {
       try {
         this.broadcastChannel = new globalThis.BroadcastChannel(this.storageKey);
       } catch (r) {
@@ -4259,20 +4259,20 @@ class He {
    */
   get jwks() {
     var e, t;
-    return (t = (e = Pe[this.storageKey]) === null || e === void 0 ? void 0 : e.jwks) !== null && t !== void 0 ? t : { keys: [] };
+    return (t = (e = xe[this.storageKey]) === null || e === void 0 ? void 0 : e.jwks) !== null && t !== void 0 ? t : { keys: [] };
   }
   set jwks(e) {
-    Pe[this.storageKey] = Object.assign(Object.assign({}, Pe[this.storageKey]), { jwks: e });
+    xe[this.storageKey] = Object.assign(Object.assign({}, xe[this.storageKey]), { jwks: e });
   }
   get jwks_cached_at() {
     var e, t;
-    return (t = (e = Pe[this.storageKey]) === null || e === void 0 ? void 0 : e.cachedAt) !== null && t !== void 0 ? t : Number.MIN_SAFE_INTEGER;
+    return (t = (e = xe[this.storageKey]) === null || e === void 0 ? void 0 : e.cachedAt) !== null && t !== void 0 ? t : Number.MIN_SAFE_INTEGER;
   }
   set jwks_cached_at(e) {
-    Pe[this.storageKey] = Object.assign(Object.assign({}, Pe[this.storageKey]), { cachedAt: e });
+    xe[this.storageKey] = Object.assign(Object.assign({}, xe[this.storageKey]), { cachedAt: e });
   }
   _debug(...e) {
-    return this.logDebugMessages && this.logger(`GoTrueClient@${this.instanceID} (${wn}) ${(/* @__PURE__ */ new Date()).toISOString()}`, ...e), this;
+    return this.logDebugMessages && this.logger(`GoTrueClient@${this.instanceID} (${Tn}) ${(/* @__PURE__ */ new Date()).toISOString()}`, ...e), this;
   }
   /**
    * Initializes the client session either from the url or from storage.
@@ -4291,12 +4291,12 @@ class He {
   async _initialize() {
     var e;
     try {
-      const t = Ni(window.location.href);
+      const t = Ki(window.location.href);
       let s = "none";
       if (this._isImplicitGrantCallback(t) ? s = "implicit" : await this._isPKCECallback(t) && (s = "pkce"), H() && this.detectSessionInUrl && s !== "none") {
         const { data: n, error: r } = await this._getSessionFromURL(t, s);
         if (r) {
-          if (this._debug("#_initialize()", "error detecting session from URL", r), Ii(r)) {
+          if (this._debug("#_initialize()", "error detecting session from URL", r), $i(r)) {
             const c = (e = r.details) === null || e === void 0 ? void 0 : e.code;
             if (c === "identity_already_exists" || c === "identity_not_found" || c === "single_identity_not_deletable")
               return { error: r };
@@ -4311,7 +4311,7 @@ class He {
       return await this._recoverAndRefresh(), { error: null };
     } catch (t) {
       return w(t) ? { error: t } : {
-        error: new Sn("Unexpected error during initialization", t)
+        error: new An("Unexpected error during initialization", t)
       };
     } finally {
       await this._handleVisibilityChange(), this._debug("#_initialize()", "end");
@@ -4360,7 +4360,7 @@ class He {
       if ("email" in e) {
         const { email: u, password: d, options: h } = e;
         let f = null, g = null;
-        this.flowType === "pkce" && ([f, g] = await Te(this.storage, this.storageKey)), r = await S(this.fetch, "POST", `${this.url}/signup`, {
+        this.flowType === "pkce" && ([f, g] = await Ie(this.storage, this.storageKey)), r = await S(this.fetch, "POST", `${this.url}/signup`, {
           headers: this.headers,
           redirectTo: h == null ? void 0 : h.emailRedirectTo,
           body: {
@@ -4387,7 +4387,7 @@ class He {
           xform: Y
         });
       } else
-        throw new Ze("You must provide either an email or phone number and a password");
+        throw new st("You must provide either an email or phone number and a password");
       const { data: o, error: a } = r;
       if (a || !o)
         return { data: { user: null, session: null }, error: a };
@@ -4419,7 +4419,7 @@ class He {
             password: o,
             gotrue_meta_security: { captcha_token: a == null ? void 0 : a.captchaToken }
           },
-          xform: Fs
+          xform: Hs
         });
       } else if ("phone" in e) {
         const { phone: r, password: o, options: a } = e;
@@ -4430,12 +4430,12 @@ class He {
             password: o,
             gotrue_meta_security: { captcha_token: a == null ? void 0 : a.captchaToken }
           },
-          xform: Fs
+          xform: Hs
         });
       } else
-        throw new Ze("You must provide either an email or phone number and a password");
+        throw new st("You must provide either an email or phone number and a password");
       const { data: s, error: n } = t;
-      return n ? { data: { user: null, session: null }, error: n } : !s || !s.session || !s.user ? { data: { user: null, session: null }, error: new Qe() } : (s.session && (await this._saveSession(s.session), await this._notifyAllSubscribers("SIGNED_IN", s.session)), {
+      return n ? { data: { user: null, session: null }, error: n } : !s || !s.session || !s.user ? { data: { user: null, session: null }, error: new tt() } : (s.session && (await this._saveSession(s.session), await this._notifyAllSubscribers("SIGNED_IN", s.session)), {
         data: Object.assign({ user: s.user, session: s.session }, s.weak_password ? { weakPassword: s.weak_password } : null),
         error: n
       });
@@ -4480,7 +4480,7 @@ class He {
     if ("message" in e)
       g = e.message, y = e.signature;
     else {
-      const { chain: m, wallet: b, statement: E, options: v } = e;
+      const { chain: m, wallet: b, statement: C, options: v } = e;
       let _;
       if (H())
         if (typeof b == "object")
@@ -4504,16 +4504,16 @@ class He {
           version: "1",
           domain: P.host,
           uri: P.href
-        }), E ? { statement: E } : null));
-        let C;
+        }), C ? { statement: C } : null));
+        let E;
         if (Array.isArray(k) && k[0] && typeof k[0] == "object")
-          C = k[0];
+          E = k[0];
         else if (k && typeof k == "object" && "signedMessage" in k && "signature" in k)
-          C = k;
+          E = k;
         else
           throw new Error("@supabase/auth-js: Wallet method signIn() returned unrecognized value");
-        if ("signedMessage" in C && "signature" in C && (typeof C.signedMessage == "string" || C.signedMessage instanceof Uint8Array) && C.signature instanceof Uint8Array)
-          g = typeof C.signedMessage == "string" ? C.signedMessage : new TextDecoder().decode(C.signedMessage), y = C.signature;
+        if ("signedMessage" in E && "signature" in E && (typeof E.signedMessage == "string" || E.signedMessage instanceof Uint8Array) && E.signature instanceof Uint8Array)
+          g = typeof E.signedMessage == "string" ? E.signedMessage : new TextDecoder().decode(E.signedMessage), y = E.signature;
         else
           throw new Error("@supabase/auth-js: Wallet method signIn() API returned object without signedMessage and signature fields");
       } else {
@@ -4522,7 +4522,7 @@ class He {
         g = [
           `${P.host} wants you to sign in with your Solana account:`,
           _.publicKey.toBase58(),
-          ...E ? ["", E, ""] : [""],
+          ...C ? ["", C, ""] : [""],
           "Version: 1",
           `URI: ${P.href}`,
           `Issued At: ${(n = (s = v == null ? void 0 : v.signInWithSolana) === null || s === void 0 ? void 0 : s.issuedAt) !== null && n !== void 0 ? n : (/* @__PURE__ */ new Date()).toISOString()}`,
@@ -4533,7 +4533,7 @@ class He {
           ...!((l = v == null ? void 0 : v.signInWithSolana) === null || l === void 0) && l.requestId ? [`Request ID: ${v.signInWithSolana.requestId}`] : [],
           ...!((d = (u = v == null ? void 0 : v.signInWithSolana) === null || u === void 0 ? void 0 : u.resources) === null || d === void 0) && d.length ? [
             "Resources",
-            ...v.signInWithSolana.resources.map((C) => `- ${C}`)
+            ...v.signInWithSolana.resources.map((E) => `- ${E}`)
           ] : []
         ].join(`
 `);
@@ -4546,14 +4546,14 @@ class He {
     try {
       const { data: m, error: b } = await S(this.fetch, "POST", `${this.url}/token?grant_type=web3`, {
         headers: this.headers,
-        body: Object.assign({ chain: "solana", message: g, signature: $i(y) }, !((h = e.options) === null || h === void 0) && h.captchaToken ? { gotrue_meta_security: { captcha_token: (f = e.options) === null || f === void 0 ? void 0 : f.captchaToken } } : null),
+        body: Object.assign({ chain: "solana", message: g, signature: Bi(y) }, !((h = e.options) === null || h === void 0) && h.captchaToken ? { gotrue_meta_security: { captcha_token: (f = e.options) === null || f === void 0 ? void 0 : f.captchaToken } } : null),
         xform: Y
       });
       if (b)
         throw b;
       return !m || !m.session || !m.user ? {
         data: { user: null, session: null },
-        error: new Qe()
+        error: new tt()
       } : (m.session && (await this._saveSession(m.session), await this._notifyAllSubscribers("SIGNED_IN", m.session)), { data: Object.assign({}, m), error: b });
     } catch (m) {
       if (w(m))
@@ -4572,11 +4572,11 @@ class He {
         },
         xform: Y
       });
-      if (await ne(this.storage, `${this.storageKey}-code-verifier`), o)
+      if (await re(this.storage, `${this.storageKey}-code-verifier`), o)
         throw o;
       return !r || !r.session || !r.user ? {
         data: { user: null, session: null, redirectType: null },
-        error: new Qe()
+        error: new tt()
       } : (r.session && (await this._saveSession(r.session), await this._notifyAllSubscribers("SIGNED_IN", r.session)), { data: Object.assign(Object.assign({}, r), { redirectType: n ?? null }), error: o });
     } catch (r) {
       if (w(r))
@@ -4603,7 +4603,7 @@ class He {
       }), { data: c, error: l } = a;
       return l ? { data: { user: null, session: null }, error: l } : !c || !c.session || !c.user ? {
         data: { user: null, session: null },
-        error: new Qe()
+        error: new tt()
       } : (c.session && (await this._saveSession(c.session), await this._notifyAllSubscribers("SIGNED_IN", c.session)), { data: c, error: l });
     } catch (t) {
       if (w(t))
@@ -4634,7 +4634,7 @@ class He {
       if ("email" in e) {
         const { email: a, options: c } = e;
         let l = null, u = null;
-        this.flowType === "pkce" && ([l, u] = await Te(this.storage, this.storageKey));
+        this.flowType === "pkce" && ([l, u] = await Ie(this.storage, this.storageKey));
         const { error: d } = await S(this.fetch, "POST", `${this.url}/otp`, {
           headers: this.headers,
           body: {
@@ -4662,7 +4662,7 @@ class He {
         });
         return { data: { user: null, session: null, messageId: l == null ? void 0 : l.message_id }, error: u };
       }
-      throw new Ze("You must provide either an email or phone number.");
+      throw new st("You must provide either an email or phone number.");
     } catch (a) {
       if (w(a))
         return { data: { user: null, session: null }, error: a };
@@ -4713,10 +4713,10 @@ class He {
     var t, s, n;
     try {
       let r = null, o = null;
-      return this.flowType === "pkce" && ([r, o] = await Te(this.storage, this.storageKey)), await S(this.fetch, "POST", `${this.url}/sso`, {
+      return this.flowType === "pkce" && ([r, o] = await Ie(this.storage, this.storageKey)), await S(this.fetch, "POST", `${this.url}/sso`, {
         body: Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, "providerId" in e ? { provider_id: e.providerId } : null), "domain" in e ? { domain: e.domain } : null), { redirect_to: (s = (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo) !== null && s !== void 0 ? s : void 0 }), !((n = e == null ? void 0 : e.options) === null || n === void 0) && n.captchaToken ? { gotrue_meta_security: { captcha_token: e.options.captchaToken } } : null), { skip_http_redirect: !0, code_challenge: r, code_challenge_method: o }),
         headers: this.headers,
-        xform: eo
+        xform: ao
       });
     } catch (r) {
       if (w(r))
@@ -4738,7 +4738,7 @@ class He {
         if (s)
           throw s;
         if (!t)
-          throw new re();
+          throw new ie();
         const { error: n } = await S(this.fetch, "GET", `${this.url}/reauthenticate`, {
           headers: this.headers,
           jwt: t.access_token
@@ -4779,7 +4779,7 @@ class He {
         });
         return { data: { user: null, session: null, messageId: o == null ? void 0 : o.message_id }, error: a };
       }
-      throw new Ze("You must provide either an email or phone number and a type");
+      throw new st("You must provide either an email or phone number and a type");
     } catch (t) {
       if (w(t))
         return { data: { user: null, session: null }, error: t };
@@ -4865,11 +4865,11 @@ class He {
       const t = await ye(this.storage, this.storageKey);
       if (this._debug("#getSession()", "session from storage", t), t !== null && (this._isValidSession(t) ? e = t : (this._debug("#getSession()", "session from storage is not valid"), await this._removeSession())), !e)
         return { data: { session: null }, error: null };
-      const s = e.expires_at ? e.expires_at * 1e3 - Date.now() < Ct : !1;
+      const s = e.expires_at ? e.expires_at * 1e3 - Date.now() < Pt : !1;
       if (this._debug("#__loadSession()", `session has${s ? "" : " not"} expired`, "expires_at", e.expires_at), !s) {
         if (this.userStorage) {
           const o = await ye(this.userStorage, this.storageKey + "-user");
-          o != null && o.user ? e.user = o.user : e.user = At();
+          o != null && o.user ? e.user = o.user : e.user = Rt();
         }
         if (this.storage.isServer && e.user) {
           let o = this.suppressGetSessionWarning;
@@ -4906,7 +4906,7 @@ class He {
         const { data: o, error: a } = t;
         if (a)
           throw a;
-        return !(!((s = o.session) === null || s === void 0) && s.access_token) && !this.hasCustomAuthorizationHeader ? { data: { user: null }, error: new re() } : await S(this.fetch, "GET", `${this.url}/user`, {
+        return !(!((s = o.session) === null || s === void 0) && s.access_token) && !this.hasCustomAuthorizationHeader ? { data: { user: null }, error: new ie() } : await S(this.fetch, "GET", `${this.url}/user`, {
           headers: this.headers,
           jwt: (r = (n = o.session) === null || n === void 0 ? void 0 : n.access_token) !== null && r !== void 0 ? r : void 0,
           xform: ue
@@ -4914,7 +4914,7 @@ class He {
       });
     } catch (t) {
       if (w(t))
-        return Ti(t) && (await this._removeSession(), await ne(this.storage, `${this.storageKey}-code-verifier`)), { data: { user: null }, error: t };
+        return Li(t) && (await this._removeSession(), await re(this.storage, `${this.storageKey}-code-verifier`)), { data: { user: null }, error: t };
       throw t;
     }
   }
@@ -4931,10 +4931,10 @@ class He {
         if (r)
           throw r;
         if (!n.session)
-          throw new re();
+          throw new ie();
         const o = n.session;
         let a = null, c = null;
-        this.flowType === "pkce" && e.email != null && ([a, c] = await Te(this.storage, this.storageKey));
+        this.flowType === "pkce" && e.email != null && ([a, c] = await Ie(this.storage, this.storageKey));
         const { data: l, error: u } = await S(this.fetch, "PUT", `${this.url}/user`, {
           headers: this.headers,
           redirectTo: t == null ? void 0 : t.emailRedirectTo,
@@ -4963,10 +4963,10 @@ class He {
   async _setSession(e) {
     try {
       if (!e.access_token || !e.refresh_token)
-        throw new re();
+        throw new ie();
       const t = Date.now() / 1e3;
       let s = t, n = !0, r = null;
-      const { payload: o } = It(e.access_token);
+      const { payload: o } = Ot(e.access_token);
       if (o.exp && (s = o.exp, n = s <= t), n) {
         const { session: a, error: c } = await this._callRefreshToken(e.refresh_token);
         if (c)
@@ -5014,7 +5014,7 @@ class He {
           e = (s = o.session) !== null && s !== void 0 ? s : void 0;
         }
         if (!(e != null && e.refresh_token))
-          throw new re();
+          throw new ie();
         const { session: n, error: r } = await this._callRefreshToken(e.refresh_token);
         return r ? { data: { user: null, session: null }, error: r } : n ? { data: { user: n.user, session: n }, error: null } : { data: { user: null, session: null }, error: null };
       });
@@ -5030,40 +5030,40 @@ class He {
   async _getSessionFromURL(e, t) {
     try {
       if (!H())
-        throw new et("No browser detected.");
+        throw new nt("No browser detected.");
       if (e.error || e.error_description || e.error_code)
-        throw new et(e.error_description || "Error in URL with unspecified error_description", {
+        throw new nt(e.error_description || "Error in URL with unspecified error_description", {
           error: e.error || "unspecified_error",
           code: e.error_code || "unspecified_code"
         });
       switch (t) {
         case "implicit":
           if (this.flowType === "pkce")
-            throw new Rs("Not a valid PKCE flow url.");
+            throw new Us("Not a valid PKCE flow url.");
           break;
         case "pkce":
           if (this.flowType === "implicit")
-            throw new et("Not a valid implicit grant flow url.");
+            throw new nt("Not a valid implicit grant flow url.");
           break;
         default:
       }
       if (t === "pkce") {
         if (this._debug("#_initialize()", "begin", "is PKCE flow", !0), !e.code)
-          throw new Rs("No code detected.");
-        const { data: E, error: v } = await this._exchangeCodeForSession(e.code);
+          throw new Us("No code detected.");
+        const { data: C, error: v } = await this._exchangeCodeForSession(e.code);
         if (v)
           throw v;
         const _ = new URL(window.location.href);
-        return _.searchParams.delete("code"), window.history.replaceState(window.history.state, "", _.toString()), { data: { session: E.session, redirectType: null }, error: null };
+        return _.searchParams.delete("code"), window.history.replaceState(window.history.state, "", _.toString()), { data: { session: C.session, redirectType: null }, error: null };
       }
       const { provider_token: s, provider_refresh_token: n, access_token: r, refresh_token: o, expires_in: a, expires_at: c, token_type: l } = e;
       if (!r || !a || !o || !l)
-        throw new et("No session defined in URL");
+        throw new nt("No session defined in URL");
       const u = Math.round(Date.now() / 1e3), d = parseInt(a);
       let h = u + d;
       c && (h = parseInt(c));
       const f = h - u;
-      f * 1e3 <= xe && console.warn(`@supabase/gotrue-js: Session as retrieved from URL expires in ${f}s, should have been closer to ${d}s`);
+      f * 1e3 <= Oe && console.warn(`@supabase/gotrue-js: Session as retrieved from URL expires in ${f}s, should have been closer to ${d}s`);
       const g = h - d;
       u - g >= 120 ? console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued over 120s ago, URL could be stale", g, h, u) : u - g < 0 && console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued in the future? Check the device clock for skew", g, h, u);
       const { data: y, error: m } = await this._getUser(r);
@@ -5119,10 +5119,10 @@ class He {
       const o = (s = n.session) === null || s === void 0 ? void 0 : s.access_token;
       if (o) {
         const { error: a } = await this.admin.signOut(o, e);
-        if (a && !(Ci(a) && (a.status === 404 || a.status === 401 || a.status === 403)))
+        if (a && !(Ri(a) && (a.status === 404 || a.status === 401 || a.status === 403)))
           return { error: a };
       }
-      return e !== "others" && (await this._removeSession(), await ne(this.storage, `${this.storageKey}-code-verifier`)), { error: null };
+      return e !== "others" && (await this._removeSession(), await re(this.storage, `${this.storageKey}-code-verifier`)), { error: null };
     });
   }
   /**
@@ -5130,7 +5130,7 @@ class He {
    * @param callback A callback function to be invoked when an auth event happens.
    */
   onAuthStateChange(e) {
-    const t = Di(), s = {
+    const t = zi(), s = {
       id: t,
       callback: e,
       unsubscribe: () => {
@@ -5163,7 +5163,7 @@ class He {
    */
   async resetPasswordForEmail(e, t = {}) {
     let s = null, n = null;
-    this.flowType === "pkce" && ([s, n] = await Te(
+    this.flowType === "pkce" && ([s, n] = await Ie(
       this.storage,
       this.storageKey,
       !0
@@ -5264,14 +5264,14 @@ class He {
     this._debug(t, "begin");
     try {
       const s = Date.now();
-      return await Mi(async (n) => (n > 0 && await Fi(200 * Math.pow(2, n - 1)), this._debug(t, "refreshing attempt", n), await S(this.fetch, "POST", `${this.url}/token?grant_type=refresh_token`, {
+      return await Wi(async (n) => (n > 0 && await Vi(200 * Math.pow(2, n - 1)), this._debug(t, "refreshing attempt", n), await S(this.fetch, "POST", `${this.url}/token?grant_type=refresh_token`, {
         body: { refresh_token: e },
         headers: this.headers,
         xform: Y
       })), (n, r) => {
         const o = 200 * Math.pow(2, n);
-        return r && Tt(r) && // retryable only if the request can be sent before the backoff overflows the tick duration
-        Date.now() + o - s < xe;
+        return r && xt(r) && // retryable only if the request can be sent before the backoff overflows the tick duration
+        Date.now() + o - s < Oe;
       });
     } catch (s) {
       if (this._debug(t, "error", s), w(s))
@@ -5304,20 +5304,20 @@ class He {
       const n = await ye(this.storage, this.storageKey);
       if (n && this.userStorage) {
         let o = await ye(this.userStorage, this.storageKey + "-user");
-        !this.storage.isServer && Object.is(this.storage, this.userStorage) && !o && (o = { user: n.user }, await Oe(this.userStorage, this.storageKey + "-user", o)), n.user = (e = o == null ? void 0 : o.user) !== null && e !== void 0 ? e : At();
+        !this.storage.isServer && Object.is(this.storage, this.userStorage) && !o && (o = { user: n.user }, await Re(this.userStorage, this.storageKey + "-user", o)), n.user = (e = o == null ? void 0 : o.user) !== null && e !== void 0 ? e : Rt();
       } else if (n && !n.user && !n.user) {
         const o = await ye(this.storage, this.storageKey + "-user");
-        o && (o != null && o.user) ? (n.user = o.user, await ne(this.storage, this.storageKey + "-user"), await Oe(this.storage, this.storageKey, n)) : n.user = At();
+        o && (o != null && o.user) ? (n.user = o.user, await re(this.storage, this.storageKey + "-user"), await Re(this.storage, this.storageKey, n)) : n.user = Rt();
       }
       if (this._debug(s, "session from storage", n), !this._isValidSession(n)) {
         this._debug(s, "session is not valid"), n !== null && await this._removeSession();
         return;
       }
-      const r = ((t = n.expires_at) !== null && t !== void 0 ? t : 1 / 0) * 1e3 - Date.now() < Ct;
-      if (this._debug(s, `session has${r ? "" : " not"} expired with margin of ${Ct}s`), r) {
+      const r = ((t = n.expires_at) !== null && t !== void 0 ? t : 1 / 0) * 1e3 - Date.now() < Pt;
+      if (this._debug(s, `session has${r ? "" : " not"} expired with margin of ${Pt}s`), r) {
         if (this.autoRefreshToken && n.refresh_token) {
           const { error: o } = await this._callRefreshToken(n.refresh_token);
-          o && (console.error(o), Tt(o) || (this._debug(s, "refresh failed with a non-retryable error, removing the session", o), await this._removeSession()));
+          o && (console.error(o), xt(o) || (this._debug(s, "refresh failed with a non-retryable error, removing the session", o), await this._removeSession()));
         }
       } else if (n.user && n.user.__isUserNotAvailableProxy === !0)
         try {
@@ -5338,25 +5338,25 @@ class He {
   async _callRefreshToken(e) {
     var t, s;
     if (!e)
-      throw new re();
+      throw new ie();
     if (this.refreshingDeferred)
       return this.refreshingDeferred.promise;
     const n = `#_callRefreshToken(${e.substring(0, 5)}...)`;
     this._debug(n, "begin");
     try {
-      this.refreshingDeferred = new vt();
+      this.refreshingDeferred = new St();
       const { data: r, error: o } = await this._refreshAccessToken(e);
       if (o)
         throw o;
       if (!r.session)
-        throw new re();
+        throw new ie();
       await this._saveSession(r.session), await this._notifyAllSubscribers("TOKEN_REFRESHED", r.session);
       const a = { session: r.session, error: null };
       return this.refreshingDeferred.resolve(a), a;
     } catch (r) {
       if (this._debug(n, "error", r), w(r)) {
         const o = { session: null, error: r };
-        return Tt(r) || await this._removeSession(), (t = this.refreshingDeferred) === null || t === void 0 || t.resolve(o), o;
+        return xt(r) || await this._removeSession(), (t = this.refreshingDeferred) === null || t === void 0 || t.resolve(o), o;
       }
       throw (s = this.refreshingDeferred) === null || s === void 0 || s.reject(r), r;
     } finally {
@@ -5392,20 +5392,20 @@ class He {
     this._debug("#_saveSession()", e), this.suppressGetSessionWarning = !0;
     const t = Object.assign({}, e), s = t.user && t.user.__isUserNotAvailableProxy === !0;
     if (this.userStorage) {
-      !s && t.user && await Oe(this.userStorage, this.storageKey + "-user", {
+      !s && t.user && await Re(this.userStorage, this.storageKey + "-user", {
         user: t.user
       });
       const n = Object.assign({}, t);
       delete n.user;
-      const r = Ns(n);
-      await Oe(this.storage, this.storageKey, r);
+      const r = zs(n);
+      await Re(this.storage, this.storageKey, r);
     } else {
-      const n = Ns(t);
-      await Oe(this.storage, this.storageKey, n);
+      const n = zs(t);
+      await Re(this.storage, this.storageKey, n);
     }
   }
   async _removeSession() {
-    this._debug("#_removeSession()"), await ne(this.storage, this.storageKey), await ne(this.storage, this.storageKey + "-code-verifier"), await ne(this.storage, this.storageKey + "-user"), this.userStorage && await ne(this.userStorage, this.storageKey + "-user"), await this._notifyAllSubscribers("SIGNED_OUT", null);
+    this._debug("#_removeSession()"), await re(this.storage, this.storageKey), await re(this.storage, this.storageKey + "-code-verifier"), await re(this.storage, this.storageKey + "-user"), this.userStorage && await re(this.userStorage, this.storageKey + "-user"), await this._notifyAllSubscribers("SIGNED_OUT", null);
   }
   /**
    * Removes any registered visibilitychange callback.
@@ -5429,7 +5429,7 @@ class He {
    */
   async _startAutoRefresh() {
     await this._stopAutoRefresh(), this._debug("#_startAutoRefresh()");
-    const e = setInterval(() => this._autoRefreshTokenTick(), xe);
+    const e = setInterval(() => this._autoRefreshTokenTick(), Oe);
     this.autoRefreshTicker = e, e && typeof e == "object" && typeof e.unref == "function" ? e.unref() : typeof Deno < "u" && typeof Deno.unrefTimer == "function" && Deno.unrefTimer(e), setTimeout(async () => {
       await this.initializePromise, await this._autoRefreshTokenTick();
     }, 0);
@@ -5495,8 +5495,8 @@ class He {
                 this._debug("#_autoRefreshTokenTick()", "no session");
                 return;
               }
-              const n = Math.floor((s.expires_at * 1e3 - e) / xe);
-              this._debug("#_autoRefreshTokenTick()", `access token expires in ${n} ticks, a tick lasts ${xe}ms, refresh threshold is ${Mt} ticks`), n <= Mt && await this._callRefreshToken(s.refresh_token);
+              const n = Math.floor((s.expires_at * 1e3 - e) / Oe);
+              this._debug("#_autoRefreshTokenTick()", `access token expires in ${n} ticks, a tick lasts ${Oe}ms, refresh threshold is ${Kt} ticks`), n <= Kt && await this._callRefreshToken(s.refresh_token);
             });
           } catch (t) {
             console.error("Auto refresh tick failed with error. This is likely a transient error.", t);
@@ -5506,7 +5506,7 @@ class He {
         }
       });
     } catch (e) {
-      if (e.isAcquireTimeout || e instanceof Tn)
+      if (e.isAcquireTimeout || e instanceof Rn)
         this._debug("auto refresh token tick lock not available");
       else
         throw e;
@@ -5548,7 +5548,7 @@ class He {
   async _getUrlForProvider(e, t, s) {
     const n = [`provider=${encodeURIComponent(t)}`];
     if (s != null && s.redirectTo && n.push(`redirect_to=${encodeURIComponent(s.redirectTo)}`), s != null && s.scopes && n.push(`scopes=${encodeURIComponent(s.scopes)}`), this.flowType === "pkce") {
-      const [r, o] = await Te(this.storage, this.storageKey), a = new URLSearchParams({
+      const [r, o] = await Ie(this.storage, this.storageKey), a = new URLSearchParams({
         code_challenge: `${encodeURIComponent(r)}`,
         code_challenge_method: `${encodeURIComponent(o)}`
       });
@@ -5687,7 +5687,7 @@ class He {
           data: { currentLevel: null, nextLevel: null, currentAuthenticationMethods: [] },
           error: null
         };
-      const { payload: o } = It(n.access_token);
+      const { payload: o } = Ot(n.access_token);
       let a = null;
       o.aal && (a = o.aal);
       let c = a;
@@ -5701,7 +5701,7 @@ class He {
     if (s)
       return s;
     const n = Date.now();
-    if (s = this.jwks.keys.find((a) => a.kid === e), s && this.jwks_cached_at + ki > n)
+    if (s = this.jwks.keys.find((a) => a.kid === e), s && this.jwks_cached_at + xi > n)
       return s;
     const { data: r, error: o } = await S(this.fetch, "GET", `${this.url}/.well-known/jwks.json`, {
       headers: this.headers
@@ -5735,8 +5735,8 @@ class He {
           return { data: null, error: g };
         s = f.session.access_token;
       }
-      const { header: n, payload: r, signature: o, raw: { header: a, payload: c } } = It(s);
-      t != null && t.allowExpired || Wi(r.exp);
+      const { header: n, payload: r, signature: o, raw: { header: a, payload: c } } = Ot(s);
+      t != null && t.allowExpired || eo(r.exp);
       const l = !n.alg || n.alg.startsWith("HS") || !n.kid || !("crypto" in globalThis && "subtle" in globalThis.crypto) ? null : await this.fetchJwk(n.kid, t != null && t.keys ? { keys: t.keys } : t == null ? void 0 : t.jwks);
       if (!l) {
         const { error: f } = await this.getUser(s);
@@ -5751,11 +5751,11 @@ class He {
           error: null
         };
       }
-      const u = Gi(n.alg), d = await crypto.subtle.importKey("jwk", l, u, !0, [
+      const u = to(n.alg), d = await crypto.subtle.importKey("jwk", l, u, !0, [
         "verify"
       ]);
-      if (!await crypto.subtle.verify(u, d, o, Li(`${a}.${c}`)))
-        throw new zt("Invalid JWT signature");
+      if (!await crypto.subtle.verify(u, d, o, Mi(`${a}.${c}`)))
+        throw new Wt("Invalid JWT signature");
       return {
         data: {
           claims: r,
@@ -5771,14 +5771,14 @@ class He {
     }
   }
 }
-He.nextInstanceID = 0;
-const uo = He;
-class ho extends uo {
+Ge.nextInstanceID = 0;
+const vo = Ge;
+class bo extends vo {
   constructor(e) {
     super(e);
   }
 }
-var fo = function(i, e, t, s) {
+var wo = function(i, e, t, s) {
   function n(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
@@ -5805,7 +5805,7 @@ var fo = function(i, e, t, s) {
     l((s = s.apply(i, e || [])).next());
   });
 };
-class po {
+class _o {
   /**
    * Create a new client for use in the browser.
    * @param supabaseUrl The unique Supabase URL which is supplied when you create a new project in your project dashboard.
@@ -5825,29 +5825,29 @@ class po {
       throw new Error("supabaseUrl is required.");
     if (!t)
       throw new Error("supabaseKey is required.");
-    const a = yi(e), c = new URL(a);
+    const a = Ei(e), c = new URL(a);
     this.realtimeUrl = new URL("realtime/v1", c), this.realtimeUrl.protocol = this.realtimeUrl.protocol.replace("http", "ws"), this.authUrl = new URL("auth/v1", c), this.storageUrl = new URL("storage/v1", c), this.functionsUrl = new URL("functions/v1", c);
     const l = `sb-${c.hostname.split(".")[0]}-auth-token`, u = {
-      db: li,
-      realtime: di,
-      auth: Object.assign(Object.assign({}, ui), { storageKey: l }),
-      global: ci
-    }, d = vi(s ?? {}, u);
+      db: mi,
+      realtime: vi,
+      auth: Object.assign(Object.assign({}, yi), { storageKey: l }),
+      global: gi
+    }, d = Ci(s ?? {}, u);
     this.storageKey = (n = d.auth.storageKey) !== null && n !== void 0 ? n : "", this.headers = (r = d.global.headers) !== null && r !== void 0 ? r : {}, d.accessToken ? (this.accessToken = d.accessToken, this.auth = new Proxy({}, {
       get: (h, f) => {
         throw new Error(`@supabase/supabase-js: Supabase Client is configured with the accessToken option, accessing supabase.auth.${String(f)} is not possible`);
       }
-    })) : this.auth = this._initSupabaseAuthClient((o = d.auth) !== null && o !== void 0 ? o : {}, this.headers, d.global.fetch), this.fetch = gi(t, this._getAccessToken.bind(this), d.global.fetch), this.realtime = this._initRealtimeClient(Object.assign({ headers: this.headers, accessToken: this._getAccessToken.bind(this) }, d.realtime)), this.rest = new Or(new URL("rest/v1", c).href, {
+    })) : this.auth = this._initSupabaseAuthClient((o = d.auth) !== null && o !== void 0 ? o : {}, this.headers, d.global.fetch), this.fetch = Si(t, this._getAccessToken.bind(this), d.global.fetch), this.realtime = this._initRealtimeClient(Object.assign({ headers: this.headers, accessToken: this._getAccessToken.bind(this) }, d.realtime)), this.rest = new Ur(new URL("rest/v1", c).href, {
       headers: this.headers,
       schema: d.db.schema,
       fetch: this.fetch
-    }), this.storage = new ii(this.storageUrl.href, this.headers, this.fetch, s == null ? void 0 : s.storage), d.accessToken || this._listenForAuthEvents();
+    }), this.storage = new hi(this.storageUrl.href, this.headers, this.fetch, s == null ? void 0 : s.storage), d.accessToken || this._listenForAuthEvents();
   }
   /**
    * Supabase Functions allows you to deploy and invoke edge functions.
    */
   get functions() {
-    return new or(this.functionsUrl.href, {
+    return new fr(this.functionsUrl.href, {
       headers: this.headers,
       customFetch: this.fetch
     });
@@ -5931,7 +5931,7 @@ class po {
   }
   _getAccessToken() {
     var e, t;
-    return fo(this, void 0, void 0, function* () {
+    return wo(this, void 0, void 0, function* () {
       if (this.accessToken)
         return yield this.accessToken();
       const { data: s } = yield this.auth.getSession();
@@ -5943,7 +5943,7 @@ class po {
       Authorization: `Bearer ${this.supabaseKey}`,
       apikey: `${this.supabaseKey}`
     };
-    return new ho({
+    return new bo({
       url: this.authUrl.href,
       headers: Object.assign(Object.assign({}, d), l),
       storageKey: r,
@@ -5961,7 +5961,7 @@ class po {
     });
   }
   _initRealtimeClient(e) {
-    return new Vr(this.realtimeUrl.href, Object.assign(Object.assign({}, e), { params: Object.assign({ apikey: this.supabaseKey }, e == null ? void 0 : e.params) }));
+    return new Zr(this.realtimeUrl.href, Object.assign(Object.assign({}, e), { params: Object.assign({ apikey: this.supabaseKey }, e == null ? void 0 : e.params) }));
   }
   _listenForAuthEvents() {
     return this.auth.onAuthStateChange((t, s) => {
@@ -5972,20 +5972,20 @@ class po {
     (e === "TOKEN_REFRESHED" || e === "SIGNED_IN") && this.changedAccessToken !== s ? this.changedAccessToken = s : e === "SIGNED_OUT" && (this.realtime.setAuth(), t == "STORAGE" && this.auth.signOut(), this.changedAccessToken = void 0);
   }
 }
-const go = (i, e, t) => new po(i, e, t);
-function mo() {
+const So = (i, e, t) => new _o(i, e, t);
+function ko() {
   if (typeof window < "u" || typeof process > "u" || process.version === void 0 || process.version === null)
     return !1;
   const i = process.version.match(/^v(\d+)\./);
   return i ? parseInt(i[1], 10) <= 18 : !1;
 }
-mo() && console.warn("⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
+ko() && console.warn("⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
 const ae = class ae {
   constructor(e, t) {
     p(this, "client");
     p(this, "url");
     const s = e || "https://yoflhmaayrceswiwvxba.supabase.co", n = t || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
-    this.url = s, this.client = go(s, n, {
+    this.url = s, this.client = So(s, n, {
       global: { fetch: ae.fetchKeepingEventsAlive }
     });
   }
@@ -6338,7 +6338,7 @@ p(N, "API_BASE", "https://restapi.bookvisit.com"), p(N, "BASKET_PATH", "/baskets
   includePackages: !1,
   includeSearchResultAlerts: !0
 });
-let Ve = N;
+let Je = N;
 const A = class A {
   constructor() {
     p(this, "stopWaiting");
@@ -6440,7 +6440,7 @@ p(A, "visitorFields", /* @__PURE__ */ new WeakSet()), /** The value we last put 
 p(A, "filledFields", /* @__PURE__ */ new WeakMap()), /** Prefills still filling. The latest one wins, so two never take turns. */
 p(A, "waiting", /* @__PURE__ */ new Set());
 let U = A;
-class rs {
+class us {
   /**
    * The visitor's language code from browser settings ("en-US" -> "en",
    * "nb-NO" -> "nb"). Defaults to "en".
@@ -6455,7 +6455,7 @@ const ce = class ce {
   }
   static locale() {
     const e = typeof document < "u" ? document.documentElement.lang.split("-")[0].toLowerCase() : "";
-    for (const t of [e, rs.getUserLocale()]) {
+    for (const t of [e, us.getUserLocale()]) {
       const s = ce.LOCALE_ALIASES[t] ?? t;
       if (ce.TEXT[s])
         return s;
@@ -6473,7 +6473,7 @@ p(ce, "TEXT", {
   no: "nb",
   nn: "nb"
 });
-let Kt = ce;
+let Gt = ce;
 const I = class I {
   constructor(e) {
     p(this, "options");
@@ -6548,8 +6548,8 @@ const I = class I {
    */
   createField() {
     this.ensureStyle();
-    const e = Kt.get("email"), t = document.createElement("label");
-    t.setAttribute(I.FIELD_ATTRIBUTE, ""), t.setAttribute(st.NO_CAPTURE_ATTRIBUTE, ""), t.className = I.FIELD_CLASS, t.innerHTML = I.ICON;
+    const e = Gt.get("email"), t = document.createElement("label");
+    t.setAttribute(I.FIELD_ATTRIBUTE, ""), t.setAttribute(it.NO_CAPTURE_ATTRIBUTE, ""), t.className = I.FIELD_CLASS, t.innerHTML = I.ICON;
     const s = document.createElement("input");
     return s.type = "text", s.name = "ei-search-email", s.inputMode = "email", s.autocomplete = "email", s.spellcheck = !1, s.setAttribute("autocapitalize", "off"), s.setAttribute("aria-label", e), s.placeholder = e, s.style.cssText = I.INPUT_STYLE, s.value = this.storedEmail() ?? "", s.addEventListener("input", () => this.storeEmail(s.value)), t.appendChild(s), t;
   }
@@ -6597,7 +6597,7 @@ p(I, "FIELD_CLASS", "sm:w-full bv:flex bv:min-h-[40px] bv:w-full bv:grid-cols-[m
 ].join(";")), p(I, "CSS", `[${I.FIELD_ATTRIBUTE}]{cursor:text}[${I.FIELD_ATTRIBUTE}]:focus-within{outline:2px solid currentColor;outline-offset:-2px}[${I.FIELD_ATTRIBUTE}] input::placeholder{color:inherit;opacity:0.7}`), /** Font Awesome's regular envelope, like the guest picker's user icon. */
 p(I, "ICON", '<svg data-prefix="far" data-icon="envelope" class="svg-inline--fa fa-envelope bv:text-[18px] bv:opacity-60" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"></path></svg>');
 let de = I;
-const bt = "assistantAnalyticsPayload", yo = "ei_enhanced_insights", is = "ei_analytics", os = "ei_insights", fe = "ei_analytics_consent", vo = 3500, bo = 10, wo = 3, _o = 50, So = 100, ko = 8, Eo = 30, In = Eo * 24 * 60 * 60 * 1e3, An = 180 * 24 * 60 * 60, Pn = [
+const kt = "assistantAnalyticsPayload", Eo = "ei_enhanced_insights", ds = "ei_analytics", hs = "ei_insights", fe = "ei_analytics_consent", Co = 3500, To = 10, Io = 3, Ao = 50, Po = 100, xo = 8, Oo = 30, Ln = Oo * 24 * 60 * 60 * 1e3, $n = 180 * 24 * 60 * 60, jn = [
   "utm_source",
   "utm_medium",
   "utm_campaign",
@@ -6619,7 +6619,7 @@ const bt = "assistantAnalyticsPayload", yo = "ei_enhanced_insights", is = "ei_an
   "irclickid",
   "mc_cid",
   "ad_name"
-], Co = [
+], Ro = [
   "attribution_history",
   "touch_count",
   "first_utm_source",
@@ -6630,15 +6630,15 @@ const bt = "assistantAnalyticsPayload", yo = "ei_enhanced_insights", is = "ei_an
   "first_date_visited",
   "enhanced_insights",
   "last_seen_at"
-], xn = 30 * 60 * 1e3;
-function To(i) {
+], Dn = 30 * 60 * 1e3;
+function Lo(i) {
   let e = 0, t = -1 / 0;
   const s = i.filter((n) => typeof n.enteredAt == "number").sort((n, r) => n.enteredAt - r.enteredAt);
   for (const n of s)
-    n.enteredAt - t > xn && (e += 1), t = Math.max(n.enteredAt, n.enteredAt + Ht(n));
+    n.enteredAt - t > Dn && (e += 1), t = Math.max(n.enteredAt, n.enteredAt + Jt(n));
   return e;
 }
-function Io() {
+function $o() {
   try {
     if (typeof navigator > "u") return null;
     const i = String(navigator.userAgent ?? "");
@@ -6649,12 +6649,13 @@ function Io() {
     return null;
   }
 }
-function Ht(i) {
+function Jt(i) {
   return typeof i.activeMs == "number" && i.activeMs > 0 ? i.activeMs : typeof i.leftAt == "number" && i.leftAt > i.enteredAt ? i.leftAt - i.enteredAt : 0;
 }
-let G = {}, Re = null, $e = !0, qs = !1, zs = !1, xt, je = null, Ks = !1, X;
-const On = [];
-function Je(i) {
+let G = {}, Le = null, je = !0, Gs = !1, Js = !1, $t, De = null, Ys = !1, X;
+const Nn = [];
+let Yt = null;
+function Qe(i) {
   if (typeof document > "u") return [];
   const e = i + "=", t = [];
   for (const s of ("; " + document.cookie).split("; ")) {
@@ -6668,7 +6669,7 @@ function Je(i) {
   }
   return t;
 }
-function Rn() {
+function Un() {
   if (X !== void 0) return X;
   X = null;
   try {
@@ -6687,26 +6688,26 @@ function Rn() {
   }
   return X;
 }
-function wt(i, e, t) {
+function Et(i, e, t) {
   try {
     const s = encodeURIComponent(JSON.stringify(e));
-    if (s.length > vo) return !1;
-    const n = Rn(), r = window.location.protocol === "https:" ? "; Secure" : "";
+    if (s.length > Co) return !1;
+    const n = Un(), r = window.location.protocol === "https:" ? "; Secure" : "";
     return document.cookie = `${i}=${s}` + (n ? `; domain=.${n}` : "") + (t ? `; max-age=${t}` : "") + `; path=/; SameSite=Lax${r}`, !0;
   } catch {
     return !1;
   }
 }
-function _t(i) {
+function Ct(i) {
   try {
-    const e = Rn(), t = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    const e = Un(), t = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     document.cookie = `${i}=${t}`, e && (document.cookie = `${i}=; domain=.${e}${t}`);
   } catch {
   }
 }
-function Ln(i) {
+function Fn(i) {
   const e = [];
-  for (const t of Je(i))
+  for (const t of Qe(i))
     try {
       const s = JSON.parse(t);
       s && typeof s == "object" && !Array.isArray(s) && e.push(s);
@@ -6714,9 +6715,9 @@ function Ln(i) {
     }
   return e;
 }
-function $n() {
+function Mn() {
   const i = {};
-  for (const e of Ln(os))
+  for (const e of Fn(hs))
     for (const [t, s] of Object.entries(e)) {
       if (!s || typeof s != "object" || Array.isArray(s))
         continue;
@@ -6725,35 +6726,35 @@ function $n() {
     }
   return i;
 }
-const Ao = ["landing_page", "referrer"], Po = 150;
-function xo(i) {
+const jo = ["landing_page", "referrer"], Do = 150;
+function No(i) {
   const e = {};
-  for (const t of Pn.concat(["s", "platform", "date_visited"]))
+  for (const t of jn.concat(["s", "platform", "date_visited"]))
     i[t] !== void 0 && (e[t] = i[t]);
-  for (const t of Ao) {
+  for (const t of jo) {
     const s = i[t];
-    s !== void 0 && (e[t] = typeof s == "string" ? s.slice(0, Po) : s);
+    s !== void 0 && (e[t] = typeof s == "string" ? s.slice(0, Do) : s);
   }
   return e;
 }
-function Oo(i) {
-  const e = Fo() ? In / 1e3 : void 0, t = (r) => wt(is, r, e);
+function Uo(i) {
+  const e = Vo() ? Ln / 1e3 : void 0, t = (r) => Et(ds, r, e);
   if (t(i)) return;
-  const s = Mn(i), n = at(i).map(xo);
-  if (!t(Wt(n, s)))
+  const s = Vn(i), n = ut(i).map(No);
+  if (!t(Qt(n, s)))
     for (let r = n.length - 1; r >= 2; r--) {
       const o = [n[0], ...n.slice(-(r - 1))];
-      if (t(Wt(o, s))) return;
+      if (t(Qt(o, s))) return;
     }
 }
-function Ro() {
-  _t(is);
+function Fo() {
+  Ct(ds);
 }
-function Lo() {
-  const i = Ln(is);
+function Mo() {
+  const i = Fn(ds);
   if (i.length === 0) return null;
   const e = (n) => {
-    const r = at(n), o = r[0], a = o && typeof o.date_visited == "string" ? o.date_visited : "";
+    const r = ut(n), o = r[0], a = o && typeof o.date_visited == "string" ? o.date_visited : "";
     return { touches: r.length, at: a };
   };
   let t = i[0], s = e(t);
@@ -6763,21 +6764,21 @@ function Lo() {
   }
   return t;
 }
-function $o() {
-  const i = zn();
+function Bo() {
+  const i = Jn();
   if (!i) return null;
   const { visits: e, time_per_page: t, ...s } = i, n = {};
-  return Object.entries(t ?? {}).sort((r, o) => o[1] - r[1]).slice(0, bo).forEach(([r, o]) => {
+  return Object.entries(t ?? {}).sort((r, o) => o[1] - r[1]).slice(0, To).forEach(([r, o]) => {
     n[r] = o;
   }), { ...s, time_per_page: n };
 }
-function jo() {
+function qo() {
   try {
-    if (typeof window > "u" || G.shareInsightsAcrossSubdomains === !1 || !Fe())
+    if (typeof window > "u" || G.shareInsightsAcrossSubdomains === !1 || !Me())
       return;
-    const i = $o();
+    const i = Bo();
     if (!i) return;
-    const e = window.location.hostname, t = $n();
+    const e = window.location.hostname, t = Mn();
     let s = Object.entries(t).filter(([r, o]) => r !== e && o && typeof o == "object").sort(
       (r, o) => {
         var a, c;
@@ -6787,13 +6788,13 @@ function jo() {
       }
     );
     s = s.slice(
-      Math.max(0, s.length - (wo - 1))
+      Math.max(0, s.length - (Io - 1))
     );
     let n = i;
     for (; ; ) {
       const r = {};
       for (const [a, c] of s) r[a] = c;
-      if (r[e] = n, wt(os, r)) return;
+      if (r[e] = n, Et(hs, r)) return;
       if (s.length > 0) {
         s = s.slice(1);
         continue;
@@ -6817,14 +6818,14 @@ function jo() {
   } catch {
   }
 }
-function Do() {
+function zo() {
   if (typeof window > "u") return [];
-  const i = $n(), e = window.location.hostname;
+  const i = Mn(), e = window.location.hostname;
   return Object.entries(i).filter(
     ([t, s]) => t !== e && s && typeof s == "object" && !Array.isArray(s)
   ).map(([, t]) => t);
 }
-function No(i, e) {
+function Ko(i, e) {
   if (e.length === 0) return i;
   const t = i ? [i, ...e] : e, s = (h) => typeof h == "number" && isFinite(h) ? h : 0;
   let n = 0, r = 0, o = 0;
@@ -6852,7 +6853,7 @@ function No(i, e) {
   };
   return t.every((h) => typeof h.session_count == "number") && (d.session_count = r), l && (d.first_visit_at = l), u && (d.last_visit_at = u), i && Array.isArray(i.visits) && (d.visits = i.visits), d;
 }
-function jn() {
+function Bn() {
   try {
     const i = window, e = i.Cookiebot;
     if (e && e.consent && typeof e.consent.statistics == "boolean" && e.hasResponse)
@@ -6863,11 +6864,11 @@ function jn() {
   }
   return null;
 }
-function Uo() {
+function Ho() {
   try {
     const i = window.dataLayer;
     if (!i || typeof i.length != "number")
-      return Hs();
+      return Xs();
     let e, t, s = !1;
     for (let n = 0; n < i.length; n++) {
       const r = i[n];
@@ -6876,12 +6877,12 @@ function Uo() {
       const o = r[2];
       !o || typeof o != "object" || (o.analytics_storage !== void 0 && (e = o.analytics_storage, s = !0), o.ad_storage !== void 0 && (t = o.ad_storage, s = !0));
     }
-    return s ? e === "granted" || t === "granted" : Hs();
+    return s ? e === "granted" || t === "granted" : Xs();
   } catch {
     return null;
   }
 }
-function Hs() {
+function Xs() {
   var i, e;
   try {
     const t = (e = (i = window.google_tag_data) == null ? void 0 : i.ics) == null ? void 0 : e.entries;
@@ -6897,28 +6898,28 @@ function Hs() {
   }
 }
 function pe() {
-  const i = jn();
-  return i !== null ? i : Uo();
+  const i = Bn();
+  return i !== null ? i : Ho();
 }
-function Fo() {
-  if (Me()) return !1;
+function Vo() {
+  if (Se()) return !1;
   const i = pe();
-  return i !== null ? i : Je(fe).indexOf("1") !== -1;
+  return i !== null ? i : Qe(fe).indexOf("1") !== -1;
 }
-function Dn() {
-  _t(fe), wt(fe, 1, An);
+function qn() {
+  Ct(fe), Et(fe, 1, $n);
 }
-function it() {
+function ct() {
   try {
-    if (Me()) return;
-    const i = pe(), e = Je(fe).indexOf("1") !== -1;
-    i === !0 && !e ? Dn() : i === !1 && e && _t(fe), Fe() && Bn();
+    if (Se()) return;
+    const i = pe(), e = Qe(fe).indexOf("1") !== -1;
+    i === !0 && !e ? qn() : i === !1 && e && Ct(fe), Me() && Wn();
   } catch {
   }
 }
-function Mo() {
-  if (!(Ks || typeof window > "u")) {
-    Ks = !0;
+function Wo() {
+  if (!(Ys || typeof window > "u")) {
+    Ys = !0;
     try {
       for (const i of [
         "CookiebotOnConsentReady",
@@ -6928,118 +6929,118 @@ function Mo() {
         "CookieInformationConsentGiven",
         "load"
       ])
-        window.addEventListener(i, it);
-      setTimeout(it, 2e3);
+        window.addEventListener(i, ct);
+      setTimeout(ct, 2e3);
     } catch {
     }
   }
 }
-function as() {
-  const i = je, e = pe();
-  if (je = e, e !== null) {
-    if (e === !1 && jn() === null && !(i === !0 || Je(fe).indexOf("1") !== -1)) {
-      $e = !1;
+function fs() {
+  const i = De, e = pe();
+  if (De = e, e !== null) {
+    if (e === !1 && Bn() === null && !(i === !0 || Qe(fe).indexOf("1") !== -1)) {
+      je = !1;
       return;
     }
-    ls(e);
+    gs(e);
   }
 }
-function Nn() {
-  if (zs) return;
+function zn() {
+  if (Js) return;
   const i = window.__tcfapi;
-  typeof i == "function" && (zs = !0, i("addEventListener", 2, (e, t) => {
+  typeof i == "function" && (Js = !0, i("addEventListener", 2, (e, t) => {
     var s, n;
-    !t || !e || !G.requireConsent || (e.eventStatus === "tcloaded" || e.eventStatus === "useractioncomplete") && ls(
+    !t || !e || !G.requireConsent || (e.eventStatus === "tcloaded" || e.eventStatus === "useractioncomplete") && gs(
       !!((n = (s = e.purpose) == null ? void 0 : s.consents) != null && n[1]) && pe() !== !1
     );
   }));
 }
-function Bo() {
-  if (qs || typeof window > "u") return;
-  qs = !0;
+function Go() {
+  if (Gs || typeof window > "u") return;
+  Gs = !0;
   const i = () => {
-    G.requireConsent && as();
+    G.requireConsent && fs();
   };
   try {
-    window.addEventListener("CookiebotOnConsentReady", i), window.addEventListener("CookiebotOnAccept", i), window.addEventListener("CookiebotOnDecline", i), window.addEventListener("OneTrustGroupsUpdated", i), window.addEventListener("CookieInformationConsentGiven", i), Nn();
+    window.addEventListener("CookiebotOnConsentReady", i), window.addEventListener("CookiebotOnAccept", i), window.addEventListener("CookiebotOnDecline", i), window.addEventListener("OneTrustGroupsUpdated", i), window.addEventListener("CookieInformationConsentGiven", i), zn();
   } catch {
   }
 }
-const qo = 1e3;
-function zo() {
+const Jo = 1e3;
+function Yo() {
   if (!(typeof window > "u"))
     try {
-      xt && clearInterval(xt), xt = setInterval(() => {
+      $t && clearInterval($t), $t = setInterval(() => {
         try {
-          if (G.requireConsent && Nn(), pe() === je) return;
-          G.requireConsent ? as() : (je = pe(), it());
+          if (G.requireConsent && zn(), pe() === De) return;
+          G.requireConsent ? fs() : (De = pe(), ct());
         } catch {
         }
-      }, qo);
+      }, Jo);
     } catch {
     }
 }
-function Fe() {
-  return Me() ? !1 : !G.requireConsent || $e;
-}
 function Me() {
-  return Je(fe).indexOf("0") !== -1;
+  return Se() ? !1 : !G.requireConsent || je;
 }
-function cs(i) {
-  On.push(i);
+function Se() {
+  return Qe(fe).indexOf("0") !== -1;
 }
-function ls(i) {
-  const e = i !== $e;
-  if ($e = i, i)
-    Dn(), Bn();
+function ps(i) {
+  Nn.push(i);
+}
+function gs(i) {
+  const e = i !== je, t = !i && Yt !== !1;
+  if (Yt = i, je = i, i)
+    qn(), Wn();
   else {
-    wt(fe, 0, An), Ro(), _t(os);
+    Et(fe, 0, $n), Fo(), Ct(hs);
     try {
-      sessionStorage.removeItem(bt);
+      sessionStorage.removeItem(kt);
     } catch {
     }
   }
-  if (e)
-    for (const t of On)
+  if (e || t)
+    for (const s of Nn)
       try {
-        t(i);
+        s(i);
       } catch {
       }
 }
-const Ko = /^[A-Za-z0-9]{4,8}$/;
-function ot(i) {
+const Xo = /^[A-Za-z0-9]{4,8}$/;
+function lt(i) {
   const e = i.toLowerCase().split("."), t = e[e.length - 2] ?? "", s = e[e.length - 1] ?? "", n = e.length >= 3 && t.length <= 3 && s.length === 2 ? 3 : 2;
   return e.slice(-n).join(".");
 }
-function Ho(i = typeof document > "u" ? "" : document.referrer, e = typeof window > "u" ? "" : window.location.hostname) {
+function Qo(i = typeof document > "u" ? "" : document.referrer, e = typeof window > "u" ? "" : window.location.hostname) {
   try {
     if (!i) return {};
     const t = new URL(i);
-    if (ot(t.hostname) !== ot(e)) return {};
+    if (lt(t.hostname) !== lt(e)) return {};
     const s = t.searchParams.get("s");
-    return s && Ko.test(s) ? { s } : {};
+    return s && Xo.test(s) ? { s } : {};
   } catch {
     return {};
   }
 }
-function Vo() {
+function Zo() {
   const i = {};
   for (const [e, t] of new URL(
     window.location.href
   ).searchParams.entries())
     i[e] = t;
   return {
-    ...Ho(),
+    ...Qo(),
     ...i,
     landing_page: window.location.origin + window.location.pathname,
     date_visited: (/* @__PURE__ */ new Date()).toISOString(),
     referrer: document.referrer
   };
 }
-function Vt(i) {
-  return Pn.filter((e) => i[e] !== void 0).map((e) => e + "=" + String(i[e])).join("&");
+function Xt(i) {
+  return jn.filter((e) => i[e] !== void 0).map((e) => e + "=" + String(i[e])).join("&");
 }
-function at(i) {
+function ut(i) {
   if (!i) return [];
   const e = i.attribution_history;
   if (Array.isArray(e))
@@ -7048,30 +7049,30 @@ function at(i) {
     );
   const t = {};
   for (const [s, n] of Object.entries(i))
-    Co.indexOf(s) === -1 && (t[s] = n);
+    Ro.indexOf(s) === -1 && (t[s] = n);
   return Object.keys(t).length > 0 ? [t] : [];
 }
-function Wo(...i) {
+function ea(...i) {
   const e = /* @__PURE__ */ new Set(), t = [];
   for (const s of i)
     for (const n of s) {
-      const r = String(n.date_visited ?? "") + "|" + Vt(n);
+      const r = String(n.date_visited ?? "") + "|" + Xt(n);
       e.has(r) || (e.add(r), t.push(n));
     }
   return t.sort(
     (s, n) => String(s.date_visited ?? "").localeCompare(String(n.date_visited ?? ""))
   );
 }
-function Vs(i) {
-  return i.length <= ko ? i : [i[0], ...i.slice(-7)];
+function Qs(i) {
+  return i.length <= xo ? i : [i[0], ...i.slice(-7)];
 }
-function Un(i) {
+function Kn(i) {
   return typeof i == "string" ? Date.parse(i) : NaN;
 }
-function Go(i, e) {
-  return i.filter((t) => !(Un(t.date_visited) < e - In));
+function ta(i, e) {
+  return i.filter((t) => !(Kn(t.date_visited) < e - Ln));
 }
-const Jo = [
+const sa = [
   ["google", /(^|\.)google\.[a-z.]+$|googlequicksearchbox/],
   ["facebook", /(^|\.)(facebook|fb)\.com$/],
   ["instagram", /(^|\.)instagram\.com$/],
@@ -7083,23 +7084,23 @@ const Jo = [
   ["linkedin", /(^|\.)linkedin\.com$/],
   ["pinterest", /(^|\.)pinterest\.[a-z.]+$/],
   ["yahoo", /(^|\.)yahoo\.com$/]
-], Yo = /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
-function Fn(i) {
+], na = /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
+function Hn(i) {
   const e = typeof i.referrer == "string" ? /^[a-z-]+:\/\/(?:www\.)?([^/:?#]+)/i.exec(i.referrer) : null;
   return e ? e[1].toLowerCase() : "";
 }
-function Ws(i) {
-  const e = Fn(i);
-  if (!e || Yo.test(e)) return "";
-  const t = Jo.filter(([, s]) => s.test(e))[0];
+function Zs(i) {
+  const e = Hn(i);
+  if (!e || na.test(e)) return "";
+  const t = sa.filter(([, s]) => s.test(e))[0];
   return t ? t[0] : "";
 }
-function Xo(i) {
+function ra(i) {
   if (typeof i.s != "string" || !i.s) return !1;
-  const e = Fn(i);
-  return !e || ot(e) !== ot(window.location.hostname);
+  const e = Hn(i);
+  return !e || lt(e) !== lt(window.location.hostname);
 }
-function Mn(...i) {
+function Vn(...i) {
   let e = null;
   for (const t of i) {
     const s = t == null ? void 0 : t.last_seen_at;
@@ -7107,68 +7108,68 @@ function Mn(...i) {
   }
   return e;
 }
-function Qo(i, e, t) {
+function ia(i, e, t) {
   if (i.length === 0) return [e];
-  const s = i[i.length - 1], n = Vt(e), r = Vt(s);
-  if (n && n !== r || Xo(e) && e.s !== s.s)
-    return Vs([...i, e]);
+  const s = i[i.length - 1], n = Xt(e), r = Xt(s);
+  if (n && n !== r || ra(e) && e.s !== s.s)
+    return Qs([...i, e]);
   if (n || !t) return i;
-  const o = Ws(e);
-  return !o || !r && !s.s && o === Ws(s) ? i : Vs([...i, e]);
+  const o = Zs(e);
+  return !o || !r && !s.s && o === Zs(s) ? i : Qs([...i, e]);
 }
-function Wt(i, e) {
+function Qt(i, e) {
   if (i.length === 0) return {};
   const t = i[0], n = { ...i[i.length - 1] }, r = (o, a) => {
     t[a] !== void 0 && (n[o] = t[a]);
   };
   return r("first_utm_source", "utm_source"), r("first_utm_medium", "utm_medium"), r("first_utm_campaign", "utm_campaign"), r("first_landing_page", "landing_page"), r("first_referrer", "referrer"), r("first_date_visited", "date_visited"), n.touch_count = i.length, n.attribution_history = i, e && (n.last_seen_at = e), n;
 }
-function Bn() {
-  if (!(typeof window > "u" || !Re) && !Me())
+function Wn() {
+  if (!(typeof window > "u" || !Le) && !Se())
     try {
       window.sessionStorage && sessionStorage.setItem(
-        bt,
-        JSON.stringify(Re)
-      ), Oo(Re);
+        kt,
+        JSON.stringify(Le)
+      ), Uo(Le);
     } catch {
     }
 }
-function Zo(i) {
+function oa(i) {
   if (!(typeof window > "u")) {
     G = { ...i, requireConsent: (i == null ? void 0 : i.requireConsent) !== !1 }, X = void 0;
     try {
-      const e = window.sessionStorage ? sessionStorage.getItem(bt) : null;
+      const e = window.sessionStorage ? sessionStorage.getItem(kt) : null;
       let t = null;
       if (e) {
         const l = JSON.parse(e);
         l && typeof l == "object" && !Array.isArray(l) && (t = l);
       }
-      const s = Lo(), n = Vo(), r = Date.now(), o = Un(Mn(t, s)), a = !isNaN(o) && r - o > xn, c = Qo(
-        Go(
-          Wo(at(t), at(s)),
+      const s = Mo(), n = Zo(), r = Date.now(), o = Kn(Vn(t, s)), a = !isNaN(o) && r - o > Dn, c = ia(
+        ta(
+          ea(ut(t), ut(s)),
           r
         ),
         n,
         a
       );
-      Re = Wt(c, n.date_visited), G.requireConsent ? (Bo(), je = null, pe() === null ? $e = !1 : as()) : ($e = !0, je = pe(), it()), Mo(), zo();
+      Le = Qt(c, n.date_visited), Yt = null, G.requireConsent ? (Go(), De = null, pe() === null ? je = !1 : fs()) : (je = !0, De = pe(), ct()), Wo(), Yo();
     } catch {
     }
   }
 }
-function qn(i) {
+function Gn(i) {
   let e = i.trim();
   if (!e) return "";
   const t = e.search(/[?#]/);
   return t >= 0 && (e = e.slice(0, t)), e.startsWith("/") || (e = "/" + e), e.length > 1 && e.endsWith("/") && (e = e.slice(0, -1)), e;
 }
-function ea(i) {
-  return qn(i).replace(/\./g, "_");
+function aa(i) {
+  return Gn(i).replace(/\./g, "_");
 }
-function zn() {
+function Jn() {
   try {
     if (typeof window > "u" || !window.localStorage) return null;
-    const i = window.localStorage.getItem(yo);
+    const i = window.localStorage.getItem(Eo);
     if (!i) return null;
     const e = JSON.parse(i), t = Array.isArray(e == null ? void 0 : e.visits) ? e.visits.filter(
       (l) => l && typeof l.page == "string" && typeof l.enteredAt == "number"
@@ -7176,22 +7177,22 @@ function zn() {
     if (!s || !n) return null;
     const r = [];
     for (const l of t) {
-      const u = qn(l.page);
+      const u = Gn(l.page);
       u && r.indexOf(u) === -1 && r.push(u);
     }
-    const o = t.reduce((l, u) => l + Ht(u), 0), a = {};
+    const o = t.reduce((l, u) => l + Jt(u), 0), a = {};
     for (const l of t) {
-      const u = ea(l.page);
-      u && (a[u] = (a[u] ?? 0) + Ht(l));
+      const u = aa(l.page);
+      u && (a[u] = (a[u] ?? 0) + Jt(l));
     }
     const c = {};
-    return Object.entries(a).slice(0, So).forEach(([l, u]) => {
+    return Object.entries(a).slice(0, Po).forEach(([l, u]) => {
       c[l] = Math.round(u / 1e3);
     }), {
       time_per_page: c,
-      visits: t.slice(-_o),
+      visits: t.slice(-Ao),
       visit_count: t.length,
-      session_count: To(t),
+      session_count: Lo(t),
       unique_pages: r.length,
       total_time_seconds: Math.round(o / 1e3),
       pages: r.join(","),
@@ -7202,30 +7203,30 @@ function zn() {
     return null;
   }
 }
-function ta() {
+function ca() {
   try {
-    if (!Fe()) return null;
+    if (!Me()) return null;
     let i = {};
     if (typeof window < "u" && window.sessionStorage) {
-      const s = sessionStorage.getItem(bt);
+      const s = sessionStorage.getItem(kt);
       if (s) {
         const n = JSON.parse(s);
         n && typeof n == "object" && (i = n);
       }
     }
-    Object.keys(i).length === 0 && Re && (i = { ...Re });
-    let e = zn();
-    G.shareInsightsAcrossSubdomains !== !1 && (e = No(
+    Object.keys(i).length === 0 && Le && (i = { ...Le });
+    let e = Jn();
+    G.shareInsightsAcrossSubdomains !== !1 && (e = Ko(
       e,
-      Do()
+      zo()
     )), e && (i.enhanced_insights = e);
-    const t = Io();
+    const t = $o();
     return t && (i.device = t), Object.keys(i).length > 0 ? JSON.stringify(i) : null;
   } catch {
     return null;
   }
 }
-const ct = "ei_stay_params", sa = 7 * 24 * 60 * 60 * 1e3, na = 12 * 60 * 60 * 1e3, ra = 60, ia = 864e5, oa = [
+const dt = "ei_stay_params", la = 7 * 24 * 60 * 60 * 1e3, ua = 12 * 60 * 60 * 1e3, da = 60, ha = 864e5, fa = [
   ["from", "to", "MDY"],
   // Elina listing pages: US order
   ["start", "end", "DMY"],
@@ -7236,46 +7237,46 @@ const ct = "ei_stay_params", sa = 7 * 24 * 60 * 60 * 1e3, na = 12 * 60 * 60 * 1e
   ["fromDate", "toDate", "DMY"],
   ["startDate", "endDate", "DMY"]
 ];
-let lt = !0, he = null, Gs = !1, Js = !1;
-const Ys = (i) => i < 10 ? "0" + i : String(i);
-function tt(i, e, t) {
+let ht = !0, he = null, en = !1, tn = !1;
+const sn = (i) => i < 10 ? "0" + i : String(i);
+function rt(i, e, t) {
   if (i < 2e3 || i > 2100 || e < 1 || e > 12 || t < 1 || t > 31) return null;
   const s = new Date(Date.UTC(i, e - 1, t));
-  return s.getUTCMonth() !== e - 1 || s.getUTCDate() !== t ? null : `${i}-${Ys(e)}-${Ys(t)}`;
+  return s.getUTCMonth() !== e - 1 || s.getUTCDate() !== t ? null : `${i}-${sn(e)}-${sn(t)}`;
 }
-function Xs(i, e) {
+function nn(i, e) {
   const t = i.trim();
   let s = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(t);
   if (s) {
-    const h = tt(+s[1], +s[2], +s[3]);
+    const h = rt(+s[1], +s[2], +s[3]);
     return h ? [h] : [];
   }
   if (s = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t), !s) return [];
   const n = +s[1], r = +s[2], o = +s[3];
   if (t.charAt(s[1].length) === ".") {
-    const h = tt(o, r, n);
+    const h = rt(o, r, n);
     return h ? [h] : [];
   }
-  const c = tt(o, r, n), l = tt(o, n, r), u = [], d = e === "DMY" ? [c, l] : [l, c];
+  const c = rt(o, r, n), l = rt(o, n, r), u = [], d = e === "DMY" ? [c, l] : [l, c];
   for (const h of d)
     h && u.indexOf(h) === -1 && u.push(h);
   return u;
 }
-function Kn(i, e) {
+function Yn(i, e) {
   const [t, s, n] = i.split("-").map(Number), [r, o, a] = e.split("-").map(Number);
   return Math.round(
-    (Date.UTC(r, o - 1, a) - Date.UTC(t, s - 1, n)) / ia
+    (Date.UTC(r, o - 1, a) - Date.UTC(t, s - 1, n)) / ha
   );
 }
-const Hn = (i, e) => {
-  const t = Kn(i, e);
-  return t >= 1 && t <= ra;
-}, Ot = (i) => {
+const Xn = (i, e) => {
+  const t = Yn(i, e);
+  return t >= 1 && t <= da;
+}, jt = (i) => {
   if (i == null) return;
   const e = Number(i.trim());
   return Number.isInteger(e) && e >= 0 && e <= 99 ? e : void 0;
 };
-function aa(i) {
+function pa(i) {
   let e;
   try {
     e = new URL(i);
@@ -7283,13 +7284,13 @@ function aa(i) {
     return null;
   }
   const t = e.searchParams, s = [];
-  for (const [l, u, d] of oa) {
+  for (const [l, u, d] of fa) {
     const h = t.get(l), f = t.get(u);
     if (!h || !f) continue;
-    const g = Xs(h, d), y = Xs(f, d), m = [];
+    const g = nn(h, d), y = nn(f, d), m = [];
     for (const b of g)
-      for (const E of y)
-        Hn(b, E) && m.push({ checkin: b, checkout: E });
+      for (const C of y)
+        Xn(b, C) && m.push({ checkin: b, checkout: C });
     m.length > 0 && s.push(m);
   }
   if (s.length === 0) return null;
@@ -7312,88 +7313,88 @@ function aa(i) {
     checkout: n.checkout,
     captured_at: (/* @__PURE__ */ new Date()).toISOString(),
     url: e.origin + e.pathname
-  }, o = Ot(t.get("adults")), a = Ot(t.get("children")), c = Ot(t.get("guests"));
+  }, o = jt(t.get("adults")), a = jt(t.get("children")), c = jt(t.get("guests"));
   return o !== void 0 ? r.adults = o : c !== void 0 && (r.adults = c), a !== void 0 && (r.children = a), r;
 }
-const Vn = (i, e = Date.now()) => {
+const Qn = (i, e = Date.now()) => {
   const t = Date.parse(i.captured_at);
-  return Number.isFinite(t) && e - t >= 0 && e - t <= sa;
+  return Number.isFinite(t) && e - t >= 0 && e - t <= la;
 };
-function ca() {
+function ga() {
   try {
     if (typeof window > "u" || !window.localStorage) return null;
-    const i = window.localStorage.getItem(ct);
+    const i = window.localStorage.getItem(dt);
     if (!i) return null;
     const e = JSON.parse(i);
     if (!e || typeof e != "object" || typeof e.checkin != "string" || typeof e.checkout != "string" || typeof e.captured_at != "string")
       return null;
     const t = e;
-    return !Vn(t) || !Hn(t.checkin, t.checkout) ? (window.localStorage.removeItem(ct), null) : t;
+    return !Qn(t) || !Xn(t.checkin, t.checkout) ? (window.localStorage.removeItem(dt), null) : t;
   } catch {
     return null;
   }
 }
-function Wn() {
+function Zn() {
   var i;
-  if (!(typeof window > "u" || !he) && Fe())
+  if (!(typeof window > "u" || !he) && Me())
     try {
       (i = window.localStorage) == null || i.setItem(
-        ct,
+        dt,
         JSON.stringify(he)
       );
     } catch {
     }
 }
-function Gn() {
+function er() {
   try {
-    typeof window < "u" && window.localStorage && window.localStorage.removeItem(ct);
+    typeof window < "u" && window.localStorage && window.localStorage.removeItem(dt);
   } catch {
   }
 }
-function Gt() {
-  if (!lt || typeof window > "u") return null;
+function Zt() {
+  if (!ht || typeof window > "u") return null;
   try {
-    const i = aa(window.location.href);
-    return i && (he = i, Wn()), i;
+    const i = pa(window.location.href);
+    return i && (he = i, Zn()), i;
   } catch {
     return null;
   }
 }
-function la(i) {
-  if (lt = (i == null ? void 0 : i.enabled) !== !1, !(!lt || typeof window > "u")) {
-    if (Gt(), !Js) {
-      Js = !0;
+function ma(i) {
+  if (ht = (i == null ? void 0 : i.enabled) !== !1, !(!ht || typeof window > "u")) {
+    if (Zt(), !tn) {
+      tn = !0;
       try {
         window.addEventListener("popstate", () => {
-          Gt();
+          Zt();
         });
       } catch {
       }
     }
-    Gs || (Gs = !0, cs((e) => {
-      e ? Wn() : Gn();
+    en || (en = !0, ps((e) => {
+      e ? Zn() : er();
     }));
   }
 }
-function ua() {
-  if (!lt) return null;
-  const i = Gt();
+function ya() {
+  if (!ht) return null;
+  const i = Zt();
   if (i) return i;
-  if (he && Vn(he)) return he;
-  const e = ca();
+  if (he && Qn(he)) return he;
+  const e = ga();
   return e && (he = e), e;
 }
-function Qs() {
-  he = null, Gn();
+function rn() {
+  he = null, er();
 }
-function da(i, e, t = na) {
+function va(i, e, t = ua) {
   if (!e || !Array.isArray(i) || i.length === 0)
     return i;
   const s = Date.parse(e.captured_at);
   if (!Number.isFinite(s) || Date.now() - s > t)
     return i;
   let n = !1;
-  const r = Kn(e.checkin, e.checkout), o = i.map((a) => !a || typeof a != "object" || a.startDate || a.endDate || String(a.type ?? "").toLowerCase() === "addon" ? a : (n = !0, {
+  const r = Yn(e.checkin, e.checkout), o = i.map((a) => !a || typeof a != "object" || a.startDate || a.endDate || String(a.type ?? "").toLowerCase() === "addon" ? a : (n = !0, {
     ...a,
     startDate: e.checkin,
     endDate: e.checkout,
@@ -7402,50 +7403,91 @@ function da(i, e, t = na) {
   }));
   return n ? o : i;
 }
-let Rt = !1;
-const ut = "ei_session_id", St = "ei_session_id_at", ha = 30 * 24 * 60 * 60 * 1e3;
-function Jn(i) {
-  const e = localStorage.getItem(St);
+let Dt = !1;
+const ft = "ei_session_id", Tt = "ei_session_id_at", ba = 30 * 24 * 60 * 60 * 1e3, es = {
+  c: "consent",
+  s: "contact",
+  r: "restore",
+  a: "always",
+  u: "unknown"
+}, wa = (i) => Object.keys(es).find(
+  (e) => es[e] === i
+) ?? "u";
+function ms(i) {
+  const e = localStorage.getItem(Tt);
   if (!e) return null;
   const t = e.indexOf(":");
-  if (t < 1 || e.slice(t + 1) !== i) return null;
+  if (t < 1) return null;
   const s = Number(e.slice(0, t));
-  return Number.isFinite(s) && s > 0 ? s : null;
+  if (!Number.isFinite(s) || s <= 0) return null;
+  const n = e.slice(t + 1);
+  if (n === i) return { storedAt: s, basis: "unknown" };
+  const r = es[n.charAt(0)];
+  return r && n.charAt(1) === ":" && n.slice(2) === i ? { storedAt: s, basis: r } : null;
 }
-function Yn(i) {
-  localStorage.setItem(St, `${Date.now()}:${i}`);
+function _a(i) {
+  var e;
+  return ((e = ms(i)) == null ? void 0 : e.storedAt) ?? null;
 }
-let dt = "consent", ie, us = !1, Zs = !1;
-function Xn() {
+function tr(i, e = "unknown", t = Date.now()) {
+  localStorage.setItem(
+    Tt,
+    `${t}:${wa(e)}:${i}`
+  );
+}
+let We = "consent", ee, pt = !1, sr = !1, ze = !1, on = !1;
+function gt() {
   try {
     if (typeof window > "u" || !window.localStorage)
       return null;
-    const i = localStorage.getItem(ut);
+    const i = localStorage.getItem(ft);
     if (!i)
       return null;
-    const e = Jn(i);
-    return e === null ? (Yn(i), i) : Date.now() - e > ha ? (localStorage.removeItem(ut), localStorage.removeItem(St), null) : i;
+    const e = _a(i);
+    return e === null ? (tr(i, "unknown"), i) : Date.now() - e > ba ? (localStorage.removeItem(ft), localStorage.removeItem(Tt), null) : i;
   } catch {
     return null;
   }
 }
-function Jt() {
+function Ke() {
   try {
-    typeof window < "u" && window.localStorage && (localStorage.removeItem(ut), localStorage.removeItem(St));
+    typeof window < "u" && window.localStorage && (localStorage.removeItem(ft), localStorage.removeItem(Tt));
   } catch (i) {
     console.warn("Failed to clear session ID from localStorage:", i);
   }
 }
-function fa() {
-  return dt !== "consent" || us || Fe() ? !0 : !!Xn() && !Me();
+function nr() {
+  var i;
+  try {
+    const e = gt();
+    return e ? ((i = ms(e)) == null ? void 0 : i.basis) ?? "unknown" : null;
+  } catch {
+    return null;
+  }
 }
-function pa() {
-  Zs || (Zs = !0, cs((i) => {
-    i ? ie && De.saveSessionIdToStorage(ie) : dt === "consent" && !us && Jt();
+function ts() {
+  const i = nr();
+  return i === "contact" || i === "restore";
+}
+function rr(i) {
+  const e = gt(), t = e ? nr() ?? "unknown" : null;
+  return t === "contact" || t === "restore" ? t : We !== "consent" ? "always" : pt ? "contact" : Me() ? "consent" : !e || !t ? null : e === i && !Se() ? t : null;
+}
+function Sa() {
+  on || (on = !0, ps((i) => {
+    i ? ee && Ne.saveSessionIdToStorage(
+      ee,
+      rr(ee) ?? "consent"
+    ) : (
+      // Until the campaign is known it is not known whether the site
+      // uses the contact section; initialize() settles a refusal that
+      // comes before that, once it knows.
+      ze && We === "consent" && !pt && !sr && !ts() && Ke()
+    );
   }));
 }
-const ga = "/gw/itinerary/v1/createReservation", en = "ei_synxis_resv_", Lt = /* @__PURE__ */ new Map();
-let tn = !1;
+const ka = "/gw/itinerary/v1/createReservation", an = "ei_synxis_resv_", Nt = /* @__PURE__ */ new Map();
+let cn = !1;
 const B = class B {
   constructor(e) {
     p(this, "options");
@@ -7485,23 +7527,23 @@ const B = class B {
     if (this.isInitialized)
       return !0;
     try {
-      if (dt = this.options.sessionIdStorage === "always" ? "always" : "consent", this.loadSessionIdFromStorage(), pa(), (e = this.options.config) != null && e.completedCheckout && this._sessionId)
+      if (We = this.options.sessionIdStorage === "always" ? "always" : "consent", this.loadSessionIdFromStorage(), ze = !1, Sa(), (e = this.options.config) != null && e.completedCheckout && this._sessionId)
         return await this.handleCompletedCheckout(), !0;
       const r = await this.supabaseService.getCheckoutCampaign(
         this.options.checkoutCampaignId
       );
       if (this.totalAverage = r != null && r.average_checkout_value ? r.average_checkout_value : 0, !r)
         return console.error("Failed to fetch checkout campaign data"), !1;
-      this.campaign = r, (t = this.options.config) != null && t.completedCheckout && await this.reportCompletedByEngineIds(), r.type === "synxis" && this.installSynxisReservationCapture(), this.inputDetector = new st(r.input_mapping), r.type !== "bookvisit" && r.type !== "synxis" && r.type !== "elinapms" && (this.productDetector = new tr(
+      this.campaign = r, (t = this.options.config) != null && t.completedCheckout && await this.reportCompletedByEngineIds(), r.type === "synxis" && this.installSynxisReservationCapture(), this.inputDetector = new it(r.input_mapping), r.type !== "bookvisit" && r.type !== "synxis" && r.type !== "elinapms" && (this.productDetector = new cr(
         r.product_mapping
-      ), this.totalExtractor = new sr(
+      ), this.totalExtractor = new lr(
         r.total_selector
       )), this.inputDetector.setOnContentUpdate(
         this.debouncedHandleContentUpdate.bind(this)
       ), this._sessionId && this.inputDetector.setSessionId(this._sessionId);
       const o = r.type === "bookvisit" && ((n = (s = r.config) == null ? void 0 : s.bookvisit) == null ? void 0 : n.autofields) !== !1;
-      if (dt === "consent" && !o && Me() && Jt(), o && this.inputDetector.setContactSource("[data-ei-autofields]"), o && !Rt) {
-        Rt = !0;
+      if (sr = o, ze = !0, We === "consent" && !o && Se() && !ts() && Ke(), o && this.inputDetector.setContactSource("[data-ei-autofields]"), o && !Dt) {
+        Dt = !0;
         try {
           this.injectBookVisitAutofields(r.input_mapping);
         } catch (a) {
@@ -7511,6 +7553,8 @@ const B = class B {
       return this.checkAndFillPaymentPageFields(), this.inputDetector.startListening(), this.setupUrlChangeListener(), this.isInitialized = !0, !0;
     } catch (r) {
       return console.error("Failed to initialize abandoned cart tool:", r), !1;
+    } finally {
+      ze || (ze = !0, We === "consent" && !pt && Se() && !ts() && Ke());
     }
   }
   /**
@@ -7545,41 +7589,55 @@ const B = class B {
         return;
       let f = [], g = this.totalAverage;
       if (((s = this.campaign) == null ? void 0 : s.type) === "bookvisit") {
-        const C = await this.withBasketTimeout(
+        const E = await this.withBasketTimeout(
           this.fetchBookVisitBasket()
         );
-        C && (f = C.products, g = C.total);
+        E && (f = E.products, g = E.total);
       } else if (((n = this.campaign) == null ? void 0 : n.type) === "synxis") {
-        const C = await this.withBasketTimeout(
+        const E = await this.withBasketTimeout(
           this.fetchSynxisBasket()
         );
-        C && (f = C.products, g = C.total);
+        E && (f = E.products, g = E.total);
       } else if (((r = this.campaign) == null ? void 0 : r.type) === "elinapms") {
-        const C = await this.fetchElinapmsBasket();
-        C && (f = C.products, g = C.total);
+        const E = await this.fetchElinapmsBasket();
+        E && (f = E.products, g = E.total);
       } else
         f = ((o = this.productDetector) == null ? void 0 : o.detectProducts()) || [], g = ((a = this.totalExtractor) == null ? void 0 : a.extractTotal()) || this.totalAverage;
-      const y = ((c = this.options.features) == null ? void 0 : c.stayCapture) === !1 ? null : ua();
-      if (f = da(f, y), this.hasNothingToStartWith(e, t) || !this.hasContentChanged(
+      const y = ((c = this.options.features) == null ? void 0 : c.stayCapture) === !1 ? null : ya();
+      if (f = va(f, y), this.hasNothingToStartWith(e, t) || !this.hasContentChanged(
         e,
         f,
         g
       ))
         return;
-      const b = typeof window < "u" ? window.location.href : "", E = this._sessionId || t, v = this.withStay(ta(), y), _ = { ...e }, P = {
+      const b = typeof window < "u" ? window.location.href : "", C = this._sessionId || t, v = this.withStay(ca(), y), _ = { ...e }, P = {
         organization_id: this.options.organizationId,
         checkout_campaign_id: this.options.checkoutCampaignId,
         content: _,
         products: f,
         url: b,
         total: g,
-        id: E,
+        id: C,
         ...v ? { analytics: v } : {},
         ...((l = this.campaign) == null ? void 0 : l.type) === "synxis" && this._synxisSessionIds ? { metadata: this._synxisSessionIds } : {},
         ...((u = this.campaign) == null ? void 0 : u.type) === "elinapms" && this._elinapmsSessionIds ? { metadata: this._elinapmsSessionIds } : {},
         ...((d = this.campaign) == null ? void 0 : d.type) === "bookvisit" && this._bookvisitSessionIds ? { metadata: this._bookvisitSessionIds } : {}
       }, k = await this.supabaseService.submitCartSession(P);
-      k && k.id ? (this._sessionId = k.id, ie = k.id, (h = this.inputDetector) == null || h.setSessionId(k.id), fa() && B.saveSessionIdToStorage(k.id), this.previousContent = _, this.previousProducts = [...f], this.previousTotal = g) : console.error("Failed to submit cart session");
+      if (k && k.id) {
+        this._sessionId = k.id, ee = k.id, (h = this.inputDetector) == null || h.setSessionId(k.id);
+        const E = rr(k.id);
+        if (E)
+          B.saveSessionIdToStorage(
+            k.id,
+            E
+          );
+        else {
+          const L = gt();
+          L && L !== k.id && Ke();
+        }
+        this.previousContent = _, this.previousProducts = [...f], this.previousTotal = g;
+      } else
+        console.error("Failed to submit cart session");
     } catch (f) {
       console.error("Error handling content update:", f);
     } finally {
@@ -7633,10 +7691,10 @@ const B = class B {
     return n || r || o;
   }
   destroy() {
-    this.debounceTimer && (clearTimeout(this.debounceTimer), this.debounceTimer = void 0), this._urlCheckInterval && (clearInterval(this._urlCheckInterval), this._urlCheckInterval = void 0), this.contactPrefill.destroy(), this.stopSyncingAutofields(), this.autofieldSection && (this.autofieldSection.remove(), this.autofieldSection = void 0, Rt = !1), this._iframeObserver && (this._iframeObserver.disconnect(), this._iframeObserver = void 0), this.pendingContentUpdate && (this.handleContentUpdate(
+    this.debounceTimer && (clearTimeout(this.debounceTimer), this.debounceTimer = void 0), this._urlCheckInterval && (clearInterval(this._urlCheckInterval), this._urlCheckInterval = void 0), this.contactPrefill.destroy(), this.stopSyncingAutofields(), this.autofieldSection && (this.autofieldSection.remove(), this.autofieldSection = void 0, Dt = !1), this._iframeObserver && (this._iframeObserver.disconnect(), this._iframeObserver = void 0), this.pendingContentUpdate && (this.handleContentUpdate(
       this.pendingContentUpdate.content,
       this.pendingContentUpdate.sessionId
-    ), this.pendingContentUpdate = void 0), this.inputDetector && this.inputDetector.stopListening(), this.isInitialized = !1, this._sessionId = void 0, ie = void 0, this.isSubmitting = !1, this.clearSessionIdFromStorage();
+    ), this.pendingContentUpdate = void 0), this.inputDetector && this.inputDetector.stopListening(), this.isInitialized = !1, this._sessionId = void 0, ee = void 0, this.isSubmitting = !1, this.clearSessionIdFromStorage();
   }
   getContent() {
     var e;
@@ -7660,8 +7718,8 @@ const B = class B {
    * The session id from this page load, or else the one kept on the device
    */
   loadSessionIdFromStorage() {
-    const e = ie ?? Xn();
-    e && (this._sessionId = e, ie = e);
+    const e = ee ?? gt();
+    e && (this._sessionId = e, ee = e);
   }
   /**
    * Save session ID to localStorage. Public so a restored cart can adopt
@@ -7669,14 +7727,19 @@ const B = class B {
    * for that cart back by opening its link, and the restore moves on to
    * checkout with a page load.
    */
-  static saveSessionIdToStorage(e) {
-    if (ie = e, typeof window < "u" && window.localStorage)
+  static saveSessionIdToStorage(e, t = "unknown") {
+    if (ee = e, typeof window < "u" && window.localStorage)
       try {
-        Jn(e) === null && Yn(e), localStorage.setItem(ut, e);
-      } catch (t) {
+        const s = ms(e), n = !!s && (t === "unknown" || (s.basis === "contact" || s.basis === "restore") && t !== "contact" && t !== "restore");
+        tr(
+          e,
+          n ? s.basis : t,
+          s == null ? void 0 : s.storedAt
+        ), localStorage.setItem(ft, e);
+      } catch (s) {
         console.warn(
           "Failed to save session ID to localStorage:",
-          t
+          s
         );
       }
   }
@@ -7684,7 +7747,7 @@ const B = class B {
    * Clear session ID from localStorage
    */
   clearSessionIdFromStorage() {
-    Jt();
+    Ke();
   }
   /**
    * Tell the backend which cart was completed by the booking engine's own
@@ -7702,7 +7765,7 @@ const B = class B {
           organization_id: this.options.organizationId,
           checkout_campaign_id: this.options.checkoutCampaignId,
           metadata: e
-        }), Qs();
+        }), rn();
       } catch (e) {
         console.error("Error reporting completed checkout:", e);
       }
@@ -7721,7 +7784,7 @@ const B = class B {
       } catch (e) {
         console.error("Error deleting completed checkout session:", e);
       } finally {
-        this.clearSessionIdFromStorage(), this._sessionId = void 0, ie = void 0, Qs();
+        this.clearSessionIdFromStorage(), this._sessionId = void 0, ee = void 0, rn();
       }
   }
   /**
@@ -7735,7 +7798,7 @@ const B = class B {
     if (!e)
       return console.error("BookVisit channel_id not found in campaign config"), null;
     try {
-      const n = await new Ve(e).getBasket();
+      const n = await new Je(e).getBasket();
       if (!n)
         return null;
       const r = this.getBookVisitSessionIds(n);
@@ -7789,12 +7852,12 @@ const B = class B {
       s = a.totalPrice || 0;
       const c = typeof ((r = a.customer) == null ? void 0 : r.countryCode) == "string" ? a.customer.countryCode : typeof ((o = a.customer) == null ? void 0 : o.country) == "string" ? a.customer.country : void 0, l = a.rooms || [], u = a.roomDescriptions || [], d = a.addOnDescriptions || [];
       l.forEach((f) => {
-        var _, P, k, C;
+        var _, P, k, E;
         const g = u.find(
-          (j) => j.id === f.roomId
+          (L) => L.id === f.roomId
         ), y = f.totalPrice || 0, m = (P = (_ = g == null ? void 0 : g.images) == null ? void 0 : _[0]) == null ? void 0 : P.uri, b = (k = g == null ? void 0 : g.images) == null ? void 0 : k.map(
-          (j) => j.uri
-        ), E = {
+          (L) => L.uri
+        ), C = {
           id: f.roomId,
           name: (g == null ? void 0 : g.name) || "Room",
           price: y,
@@ -7808,27 +7871,27 @@ const B = class B {
           ...c ? { guestCountry: c } : {}
         };
         if (f.priceInfo && f.priceInfo.length > 0) {
-          const j = f.priceInfo[0].ratePlanId;
-          j && (E.ratePlanId = j);
-          const ee = (C = a.ratePlanDescriptions) == null ? void 0 : C.find(
-            (te) => te.id === j
+          const L = f.priceInfo[0].ratePlanId;
+          L && (C.ratePlanId = L);
+          const te = (E = a.ratePlanDescriptions) == null ? void 0 : E.find(
+            (se) => se.id === L
           );
-          ee && (E.ratePlan = ee.name);
+          te && (C.ratePlan = te.name);
         }
-        t.push(E), (f.mandatoryAddOns || []).forEach((j) => {
-          const ee = j.totalPrice || 0;
-          if (ee > 0) {
-            const te = d.find(
-              (Ye) => Ye.id === j.addOnId
+        t.push(C), (f.mandatoryAddOns || []).forEach((L) => {
+          const te = L.totalPrice || 0;
+          if (te > 0) {
+            const se = d.find(
+              (Ze) => Ze.id === L.addOnId
             );
             t.push({
-              id: j.addOnId,
-              name: (te == null ? void 0 : te.name) || "Add-on",
-              price: ee,
-              quantity: j.numberOfUnits || 1,
+              id: L.addOnId,
+              name: (se == null ? void 0 : se.name) || "Add-on",
+              price: te,
+              quantity: L.numberOfUnits || 1,
               type: "addon",
               roomId: f.roomId,
-              date: j.date
+              date: L.date
             });
           }
         });
@@ -7905,7 +7968,7 @@ const B = class B {
     }
     this.scheduleListenerRefresh();
     const t = document.getElementById("main_content_container");
-    !t || e.parentElement === t || (this.seedContactInputs(), t.insertAdjacentElement("afterbegin", e), us = !0, this.hasTrackedAutofieldsShown || (this.hasTrackedAutofieldsShown = !0, this.pushAutofieldsEvent("ei_autofields_shown")), this.copyContactToCheckout());
+    !t || e.parentElement === t || (this.seedContactInputs(), t.insertAdjacentElement("afterbegin", e), pt = !0, this.hasTrackedAutofieldsShown || (this.hasTrackedAutofieldsShown = !0, this.pushAutofieldsEvent("ei_autofields_shown")), this.copyContactToCheckout());
   }
   /**
    * Listen on the inputs BookVisit has rendered since the last time, at
@@ -8013,7 +8076,7 @@ const B = class B {
    * Get localized text for the contact section
    */
   getLocalizedText(e) {
-    const t = rs.getUserLocale(), s = {
+    const t = us.getUserLocale(), s = {
       heading: {
         en: "Contact details in case of interruption",
         nb: "Kontaktinfo i tilfelle avbrudd",
@@ -8200,7 +8263,7 @@ const B = class B {
    * React internals, so it is deliberately not read here.
    */
   extractSynxisCartApiData(e) {
-    var c, l, u, d, h, f, g, y, m, b, E, v, _, P, k, C, j, ee, te, Ye;
+    var c, l, u, d, h, f, g, y, m, b, C, v, _, P, k, E, L, te, se, Ze;
     const t = [];
     let s = 0;
     const n = [], r = this.getSynxisActualTotal(), o = this._synxisSessionIds;
@@ -8208,57 +8271,57 @@ const B = class B {
       const J = (e == null ? void 0 : e.ShoppingCart) || [], K = [];
       for (const O of J) {
         const R = ((l = (c = O == null ? void 0 : O.UpdatedData) == null ? void 0 : c.itinerary) == null ? void 0 : l.reservations) || [];
-        for (const ke of R)
+        for (const Ee of R)
           K.push({
-            resv: ke,
+            resv: Ee,
             itineraryNumber: (O == null ? void 0 : O.Itemid) || ""
           });
       }
-      let Xe = K;
+      let et = K;
       if (o != null && o.sbeRcDecoded) {
         const O = K.filter(
           ({ resv: R }) => R.id === o.sbeRcDecoded
         );
-        O.length > 0 && (Xe = O);
+        O.length > 0 && (et = O);
       }
-      Xe === K && K.length > 1 && (Xe = [...K].sort(
+      et === K && K.length > 1 && (et = [...K].sort(
         (O, R) => R.itineraryNumber.localeCompare(O.itineraryNumber)
       ).slice(0, 1));
-      for (const { resv: O } of Xe) {
-        const R = O.extrasFromShopping || {}, ke = O.stayCriteria || {}, ds = O.guestCriteria || {}, L = R.prices || {}, Ee = this.getCapturedSynxisReservation(O.id);
+      for (const { resv: O } of et) {
+        const R = O.extrasFromShopping || {}, Ee = O.stayCriteria || {}, ys = O.guestCriteria || {}, $ = R.prices || {}, Ce = this.getCapturedSynxisReservation(O.id);
         O.id && n.push(String(O.id));
-        const hs = ((h = (d = (u = L == null ? void 0 : L.Total) == null ? void 0 : u.Price) == null ? void 0 : d.Total) == null ? void 0 : h.AmountWithTaxesFees) || ((y = (g = (f = L == null ? void 0 : L.Total) == null ? void 0 : f.Price) == null ? void 0 : g.Total) == null ? void 0 : y.Amount) || ((b = (m = L == null ? void 0 : L.Total) == null ? void 0 : m.Price) == null ? void 0 : b.Amount) || 0, fs = ((L == null ? void 0 : L.Daily) || []).map((se) => {
-          var ps, gs, ms, ys, vs, bs, ws, _s, Ss, ks;
+        const vs = ((h = (d = (u = $ == null ? void 0 : $.Total) == null ? void 0 : u.Price) == null ? void 0 : d.Total) == null ? void 0 : h.AmountWithTaxesFees) || ((y = (g = (f = $ == null ? void 0 : $.Total) == null ? void 0 : f.Price) == null ? void 0 : g.Total) == null ? void 0 : y.Amount) || ((b = (m = $ == null ? void 0 : $.Total) == null ? void 0 : m.Price) == null ? void 0 : b.Amount) || 0, bs = (($ == null ? void 0 : $.Daily) || []).map((ne) => {
+          var ws, _s, Ss, ks, Es, Cs, Ts, Is, As, Ps;
           return {
-            date: se.Date,
-            amount: ((gs = (ps = se.Price) == null ? void 0 : ps.Total) == null ? void 0 : gs.Amount) || ((ms = se.Price) == null ? void 0 : ms.Amount) || 0,
-            amountWithTax: ((vs = (ys = se.Price) == null ? void 0 : ys.Total) == null ? void 0 : vs.AmountWithTaxesFees) || 0,
-            tax: ((ws = (bs = se.Price) == null ? void 0 : bs.Tax) == null ? void 0 : ws.Amount) || 0,
-            fees: ((Ss = (_s = se.Price) == null ? void 0 : _s.Fees) == null ? void 0 : Ss.Amount) || 0,
-            currency: (ks = se.Price) == null ? void 0 : ks.CurrencyCode,
-            inventory: se.AvailableInventory
+            date: ne.Date,
+            amount: ((_s = (ws = ne.Price) == null ? void 0 : ws.Total) == null ? void 0 : _s.Amount) || ((Ss = ne.Price) == null ? void 0 : Ss.Amount) || 0,
+            amountWithTax: ((Es = (ks = ne.Price) == null ? void 0 : ks.Total) == null ? void 0 : Es.AmountWithTaxesFees) || 0,
+            tax: ((Ts = (Cs = ne.Price) == null ? void 0 : Cs.Tax) == null ? void 0 : Ts.Amount) || 0,
+            fees: ((As = (Is = ne.Price) == null ? void 0 : Is.Fees) == null ? void 0 : As.Amount) || 0,
+            currency: (Ps = ne.Price) == null ? void 0 : Ps.CurrencyCode,
+            inventory: ne.AvailableInventory
           };
-        }), Qn = {
+        }), ir = {
           id: O.id,
           confirmationNumber: O.confirmationNumber,
           itineraryNumber: O.itineraryNumber,
           name: R.displayname || "Room",
-          roomCode: ke.roomCode,
-          rateCode: ke.rateCode,
-          price: hs,
+          roomCode: Ee.roomCode,
+          rateCode: Ee.rateCode,
+          price: vs,
           actualTotal: r,
-          discountedTotal: (Ee == null ? void 0 : Ee.total) ?? null,
-          originalTotal: (Ee == null ? void 0 : Ee.originalTotal) ?? null,
+          discountedTotal: (Ce == null ? void 0 : Ce.total) ?? null,
+          originalTotal: (Ce == null ? void 0 : Ce.originalTotal) ?? null,
           dailyRate: R.amount || R.amountWithTaxesFees,
           currency: R.currencyCode,
-          dailyPrices: fs,
-          taxes: ((_ = (v = (E = L == null ? void 0 : L.Total) == null ? void 0 : E.Price) == null ? void 0 : v.Tax) == null ? void 0 : _.Amount) || 0,
-          fees: ((C = (k = (P = L == null ? void 0 : L.Total) == null ? void 0 : P.Price) == null ? void 0 : k.Fees) == null ? void 0 : C.Amount) || 0,
-          startDate: (j = ke.startDate) == null ? void 0 : j.split("T")[0],
-          endDate: (ee = ke.endDate) == null ? void 0 : ee.split("T")[0],
-          nights: fs.length || null,
-          adults: ds.numAdults || 1,
-          children: ds.numChildren || 0,
+          dailyPrices: bs,
+          taxes: ((_ = (v = (C = $ == null ? void 0 : $.Total) == null ? void 0 : C.Price) == null ? void 0 : v.Tax) == null ? void 0 : _.Amount) || 0,
+          fees: ((E = (k = (P = $ == null ? void 0 : $.Total) == null ? void 0 : P.Price) == null ? void 0 : k.Fees) == null ? void 0 : E.Amount) || 0,
+          startDate: (L = Ee.startDate) == null ? void 0 : L.split("T")[0],
+          endDate: (te = Ee.endDate) == null ? void 0 : te.split("T")[0],
+          nights: bs.length || null,
+          adults: ys.numAdults || 1,
+          children: ys.numChildren || 0,
           hotelId: String(O.hotelId),
           chainId: String(O.chainId),
           bedDescription: R.bedDescription,
@@ -8274,9 +8337,9 @@ const B = class B {
           type: "room",
           quantity: 1,
           addons: O.addOns || [],
-          image: R.coverImage || ((Ye = (te = R.imageUrls) == null ? void 0 : te[0]) == null ? void 0 : Ye.Path) || null
+          image: R.coverImage || ((Ze = (se = R.imageUrls) == null ? void 0 : se[0]) == null ? void 0 : Ze.Path) || null
         };
-        t.push(Qn), s += hs;
+        t.push(ir), s += vs;
       }
     } catch (J) {
       console.error("SynXis: Error extracting cart API data:", J);
@@ -8325,8 +8388,8 @@ const B = class B {
    * nothing captured, extractSynxisCartApiData() silently falls back.
    */
   installSynxisReservationCapture() {
-    if (!(tn || typeof window > "u")) {
-      tn = !0;
+    if (!(cn || typeof window > "u")) {
+      cn = !0;
       try {
         if (typeof window.fetch == "function") {
           const e = window.fetch;
@@ -8380,7 +8443,7 @@ const B = class B {
   }
   isSynxisCreateReservationUrl(e) {
     return typeof e == "string" && e.toLowerCase().includes(
-      ga.toLowerCase()
+      ka.toLowerCase()
     );
   }
   readSynxisReservationResponse(e) {
@@ -8419,8 +8482,8 @@ const B = class B {
         hasDiscount: l.hasDiscount ?? l.HasDiscount,
         promotionDiscount: l.promotionDiscount ?? l.PromotionDiscount ?? null
       };
-      return Lt.set(g.id, g), this.saveToSessionStorage(
-        en + g.id,
+      return Nt.set(g.id, g), this.saveToSessionStorage(
+        an + g.id,
         JSON.stringify(g)
       ), g;
     } catch (c) {
@@ -8462,16 +8525,16 @@ const B = class B {
   getCapturedSynxisReservation(e) {
     if (!e)
       return null;
-    const t = String(e), s = Lt.get(t);
+    const t = String(e), s = Nt.get(t);
     if (s)
       return s;
-    const n = this.getFromSessionStorage(en + t);
+    const n = this.getFromSessionStorage(an + t);
     if (!n)
       return null;
     try {
       const r = JSON.parse(n);
       if (r && typeof r.total == "number")
-        return Lt.set(t, r), r;
+        return Nt.set(t, r), r;
     } catch {
     }
     return null;
@@ -8997,9 +9060,9 @@ const B = class B {
           phoneCountryCode: h || null,
           phoneNumber: f || null
         }
-      ].forEach((E) => {
+      ].forEach((C) => {
         try {
-          e.contentWindow.postMessage(E, g);
+          e.contentWindow.postMessage(C, g);
         } catch {
         }
       });
@@ -9116,8 +9179,8 @@ p(B, "CONTACT_DEFAULT_FIELDS", {
   phoneCountryCode: "phoneCountryCode",
   phoneNumber: "phone_number"
 });
-let De = B;
-class ma {
+let Ne = B;
+class Ea {
   constructor(e) {
     p(this, "options");
     p(this, "supabaseService");
@@ -9347,7 +9410,7 @@ class ma {
     return { ...this.formData };
   }
 }
-class ya {
+class Ca {
   constructor(e) {
     // @ts-ignore
     p(this, "options");
@@ -9470,7 +9533,7 @@ class ya {
           e
         );
       }
-      jo();
+      qo();
     }
   }
   getData() {
@@ -9571,7 +9634,7 @@ const we = class we {
 /** URL query parameter carrying the encoded funnel-subscriber id. */
 p(we, "URL_PARAM", "s"), /** sessionStorage key holding the short ids already tracked this session. */
 p(we, "STORAGE_KEY", "ei_tracked_subscriber_ids");
-let Yt = we;
+let ss = we;
 const le = class le {
   constructor() {
     p(this, "overlay");
@@ -9660,7 +9723,7 @@ const le = class le {
   }
 };
 p(le, "STYLE_ID", "ei-restore-style"), p(le, "Z_INDEX", "2147483646");
-let Xt = le;
+let ns = le;
 const V = class V {
   static get(e) {
     const t = V.locale();
@@ -9679,7 +9742,7 @@ const V = class V {
     );
   }
   static locale() {
-    const e = rs.getUserLocale(), t = V.LOCALE_ALIASES[e] ?? e;
+    const e = us.getUserLocale(), t = V.LOCALE_ALIASES[e] ?? e;
     return V.TEXT[t] ? t : "en";
   }
   static formatMoney(e, t) {
@@ -9749,7 +9812,7 @@ const T = class T {
   constructor(e) {
     p(this, "options");
     p(this, "supabaseService");
-    p(this, "overlay", new Xt());
+    p(this, "overlay", new ns());
     p(this, "controller");
     p(this, "isInitialized", !1);
     p(this, "lastOutcome");
@@ -9855,32 +9918,35 @@ const T = class T {
       return { outcome: "invalid_link", notices: [] };
     if (r(), c.some((m) => m.startDate < this.today()))
       return { outcome: "unavailable", notices: [{ kind: "unavailable" }] };
-    const l = new Ve(t);
+    const l = new Je(t);
     if (n.current = "token", !await this.abortable(l.waitForToken(s), s))
       return { ...o, outcome: "no_token" };
     n.current = "basket";
     const d = await this.abortable(l.getBasket(s), s);
     if (!d)
       return o;
-    if (Ve.basketHasRooms(d))
+    if (Je.basketHasRooms(d))
       return { outcome: "basket_exists", notices: [] };
-    a.session_id && De.saveSessionIdToStorage(a.session_id), n.current = "search";
+    a.session_id && Ne.saveSessionIdToStorage(
+      a.session_id,
+      "restore"
+    ), n.current = "search";
     const h = ((y = a.promo_code) == null ? void 0 : y.trim()) || void 0, f = [];
     for (const m of this.groupByStay(c)) {
       const b = {
         startDate: m[0].startDate,
         endDate: m[0].endDate,
         roomConfigs: m.map((P) => this.toRoomConfig(P))
-      }, [E, v] = await this.abortable(
+      }, [C, v] = await this.abortable(
         Promise.all([
           l.search(b, s),
           h ? l.search({ ...b, promoCode: h }, s) : Promise.resolve(null)
         ]),
         s
       );
-      if (!E)
+      if (!C)
         return o;
-      const _ = this.matchRooms(m, E, v);
+      const _ = this.matchRooms(m, C, v);
       if (!_)
         return { outcome: "unavailable", notices: [{ kind: "unavailable" }] };
       f.push(..._);
@@ -10093,7 +10159,7 @@ const T = class T {
       return;
     }
     const s = t ? U.clean(t.email, t.phone, t.phoneCountryCode) : null;
-    s && (De.rememberContact(s), this.prefill.fill(s));
+    s && (Ne.rememberContact(s), this.prefill.fill(s));
   }
   showPendingNotices() {
     let e = [];
@@ -10115,8 +10181,8 @@ const T = class T {
 };
 p(T, "URL_PARAM", "s"), /** Secret per-link token; without it only the rooms come back. */
 p(T, "TOKEN_PARAM", "rt"), p(T, "TOKEN_PATTERN", /^[0-9a-f-]{36}$/i), p(T, "ATTEMPTED_KEY", "ei_cart_restore_attempted_ids"), p(T, "NOTICES_KEY", "ei_cart_restore_notices"), p(T, "CONTACT_KEY", "ei_cart_restore_contact"), p(T, "TIMEOUT_MS", 8e3), p(T, "CONTINUE_PATH", "/checkout"), p(T, "DATE_PATTERN", /^\d{4}-\d{2}-\d{2}$/), p(T, "LANGUAGE_PREFIX", /^\/[a-z]{2}(?=\/)/);
-let Qt = T;
-class va {
+let rs = T;
+class Ta {
   constructor(e) {
     p(this, "options");
     p(this, "tools", /* @__PURE__ */ new Map());
@@ -10128,20 +10194,20 @@ class va {
     if (this._isInitialized)
       return !0;
     try {
-      Zo({
+      oa({
         cookieDomain: this.options.cookieDomain,
         requireConsent: this.options.requireConsent,
         shareInsightsAcrossSubdomains: this.options.shareInsightsAcrossSubdomains
-      }), la({
+      }), ma({
         enabled: !!((e = this.options.features) != null && e.abandonedCart) && ((t = this.options.features) == null ? void 0 : t.stayCapture) !== !1
       });
-      const a = new Yt(this.options);
+      const a = new ss(this.options);
       if (await a.initialize(), this.tools.set("linkTracking", a), (s = this.options.features) != null && s.cartRestore) {
-        const c = new Qt(this.options);
+        const c = new rs(this.options);
         await c.initialize(), this.tools.set("cartRestore", c);
       }
       if ((n = this.options.features) != null && n.abandonedCart) {
-        const c = new De(this.options);
+        const c = new Ne(this.options);
         await c.initialize(), this.tools.set("abandonedCart", c);
       }
       if (de.isRequested(this.options)) {
@@ -10149,7 +10215,7 @@ class va {
         await c.initialize(), this.tools.set("searchEmail", c);
       }
       if ((r = this.options.features) != null && r.organizationPipeline) {
-        const c = new ma(
+        const c = new Ea(
           this.options
         );
         await c.initialize(), this.tools.set(
@@ -10160,12 +10226,12 @@ class va {
       if ((o = this.options.features) != null && o.enhancedInsights) {
         const c = async () => {
           if (this.tools.has("enhancedInsights")) return;
-          const l = new ya(
+          const l = new Ca(
             this.options
           );
           await l.initialize(), this.tools.set("enhancedInsights", l);
         };
-        Fe() && await c(), this.options.requireConsent !== !1 && cs((l) => {
+        Me() && await c(), this.options.requireConsent !== !1 && ps((l) => {
           if (l)
             c();
           else {
@@ -10205,7 +10271,7 @@ class va {
    * Revoking clears the persisted payload and cookie.
    */
   setConsent(e) {
-    ls(e);
+    gs(e);
   }
   destroy() {
     this.tools.forEach((e) => {
@@ -10216,7 +10282,7 @@ class va {
     return this._isInitialized;
   }
 }
-typeof window < "u" && (window.EkteIntelligensSDK = va);
+typeof window < "u" && (window.EkteIntelligensSDK = Ta);
 export {
-  va as EkteIntelligensSDK
+  Ta as EkteIntelligensSDK
 };

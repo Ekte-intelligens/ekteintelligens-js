@@ -1,6 +1,7 @@
 import { SDKOptions, CheckoutContact } from '../types';
 
 export declare const SESSION_ID_MAX_AGE_MS: number;
+type SessionIdBasis = "consent" | "contact" | "restore" | "always" | "unknown";
 export declare class AbandonedCartTool {
     private options;
     private supabaseService;
@@ -69,7 +70,7 @@ export declare class AbandonedCartTool {
      * for that cart back by opening its link, and the restore moves on to
      * checkout with a page load.
      */
-    static saveSessionIdToStorage(sessionId: string): void;
+    static saveSessionIdToStorage(sessionId: string, basis?: SessionIdBasis): void;
     /**
      * Clear session ID from localStorage
      */
@@ -387,4 +388,5 @@ export declare class AbandonedCartTool {
      */
     private setupUrlChangeListener;
 }
+export {};
 //# sourceMappingURL=abandoned-cart.d.ts.map
