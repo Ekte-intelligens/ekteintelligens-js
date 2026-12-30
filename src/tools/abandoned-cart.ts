@@ -114,11 +114,6 @@ let sessionIdStorage: "always" | "consent" = "consent";
 let memorySessionId: string | undefined;
 // Whether the visitor has seen our contact section on this page load.
 let contactSectionShown = false;
-// Whether this site's campaign uses the contact section at all (BookVisit).
-// There the id is kept through a refusal: the section is why it is stored.
-let contactSectionInUse = false;
-// Whether initialize() has read the campaign, so the line above can be relied on.
-let campaignKnown = false;
 let hasSessionConsentListener = false;
 
 function storedSessionId(): string | null {
@@ -183,8 +178,11 @@ function storedIdOutlastsRefusal(): boolean {
  * The reason `id` may be written to the device now, or null when it may not.
  * A null answer for an id other than the stored one means the stored one is
  * out of date and has to go (see where this is used).
+ *
+ * `fromUpload` is false when nothing was just uploaded: the contact section
+ * being on the page is then no reason, since the visitor may not have used it.
  */
-function basisForStoring(id: string): SessionIdBasis | null {
+function basisForStoring(id: string, fromUpload = true): SessionIdBasis | null {
     const current = storedSessionId();
     const basis = current ? (storedSessionIdBasis() ?? "unknown") : null;
     // The visitor's own request comes first and carries over to the session
@@ -192,7 +190,7 @@ function basisForStoring(id: string): SessionIdBasis | null {
     // one stored "on consent", which a later refusal would take away.
     if (basis === "contact" || basis === "restore") return basis;
     if (sessionIdStorage !== "consent") return "always";
-    if (contactSectionShown) return "contact";
+    if (fromUpload && contactSectionShown) return "contact";
     if (isAnalyticsConsentGranted()) return "consent";
     if (!current || !basis) return null;
     // Anything else was stored on consent, or before consent was asked for:
@@ -200,6 +198,18 @@ function basisForStoring(id: string): SessionIdBasis | null {
     // id would be a new write, and that needs consent.
     if (current === id && !isAnalyticsConsentDenied()) return basis;
     return null;
+}
+
+/**
+ * After a refusal: take the id off the device, unless the visitor's own
+ * request is why it is there. Only the reason stored with the id counts, not
+ * whether the site uses the contact section. The id stays in memory for this
+ * page.
+ */
+function removeRefusedSessionId(): void {
+    if (sessionIdStorage === "consent" && !storedIdOutlastsRefusal()) {
+        removeStoredSessionId();
+    }
 }
 
 /** Follow the visitor's answer about storage as it changes. */
@@ -211,20 +221,11 @@ function followSessionConsent(): void {
             if (memorySessionId) {
                 AbandonedCartTool.saveSessionIdToStorage(
                     memorySessionId,
-                    basisForStoring(memorySessionId) ?? "consent",
+                    basisForStoring(memorySessionId, false) ?? "consent",
                 );
             }
-        } else if (
-            // Until the campaign is known it is not known whether the site
-            // uses the contact section; initialize() settles a refusal that
-            // comes before that, once it knows.
-            campaignKnown &&
-            sessionIdStorage === "consent" &&
-            !contactSectionShown &&
-            !contactSectionInUse &&
-            !storedIdOutlastsRefusal()
-        ) {
-            removeStoredSessionId();
+        } else {
+            removeRefusedSessionId();
         }
     });
 }
@@ -298,9 +299,11 @@ export class AbandonedCartTool {
                     ? "always"
                     : "consent";
             this.loadSessionIdFromStorage();
-            // Not known again until the campaign has been read below.
-            campaignKnown = false;
             followSessionConsent();
+            // One kept from before the visitor refused storage
+            if (isAnalyticsConsentDenied()) {
+                removeRefusedSessionId();
+            }
 
             // Check if checkout is completed and clean up session if needed
             if (this.options.config?.completedCheckout && this._sessionId) {
@@ -378,22 +381,6 @@ export class AbandonedCartTool {
             const usesContactSection =
                 campaign.type === "bookvisit" &&
                 campaign.config?.bookvisit?.autofields !== false;
-            contactSectionInUse = usesContactSection;
-            campaignKnown = true;
-            // (A refusal given while the campaign was being read is settled
-            // by the check just below.)
-            // A session id kept from before the visitor refused storage goes,
-            // unless the contact section is what it is kept for, or the id
-            // is there at the visitor's own request (a restored cart). It
-            // stays in memory for this page.
-            if (
-                sessionIdStorage === "consent" &&
-                !usesContactSection &&
-                isAnalyticsConsentDenied() &&
-                !storedIdOutlastsRefusal()
-            ) {
-                removeStoredSessionId();
-            }
             if (usesContactSection) {
                 this.inputDetector.setContactSource("[data-ei-autofields]");
             }
@@ -423,21 +410,6 @@ export class AbandonedCartTool {
         } catch (error) {
             console.error("Failed to initialize abandoned cart tool:", error);
             return false;
-        } finally {
-            // Ended before the campaign was read (a completed checkout, no
-            // campaign, an error): a refusal given meanwhile was held back
-            // by the listener and is settled here instead.
-            if (!campaignKnown) {
-                campaignKnown = true;
-                if (
-                    sessionIdStorage === "consent" &&
-                    !contactSectionShown &&
-                    isAnalyticsConsentDenied() &&
-                    !storedIdOutlastsRefusal()
-                ) {
-                    removeStoredSessionId();
-                }
-            }
         }
     }
 

@@ -174,12 +174,13 @@ describe("where the cart session id is kept", () => {
         expect(tool.getSessionId()).toBe("old-session");
     });
 
-    it("keeps one a BookVisit visitor refused storage after, since the contact section is why it is there", async () => {
+    it("drops one a BookVisit visitor refused storage after, when the contact section is not why it is there", async () => {
         setAnalyticsConsent(false);
         localStorage.setItem("ei_session_id", "old-session");
         await start({ type: "bookvisit" });
 
-        expect(stored()).toBe("old-session");
+        expect(stored()).toBeNull();
+        expect(tool.getSessionId()).toBe("old-session");
     });
 
     it("marks a completed checkout by the engine's cart ids when it has no session id", async () => {
@@ -402,13 +403,27 @@ describe("where the cart session id is kept", () => {
         expect(stored()).toBeNull();
     });
 
-    it("keeps a BookVisit visitor's id on a first refusal too, since the contact section is why it is there", async () => {
+    it.each([
+        ["c", null],
+        ["u", null],
+        ["s", "old-session"],
+        ["r", "old-session"],
+    ])("on BookVisit, a refusal goes by the reason the id was stored for (%s)", async (code, expected) => {
+        const mark = `${Date.now()}:${code}:old-session`;
         localStorage.setItem("ei_session_id", "old-session");
+        localStorage.setItem("ei_session_id_at", mark);
         await start({ type: "bookvisit" });
+        expect(stored()).toBe("old-session");
 
         setAnalyticsConsent(false);
+        expect(stored()).toBe(expected);
 
-        expect(stored()).toBe("old-session");
+        // And on the next page, with the refusal already given
+        tool.destroy();
+        localStorage.setItem("ei_session_id", "old-session");
+        localStorage.setItem("ei_session_id_at", mark);
+        await start({ type: "bookvisit" });
+        expect(stored()).toBe(expected);
     });
 
     it("still writes the id at once on a site that set sessionIdStorage: \"always\", whatever is stored", async () => {
@@ -488,7 +503,7 @@ describe("where the cart session id is kept", () => {
         expect(stored()).toBeNull();
     });
 
-    it("keeps a BookVisit visitor's id when the refusal comes while the campaign is still being read", async () => {
+    it("takes a BookVisit visitor's id off when the refusal comes while the campaign is still being read", async () => {
         localStorage.setItem("ei_session_id", "old-session");
         let deliver: (campaign: unknown) => void = () => undefined;
         service = {
@@ -507,7 +522,7 @@ describe("where the cart session id is kept", () => {
         const initialized = tool.initialize();
 
         setAnalyticsConsent(false);
-        expect(stored()).toBe("old-session");
+        expect(stored()).toBeNull();
 
         deliver({
             id: "test-campaign-id",
@@ -517,10 +532,11 @@ describe("where the cart session id is kept", () => {
             type: "bookvisit",
         });
         expect(await initialized).toBe(true);
-        expect(stored()).toBe("old-session");
+        expect(stored()).toBeNull();
+        expect(tool.getSessionId()).toBe("old-session");
     });
 
-    it("takes the id off after all when that late refusal comes on a site without the contact section", async () => {
+    it("takes it off then on a site without the contact section too", async () => {
         localStorage.setItem("ei_session_id", "old-session");
         let deliver: (campaign: unknown) => void = () => undefined;
         service = {
@@ -577,5 +593,26 @@ describe("where the cart session id is kept", () => {
         await settle();
 
         expect(stored()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:s:session-1$/,
+        );
+
+        setAnalyticsConsent(false);
+        expect(stored()).toBe("session-1");
+    });
+
+    it("does not count the contact section as the reason when it is only on the page", async () => {
+        window.history.replaceState({}, "", "/checkout");
+        document.body.innerHTML = `<div id="main_content_container"></div>`;
+        localStorage.setItem("ei_session_id", "old-session");
+        await start({ type: "bookvisit" });
+
+        setAnalyticsConsent(true);
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:c:old-session$/,
+        );
+
+        setAnalyticsConsent(false);
+        expect(stored()).toBeNull();
     });
 });

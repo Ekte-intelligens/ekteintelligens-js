@@ -122,8 +122,9 @@ is held in memory while the page lives, and written to the device
 -   the visitor opened an abandoned-cart link and the cart was restored.
 
 A refusal takes it off the device again at once, except in the last two
-cases, where the visitor's own request is why it is there. On a BookVisit
-site that uses the contact section the id is kept through a refusal as well.
+cases, where the visitor's own request is why it is there. Only the reason
+stored with the id counts: a BookVisit site using the contact section does not
+keep an id that was stored for another reason.
 
 The reason an id was stored is kept with it, and decides what may follow:
 
