@@ -102,18 +102,18 @@ across the site's subdomains.
     stored at once, in a session cookie until the visitor accepts, and a
     withdrawn acceptance takes the cookie back to session lifetime.
 -   The gate covers attribution, page history (`enhancedInsights`) and the
-    stored stay. Cart capture (form values, products, `ei_session_id`) and
-    tracked-link events do not wait for consent.
+    stored stay, and whether the cart session id is written to the device
+    (see below). Cart capture itself (form values, products) and tracked-link
+    events do not wait for consent.
 
 Safari limits cookies set by scripts to 7 days, and to 24 hours for some
 visits from ad links, whatever the cookie asks for.
 
 ### Where the cart session id is kept (v1.5.0)
 
-By default the id of a visitor's cart session is kept in localStorage
-(`ei_session_id`), as before. With `sessionIdStorage: "consent"` in the SDK
-options it is held in memory while the page lives, and written to the device
-only when:
+By default (`sessionIdStorage: "consent"`) the id of a visitor's cart session
+is held in memory while the page lives, and written to the device
+(localStorage `ei_session_id`) only when:
 
 -   the visitor has accepted storage (or the site set `requireConsent: false`),
     or
@@ -121,10 +121,31 @@ only when:
     which asks for them for this purpose, or
 -   the visitor opened an abandoned-cart link and the cart was restored.
 
-A refusal takes it off the device again, except in the last two cases.
-This is opt-in because a completed booking must still be reported without a
-stored id, and that has not been confirmed for every booking engine: check a
-site's confirmation page before switching it over. Without a stored id:
+A refusal takes it off the device again at once, except in the last two
+cases, where the visitor's own request is why it is there. Only the reason
+stored with the id counts: a BookVisit site using the contact section does not
+keep an id that was stored for another reason.
+
+The reason an id was stored is kept with it, and decides what may follow:
+
+-   An id stored on acceptance, or left from the time every visitor got one,
+    is never replaced by a new one without consent. When the backend starts a
+    new session for such a visitor, the new id stays in memory and the old
+    one is taken off the device.
+-   An id stored through the contact section or a cart restore is followed by
+    the session that replaces it, for the same reason.
+
+Once on the device, the id is removed 30 days after it was first stored, and
+when the booking is completed. The date and the reason are kept beside it in
+`ei_session_id_at` (`<time>:<reason>:<id>`).
+
+With `sessionIdStorage: "always"` the id is written to the device at once,
+without waiting for an answer. That was the default until 2026-12-29.
+
+A completed booking must still be reported without a stored id, and that has
+not been confirmed for every booking engine: check a site's confirmation
+page. Campaigns of type `default` have no engine id to fall back on. Without
+a stored id:
 
 -   **after a page reload** the backend finds the session again by the same
     e-mail address or phone number (within 24 hours);
