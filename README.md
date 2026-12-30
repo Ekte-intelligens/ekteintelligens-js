@@ -111,9 +111,15 @@ visits from ad links, whatever the cookie asks for.
 
 ### Where the cart session id is kept (v1.5.0)
 
-By default (`sessionIdStorage: "consent"`) the id of a visitor's cart session
-is held in memory while the page lives, and written to the device
-(localStorage `ei_session_id`) only when:
+By default (`sessionIdStorage: "always"`) the id of a visitor's cart session
+is written to the device (localStorage `ei_session_id`) at once. The id is
+what tells the backend which cart a booking completed when the visitor lands
+on the confirmation page; without it the cart stays open and the visitor is
+reminded of a booking they finished. It is removed 30 days after it was first
+stored, and when the booking is completed.
+
+With `sessionIdStorage: "consent"` the id is held in memory while the page
+lives, and written to the device only when:
 
 -   the visitor has accepted storage (or the site set `requireConsent: false`),
     or
@@ -139,8 +145,9 @@ Once on the device, the id is removed 30 days after it was first stored, and
 when the booking is completed. The date and the reason are kept beside it in
 `ei_session_id_at` (`<time>:<reason>:<id>`).
 
-With `sessionIdStorage: "always"` the id is written to the device at once,
-without waiting for an answer. That was the default until 2026-12-29.
+`"consent"` was briefly made the default on 2026-12-29 and is an option again
+since 2026-12-30: a completed booking has to be reported without a stored id
+first (next paragraph), and where it is not, buyers are sent reminders.
 
 A completed booking must still be reported without a stored id, and that has
 not been confirmed for every booking engine: check a site's confirmation

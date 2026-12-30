@@ -89,7 +89,7 @@ describe("where the cart session id is kept", () => {
         jest.useRealTimers();
     });
 
-    it("is not written to the device by default, when the site sets no option at all", async () => {
+    it("is written to the device at once by default, when the site sets no option at all", async () => {
         const plain = {
             getCheckoutCampaign: jest.fn().mockResolvedValue({
                 id: "test-campaign-id",
@@ -111,8 +111,45 @@ describe("where the cart session id is kept", () => {
         await giveEmail();
 
         expect(plain.submitCartSession).toHaveBeenCalled();
+        // The stored id is what reports the booking as completed later
+        expect(stored()).toBe("session-1");
+        expect(tool.getSessionId()).toBe("session-1");
+        expect(localStorage.getItem("ei_session_id_at")).toMatch(
+            /^\d+:a:session-1$/,
+        );
+    });
+
+    it("is not written to the device before an answer on a site that set sessionIdStorage: \"consent\"", async () => {
+        await start({ type: "default" }, undefined, "consent");
+        await giveEmail();
+
         expect(stored()).toBeNull();
         expect(tool.getSessionId()).toBe("session-1");
+    });
+
+    it("by default keeps the stored id when the visitor refuses storage", async () => {
+        const plain = {
+            getCheckoutCampaign: jest.fn().mockResolvedValue({
+                id: "test-campaign-id",
+                type: "default",
+                product_mapping: {},
+                input_mapping: null,
+                config: {},
+            }),
+            submitCartSession: jest.fn().mockResolvedValue({ id: "session-1", success: true }),
+        };
+        SupabaseService.mockImplementation(() => plain);
+        tool = new AbandonedCartTool({
+            organizationId: "test-org-id",
+            checkoutCampaignId: "test-campaign-id",
+            features: { abandonedCart: true },
+        });
+        expect(await tool.initialize()).toBe(true);
+        await giveEmail();
+
+        setAnalyticsConsent(false);
+
+        expect(stored()).toBe("session-1");
     });
 
     it("is written to the device at once on a site that set sessionIdStorage: \"always\"", async () => {
