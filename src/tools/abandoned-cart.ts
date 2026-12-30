@@ -29,16 +29,21 @@ let hasInitializedAutofields = false;
 
 // The cart session id. It is always kept here, for as long as the page lives.
 //
-// By default (`sessionIdStorage: "consent"`) it is only written to the device
-// (localStorage `ei_session_id`) when the visitor has accepted storage (or the
-// site set `requireConsent: false`), or has given their contact details in our
-// contact section, which asks for them for exactly this purpose. Without it a
-// later page finds its session again through the contact details (reloads) or
+// By default (`sessionIdStorage: "always"`) it is also written to the device
+// (localStorage `ei_session_id`) at once. That id is what tells the backend
+// which cart a booking completed when the visitor lands on the confirmation
+// page, usually after a page load. Without it the cart stays open and the
+// visitor is reminded of a booking they finished.
+//
+// With `sessionIdStorage: "consent"` it is only written to the device when
+// the visitor has accepted storage (or the site set `requireConsent: false`),
+// has given their contact details in our contact section, which asks for
+// them for exactly this purpose, or has restored a cart from a link. A later
+// page then finds its session again through the contact details (reloads) or
 // the booking engine's own cart ids (the confirmation page). That last step
 // has not been confirmed for every engine, and `default` campaigns have no
-// engine id: a completed booking that is not reported gets a reminder. A site
-// where that happens can set `sessionIdStorage: "always"`, which writes the id
-// to the device at once, as before.
+// engine id at all. Switch a site to "consent" only after seeing a booking
+// made there without a stored id reported as completed.
 const SESSION_ID_STORAGE_KEY = "ei_session_id";
 // When the id on the device was first stored (ms since epoch). The id is
 // dropped 30 days after that: the same time the attribution cookie lives, and
@@ -110,7 +115,7 @@ function stampSessionId(
         `${storedAt}:${basisCode(basis)}:${id}`,
     );
 }
-let sessionIdStorage: "always" | "consent" = "consent";
+let sessionIdStorage: "always" | "consent" = "always";
 let memorySessionId: string | undefined;
 // Whether the visitor has seen our contact section on this page load.
 let contactSectionShown = false;
@@ -295,9 +300,9 @@ export class AbandonedCartTool {
         try {
             // Check for existing session ID in localStorage
             sessionIdStorage =
-                this.options.sessionIdStorage === "always"
-                    ? "always"
-                    : "consent";
+                this.options.sessionIdStorage === "consent"
+                    ? "consent"
+                    : "always";
             this.loadSessionIdFromStorage();
             followSessionConsent();
             // One kept from before the visitor refused storage
