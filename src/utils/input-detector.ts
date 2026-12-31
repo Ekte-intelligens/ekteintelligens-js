@@ -125,6 +125,76 @@ export class InputDetector {
         );
     }
 
+    /**
+     * The first e-mail or phone field among the inputs this detector reads,
+     * or null when the page has none (yet). By the field itself, or by the
+     * name the campaign's mapping gives it.
+     */
+    public findContactInput(): HTMLInputElement | null {
+        if (typeof document === "undefined") return null;
+        return (
+            this.getTargetInputs().find((input) =>
+                this.isShownContactInput(input)
+            ) ?? null
+        );
+    }
+
+    /**
+     * Whether the campaign says which form or inputs it reads. Without that
+     * every input on every page is read, so a contact field being on the
+     * page says nothing about the visitor being at checkout.
+     */
+    public hasMapping(): boolean {
+        return !!(
+            this.inputMapping?.form_selector ||
+            (this.inputMapping?.inputs && this.inputMapping.inputs.length > 0)
+        );
+    }
+
+    /** Whether `input` is an e-mail or phone field this detector reads. */
+    public isReadContactInput(input: HTMLInputElement): boolean {
+        return (
+            this.getTargetInputs().includes(input) &&
+            this.isShownContactInput(input)
+        );
+    }
+
+    private isShownContactInput(input: HTMLInputElement): boolean {
+        if (!input.isConnected) return false;
+        if (
+            !this.isContactInput(input) &&
+            !/mail|phone|(^|[^a-z])tel/i.test(this.getFieldName(input))
+        ) {
+            return false;
+        }
+        // Not one the page keeps hidden (a collapsed login, a footer form
+        // behind a toggle)
+        for (
+            let element: HTMLElement | null = input;
+            element;
+            element = element.parentElement
+        ) {
+            if (
+                element.hidden ||
+                element.getAttribute("aria-hidden") === "true"
+            ) {
+                return false;
+            }
+            try {
+                const style = window.getComputedStyle(element);
+                if (
+                    style.display === "none" ||
+                    style.visibility === "hidden"
+                ) {
+                    return false;
+                }
+            } catch {
+                /* treated as shown */
+            }
+        }
+        return true;
+    }
+
     /** See setContactSource. */
     private isLeftToContactSource(input: HTMLInputElement): boolean {
         if (!this.contactSource || typeof document === "undefined") {

@@ -1,19 +1,19 @@
-var rr = Object.defineProperty;
-var ir = (i, e, t) => e in i ? rr(i, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : i[e] = t;
-var p = (i, e, t) => ir(i, typeof e != "symbol" ? e + "" : e, t);
-const q = class q {
+var Ni = Object.defineProperty;
+var Ui = (i, e, t) => e in i ? Ni(i, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : i[e] = t;
+var h = (i, e, t) => Ui(i, typeof e != "symbol" ? e + "" : e, t);
+const W = class W {
   constructor(e) {
-    p(this, "inputMapping");
-    p(this, "content", {});
-    p(this, "sessionId");
-    p(this, "hasEmailOrPhone", !1);
-    p(this, "onContentUpdate");
-    p(this, "contactSource", null);
+    h(this, "inputMapping");
+    h(this, "content", {});
+    h(this, "sessionId");
+    h(this, "hasEmailOrPhone", !1);
+    h(this, "onContentUpdate");
+    h(this, "contactSource", null);
     // One stable reference: `.bind(this)` returns a new function on every
     // call, so removeEventListener(this.handleInputBlur.bind(this)) never
     // removed anything and a stop/start cycle stacked duplicate listeners.
     // Adding the same reference twice is a no-op, so restarts are safe too.
-    p(this, "boundHandleInputBlur", (e) => this.handleInputBlur(e));
+    h(this, "boundHandleInputBlur", (e) => this.handleInputBlur(e));
     this.inputMapping = this.cleanInputMapping(e);
   }
   cleanInputMapping(e) {
@@ -22,7 +22,7 @@ const q = class q {
     return t.form_selector && (t.form_selector = this.cleanSelector(
       t.form_selector
     )), t.inputs && t.inputs.length > 0 && (t.inputs = t.inputs.map(
-      (s) => this.cleanSelector(s)
+      (n) => this.cleanSelector(n)
     )), t;
   }
   cleanSelector(e) {
@@ -48,8 +48,8 @@ const q = class q {
    * Store a field given outside the inputs this detector listens on, and
    * report it like any other. `silent` stores it without reporting.
    */
-  setField(e, t, s) {
-    this.content[e] = t, this.isEmailOrPhone(e, t) && (this.hasEmailOrPhone = !0), !(s != null && s.silent) && this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId);
+  setField(e, t, n) {
+    this.content[e] = t, this.isEmailOrPhone(e, t) && (this.hasEmailOrPhone = !0), !(n != null && n.silent) && this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId);
   }
   /**
    * Forget a field the visitor took back. Reported once more, so the
@@ -68,8 +68,46 @@ const q = class q {
   isContactInput(e) {
     const t = (e.getAttribute("type") || "").toLowerCase();
     if (t === "email" || t === "tel") return !0;
-    const s = (e.getAttribute("autocomplete") || "").toLowerCase();
-    return /(^|\s)(email|tel(-[a-z-]+)?)(\s|$)/.test(s) ? !0 : q.CONTACT_NAME.test(e.name || "") || q.CONTACT_NAME.test(e.id || "");
+    const n = (e.getAttribute("autocomplete") || "").toLowerCase();
+    return /(^|\s)(email|tel(-[a-z-]+)?)(\s|$)/.test(n) ? !0 : W.CONTACT_NAME.test(e.name || "") || W.CONTACT_NAME.test(e.id || "");
+  }
+  /**
+   * The first e-mail or phone field among the inputs this detector reads,
+   * or null when the page has none (yet). By the field itself, or by the
+   * name the campaign's mapping gives it.
+   */
+  findContactInput() {
+    return typeof document > "u" ? null : this.getTargetInputs().find(
+      (e) => this.isShownContactInput(e)
+    ) ?? null;
+  }
+  /**
+   * Whether the campaign says which form or inputs it reads. Without that
+   * every input on every page is read, so a contact field being on the
+   * page says nothing about the visitor being at checkout.
+   */
+  hasMapping() {
+    var e, t;
+    return !!((e = this.inputMapping) != null && e.form_selector || (t = this.inputMapping) != null && t.inputs && this.inputMapping.inputs.length > 0);
+  }
+  /** Whether `input` is an e-mail or phone field this detector reads. */
+  isReadContactInput(e) {
+    return this.getTargetInputs().includes(e) && this.isShownContactInput(e);
+  }
+  isShownContactInput(e) {
+    if (!e.isConnected || !this.isContactInput(e) && !/mail|phone|(^|[^a-z])tel/i.test(this.getFieldName(e)))
+      return !1;
+    for (let t = e; t; t = t.parentElement) {
+      if (t.hidden || t.getAttribute("aria-hidden") === "true")
+        return !1;
+      try {
+        const n = window.getComputedStyle(t);
+        if (n.display === "none" || n.visibility === "hidden")
+          return !1;
+      } catch {
+      }
+    }
+    return !0;
   }
   /** See setContactSource. */
   isLeftToContactSource(e) {
@@ -96,15 +134,15 @@ const q = class q {
    */
   isSensitiveInput(e) {
     const t = (e.getAttribute("type") || e.type || "").toLowerCase();
-    if (q.IGNORED_INPUT_TYPES.has(t)) return !0;
-    const s = (e.getAttribute("autocomplete") || "").toLowerCase();
+    if (W.IGNORED_INPUT_TYPES.has(t)) return !0;
+    const n = (e.getAttribute("autocomplete") || "").toLowerCase();
     return /(^|\s)(cc-[a-z-]+|current-password|new-password|one-time-code)(\s|$)/.test(
-      s
-    ) ? !0 : q.SENSITIVE_NAME.test(e.name || "") || q.SENSITIVE_NAME.test(e.id || "");
+      n
+    ) ? !0 : W.SENSITIVE_NAME.test(e.name || "") || W.SENSITIVE_NAME.test(e.id || "");
   }
   getTargetInputs() {
     const e = (t) => t.filter(
-      (s) => !this.isInputExcluded(s) && !this.isSensitiveInput(s) && !s.closest(`[${q.NO_CAPTURE_ATTRIBUTE}]`)
+      (n) => !this.isInputExcluded(n) && !this.isSensitiveInput(n) && !n.closest(`[${W.NO_CAPTURE_ATTRIBUTE}]`)
     );
     if (!this.inputMapping)
       return e(
@@ -129,37 +167,37 @@ const q = class q {
     var r;
     const t = (r = this.inputMapping) == null ? void 0 : r.excluded_inputs;
     if (!t || t.length === 0) return !1;
-    const s = (e.name || "").toLowerCase(), n = (e.id || "").toLowerCase();
+    const n = (e.name || "").toLowerCase(), s = (e.id || "").toLowerCase();
     return t.some((o) => {
       const a = o.toLowerCase();
-      return s !== "" && a === s || n !== "" && a === n;
+      return n !== "" && a === n || s !== "" && a === s;
     });
   }
   handleInputBlur(e) {
     const t = e.target;
     if (this.isInputExcluded(t) || this.isSensitiveInput(t) || this.isLeftToContactSource(t)) return;
-    const s = this.getFieldName(t);
+    const n = this.getFieldName(t);
     if ((t.type === "checkbox" || t.type === "radio") && !t.checked) {
-      t.type === "checkbox" && s in this.content && (delete this.content[s], this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId));
+      t.type === "checkbox" && n in this.content && (delete this.content[n], this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId));
       return;
     }
-    const n = t.value.trim();
-    n && (this.content[s] = n, this.isEmailOrPhone(s, n) && (this.hasEmailOrPhone = !0), this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId));
+    const s = t.value.trim();
+    s && (this.content[n] = s, this.isEmailOrPhone(n, s) && (this.hasEmailOrPhone = !0), this.hasEmailOrPhone && this.onContentUpdate && this.onContentUpdate(this.content, this.sessionId));
   }
   getFieldName(e) {
-    var s, n;
+    var n, s;
     let t = e.name || e.id || e.getAttribute("data-field") || e.type || "unknown";
-    if ((s = this.inputMapping) != null && s.field_mappings && this.inputMapping.field_mappings[t])
+    if ((n = this.inputMapping) != null && n.field_mappings && this.inputMapping.field_mappings[t])
       t = this.inputMapping.field_mappings[t];
-    else if ((n = this.inputMapping) != null && n.field_mappings) {
+    else if ((s = this.inputMapping) != null && s.field_mappings) {
       const r = e.getAttribute("autocomplete-data");
       r && this.inputMapping.field_mappings[r] && (t = this.inputMapping.field_mappings[r]);
     }
     return t;
   }
   isEmailOrPhone(e, t) {
-    const s = e.toLowerCase();
-    return s.includes("email") || s.includes("mail") ? this.isValidEmail(t) : s.includes("phone") || s.includes("tel") ? this.isValidPhone(t) : this.isValidEmail(t) || this.isValidPhone(t);
+    const n = e.toLowerCase();
+    return n.includes("email") || n.includes("mail") ? this.isValidEmail(t) : n.includes("phone") || n.includes("tel") ? this.isValidPhone(t) : this.isValidEmail(t) || this.isValidPhone(t);
   }
   isValidEmail(e) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -175,11 +213,11 @@ const q = class q {
   }
 };
 /** Inputs inside an element with this attribute are never captured. */
-p(q, "NO_CAPTURE_ATTRIBUTE", "data-ei-no-capture"), // name/id fragments of e-mail and phone fields.
-p(q, "CONTACT_NAME", /e-?mail|epost|phone|telefon|mobil|(^|[^a-z])tel([^a-z]|$)/i), // Input types that never hold contact details worth recovering a cart
+h(W, "NO_CAPTURE_ATTRIBUTE", "data-ei-no-capture"), // name/id fragments of e-mail and phone fields.
+h(W, "CONTACT_NAME", /e-?mail|epost|phone|telefon|mobil|(^|[^a-z])tel([^a-z]|$)/i), // Input types that never hold contact details worth recovering a cart
 // with. `password` is the one that matters: checkouts with a login or
 // create-account form had the password uploaded as session content.
-p(q, "IGNORED_INPUT_TYPES", /* @__PURE__ */ new Set([
+h(W, "IGNORED_INPUT_TYPES", /* @__PURE__ */ new Set([
   "password",
   "hidden",
   "file",
@@ -191,24 +229,24 @@ p(q, "IGNORED_INPUT_TYPES", /* @__PURE__ */ new Set([
 // Short fragments need boundaries so ordinary fields are not dropped:
 // "businessName" contains "ssn", "accNumber" contains "ccnumber",
 // "cardNotes" starts like "cardNo".
-p(q, "SENSITIVE_NAME", /passw|passord|pwd|cvc|cvv|card[-_ ]?(number|(num|no)([^a-z]|$))|security[-_ ]?code|kontonummer|account[-_ ]?number|personnummer|f[oø]dselsnummer|(^|[^a-z])(ssn|iban)([^a-z]|$)|(^|[^a-z])cc[-_]?(number|num|csc|exp)/i);
-let st = q;
-class or {
+h(W, "SENSITIVE_NAME", /passw|passord|pwd|cvc|cvv|card[-_ ]?(number|(num|no)([^a-z]|$))|security[-_ ]?code|kontonummer|account[-_ ]?number|personnummer|f[oø]dselsnummer|(^|[^a-z])(ssn|iban)([^a-z]|$)|(^|[^a-z])cc[-_]?(number|num|csc|exp)/i);
+let pt = W;
+class Fi {
   constructor(e) {
-    p(this, "productMapping");
+    h(this, "productMapping");
     this.productMapping = this.cleanProductMapping(e);
   }
   cleanProductMapping(e) {
     if (!e) return e;
     if (e.fields) {
-      const t = { ...e }, s = {};
-      for (const [n, r] of Object.entries(
+      const t = { ...e }, n = {};
+      for (const [s, r] of Object.entries(
         e.fields
       ))
-        s[n] = this.cleanSelector(
+        n[s] = this.cleanSelector(
           r
         );
-      return t.fields = s, t;
+      return t.fields = n, t;
     }
     return e;
   }
@@ -223,8 +261,8 @@ class or {
     const e = [], t = this.productMapping.fields;
     if (!t)
       return e;
-    const s = Object.values(t), n = this.findCommonParentSelector(s);
-    if (n && document.querySelectorAll(n).forEach((o) => {
+    const n = Object.values(t), s = this.findCommonParentSelector(n);
+    if (s && document.querySelectorAll(s).forEach((o) => {
       const a = this.extractProductFromFieldsMapping(
         o,
         t
@@ -237,7 +275,7 @@ class or {
       );
       r && Object.keys(r).length > 0 && e.push(r);
     }
-    return e.length === 0 && this.findElementsWithAnySelector(s).forEach((o) => {
+    return e.length === 0 && this.findElementsWithAnySelector(n).forEach((o) => {
       const a = this.extractProductFromFieldsMapping(
         o,
         t
@@ -248,15 +286,15 @@ class or {
   findCommonParentSelector(e) {
     const t = e[0];
     if (!t) return null;
-    const s = t.split(" > ");
-    if (s.length > 1) {
-      const r = s[0];
+    const n = t.split(" > ");
+    if (n.length > 1) {
+      const r = n[0];
       if (e.every(
         (a) => a.startsWith(r)
       ))
         return r;
     }
-    const n = [
+    const s = [
       "body",
       "main",
       "#content",
@@ -264,15 +302,15 @@ class or {
       ".main",
       ".content"
     ];
-    for (const r of n)
+    for (const r of s)
       if (document.querySelectorAll(r).length > 0)
         return r;
     return null;
   }
   extractProductFromFieldsMapping(e, t) {
     try {
-      const s = {};
-      for (const [n, r] of Object.entries(t)) {
+      const n = {};
+      for (const [s, r] of Object.entries(t)) {
         let o = this.extractValue(e, r);
         if (o === null && r.startsWith("data-")) {
           const a = document.querySelectorAll(
@@ -282,19 +320,19 @@ class or {
             r
           ));
         }
-        o !== null && (n.toLowerCase().includes("price") ? s[n] = this.extractPrice(
+        o !== null && (s.toLowerCase().includes("price") ? n[s] = this.extractPrice(
           e,
           r
-        ) : n.toLowerCase().includes("quantity") ? s[n] = this.extractQuantity(
+        ) : s.toLowerCase().includes("quantity") ? n[s] = this.extractQuantity(
           e,
           r
-        ) : s[n] = o);
+        ) : n[s] = o);
       }
-      return Object.keys(s).length > 0 ? s : null;
-    } catch (s) {
+      return Object.keys(n).length > 0 ? n : null;
+    } catch (n) {
       return console.warn(
         "Error extracting product from fields mapping:",
-        s
+        n
       ), null;
     }
   }
@@ -307,8 +345,8 @@ class or {
       ".product",
       ".item"
     ];
-    for (const s of t)
-      document.querySelectorAll(s).forEach((r) => {
+    for (const n of t)
+      document.querySelectorAll(n).forEach((r) => {
         const o = this.extractProductFromCommonElement(r);
         o && e.push(o);
       });
@@ -334,14 +372,14 @@ class or {
     }
   }
   extractValue(e, t) {
-    var s, n, r;
+    var n, s, r;
     try {
       if (t.startsWith("data-"))
         return e.getAttribute(t) || null;
       if (t.startsWith(">"))
         try {
           const a = e.querySelector(t);
-          return a && ((s = a.textContent) == null ? void 0 : s.trim()) || null;
+          return a && ((n = a.textContent) == null ? void 0 : n.trim()) || null;
         } catch (a) {
           return console.warn(`Invalid selector: ${t}`, a), null;
         }
@@ -351,7 +389,7 @@ class or {
           try {
             const l = e.querySelector(c);
             if (l)
-              return ((n = l.textContent) == null ? void 0 : n.trim()) || null;
+              return ((s = l.textContent) == null ? void 0 : s.trim()) || null;
           } catch (l) {
             console.warn(
               `Invalid selector in comma list: ${c}`,
@@ -371,41 +409,41 @@ class or {
     }
   }
   extractTextContent(e, t) {
-    var n;
-    const s = e.querySelector(t);
-    return s && ((n = s.textContent) == null ? void 0 : n.trim()) || null;
+    var s;
+    const n = e.querySelector(t);
+    return n && ((s = n.textContent) == null ? void 0 : s.trim()) || null;
   }
   extractPrice(e, t) {
-    const s = this.extractValue(e, t);
-    if (!s) return 0;
-    let n = s.replace(/^[A-Z]{3}\s*/i, "");
-    if (n = n.replace(/^[€$£¥]\s*/i, ""), n = n.replace(/[^\d.,]/g, ""), n.includes(",")) {
-      const o = n.split(",");
-      o.length === 2 && o[1].length === 3 ? n = o[0] + o[1] : n = n.replace(",", ".");
+    const n = this.extractValue(e, t);
+    if (!n) return 0;
+    let s = n.replace(/^[A-Z]{3}\s*/i, "");
+    if (s = s.replace(/^[€$£¥]\s*/i, ""), s = s.replace(/[^\d.,]/g, ""), s.includes(",")) {
+      const o = s.split(",");
+      o.length === 2 && o[1].length === 3 ? s = o[0] + o[1] : s = s.replace(",", ".");
     }
-    const r = parseFloat(n);
+    const r = parseFloat(s);
     return isNaN(r) ? 0 : r;
   }
   extractQuantity(e, t) {
-    const s = this.extractValue(e, t);
-    if (!s) return 1;
-    const n = parseInt(s);
-    return isNaN(n) ? 1 : n;
+    const n = this.extractValue(e, t);
+    if (!n) return 1;
+    const s = parseInt(n);
+    return isNaN(s) ? 1 : s;
   }
   findElementsWithAnySelector(e) {
     const t = /* @__PURE__ */ new Set();
-    for (const s of e)
+    for (const n of e)
       try {
-        document.querySelectorAll(s).forEach((r) => t.add(r));
-      } catch (n) {
-        console.warn(`Invalid selector: ${s}`, n);
+        document.querySelectorAll(n).forEach((r) => t.add(r));
+      } catch (s) {
+        console.warn(`Invalid selector: ${n}`, s);
       }
     return Array.from(t);
   }
 }
-class ar {
+class Mi {
   constructor(e) {
-    p(this, "totalSelector");
+    h(this, "totalSelector");
     this.totalSelector = e ? this.cleanSelector(e) : void 0;
   }
   cleanSelector(e) {
@@ -419,35 +457,35 @@ class ar {
       const t = document.querySelector(this.totalSelector);
       if (!t)
         return console.warn(`Total selector not found: ${this.totalSelector}`), 0;
-      const s = ((e = t.textContent) == null ? void 0 : e.trim()) || "";
-      if (!s)
+      const n = ((e = t.textContent) == null ? void 0 : e.trim()) || "";
+      if (!n)
         return console.warn(
           `No text content found for total selector: ${this.totalSelector}`
         ), 0;
-      let n = s.replace(/[^\d.,]/g, "");
-      const r = n.includes(","), o = n.includes(".");
+      let s = n.replace(/[^\d.,]/g, "");
+      const r = s.includes(","), o = s.includes(".");
       if (r && o) {
-        const c = n.lastIndexOf(","), l = n.lastIndexOf(".");
-        c > l ? n.substring(c + 1).length === 2 ? (n = n.replace(/\./g, ""), n = n.replace(",", ".")) : n = n.replace(/,/g, "") : n = n.replace(/,/g, "");
+        const c = s.lastIndexOf(","), l = s.lastIndexOf(".");
+        c > l ? s.substring(c + 1).length === 2 ? (s = s.replace(/\./g, ""), s = s.replace(",", ".")) : s = s.replace(/,/g, "") : s = s.replace(/,/g, "");
       } else if (r && !o) {
-        const c = n.match(/,/g);
+        const c = s.match(/,/g);
         if ((c ? c.length : 0) > 1)
-          n = n.replace(/,/g, "");
+          s = s.replace(/,/g, "");
         else {
-          const u = n.match(/,(\d+)$/);
-          u && u[1].length === 3 ? n = n.replace(",", "") : n = n.replace(",", ".");
+          const u = s.match(/,(\d+)$/);
+          u && u[1].length === 3 ? s = s.replace(",", "") : s = s.replace(",", ".");
         }
       } else if (!r && o) {
-        const c = n.match(/\./g);
+        const c = s.match(/\./g);
         if ((c ? c.length : 0) > 1)
-          n = n.replace(/\./g, "");
+          s = s.replace(/\./g, "");
         else {
-          const u = n.match(/\.(\d+)$/);
-          u && u[1].length === 3 && (n = n.replace(".", ""));
+          const u = s.match(/\.(\d+)$/);
+          u && u[1].length === 3 && (s = s.replace(".", ""));
         }
       }
-      const a = parseFloat(n);
-      return isNaN(a) ? (console.warn(`Could not parse total value: ${s}`), 0) : Math.round(a);
+      const a = parseFloat(s);
+      return isNaN(a) ? (console.warn(`Could not parse total value: ${n}`), 0) : Math.round(a);
     } catch (t) {
       return console.warn(
         `Error extracting total with selector: ${this.totalSelector}`,
@@ -459,36 +497,36 @@ class ar {
     return !!this.totalSelector;
   }
 }
-const cr = (i) => {
+const Bi = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ke).then(({ default: n }) => n(...t)) : e = fetch, (...t) => e(...t);
 };
-class ts extends Error {
-  constructor(e, t = "FunctionsError", s) {
-    super(e), this.name = t, this.context = s;
+class En extends Error {
+  constructor(e, t = "FunctionsError", n) {
+    super(e), this.name = t, this.context = n;
   }
 }
-class lr extends ts {
+class zi extends En {
   constructor(e) {
     super("Failed to send a request to the Edge Function", "FunctionsFetchError", e);
   }
 }
-class Is extends ts {
+class Xn extends En {
   constructor(e) {
     super("Relay Error invoking the Edge Function", "FunctionsRelayError", e);
   }
 }
-class As extends ts {
+class Qn extends En {
   constructor(e) {
     super("Edge Function returned a non-2xx status code", "FunctionsHttpError", e);
   }
 }
-var $t;
+var Qt;
 (function(i) {
   i.Any = "any", i.ApNortheast1 = "ap-northeast-1", i.ApNortheast2 = "ap-northeast-2", i.ApSouth1 = "ap-south-1", i.ApSoutheast1 = "ap-southeast-1", i.ApSoutheast2 = "ap-southeast-2", i.CaCentral1 = "ca-central-1", i.EuCentral1 = "eu-central-1", i.EuWest1 = "eu-west-1", i.EuWest2 = "eu-west-2", i.EuWest3 = "eu-west-3", i.SaEast1 = "sa-east-1", i.UsEast1 = "us-east-1", i.UsWest1 = "us-west-1", i.UsWest2 = "us-west-2";
-})($t || ($t = {}));
-var ur = function(i, e, t, s) {
-  function n(r) {
+})(Qt || (Qt = {}));
+var qi = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -496,27 +534,27 @@ var ur = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-class dr {
-  constructor(e, { headers: t = {}, customFetch: s, region: n = $t.Any } = {}) {
-    this.url = e, this.headers = t, this.region = n, this.fetch = cr(s);
+class Ki {
+  constructor(e, { headers: t = {}, customFetch: n, region: s = Qt.Any } = {}) {
+    this.url = e, this.headers = t, this.region = s, this.fetch = Bi(n);
   }
   /**
    * Updates the authorization header
@@ -531,64 +569,64 @@ class dr {
    * @param options - Options for invoking the Function.
    */
   invoke(e, t = {}) {
-    var s;
-    return ur(this, void 0, void 0, function* () {
+    var n;
+    return qi(this, void 0, void 0, function* () {
       try {
-        const { headers: n, method: r, body: o } = t;
+        const { headers: s, method: r, body: o } = t;
         let a = {}, { region: c } = t;
         c || (c = this.region);
         const l = new URL(`${this.url}/${e}`);
         c && c !== "any" && (a["x-region"] = c, l.searchParams.set("forceFunctionRegion", c));
         let u;
-        o && (n && !Object.prototype.hasOwnProperty.call(n, "Content-Type") || !n) && (typeof Blob < "u" && o instanceof Blob || o instanceof ArrayBuffer ? (a["Content-Type"] = "application/octet-stream", u = o) : typeof o == "string" ? (a["Content-Type"] = "text/plain", u = o) : typeof FormData < "u" && o instanceof FormData ? u = o : (a["Content-Type"] = "application/json", u = JSON.stringify(o)));
+        o && (s && !Object.prototype.hasOwnProperty.call(s, "Content-Type") || !s) && (typeof Blob < "u" && o instanceof Blob || o instanceof ArrayBuffer ? (a["Content-Type"] = "application/octet-stream", u = o) : typeof o == "string" ? (a["Content-Type"] = "text/plain", u = o) : typeof FormData < "u" && o instanceof FormData ? u = o : (a["Content-Type"] = "application/json", u = JSON.stringify(o)));
         const d = yield this.fetch(l.toString(), {
           method: r || "POST",
           // headers priority is (high to low):
           // 1. invoke-level headers
           // 2. client-level headers
           // 3. default Content-Type header
-          headers: Object.assign(Object.assign(Object.assign({}, a), this.headers), n),
+          headers: Object.assign(Object.assign(Object.assign({}, a), this.headers), s),
           body: u
-        }).catch((y) => {
-          throw new lr(y);
-        }), h = d.headers.get("x-relay-error");
-        if (h && h === "true")
-          throw new Is(d);
+        }).catch((v) => {
+          throw new zi(v);
+        }), f = d.headers.get("x-relay-error");
+        if (f && f === "true")
+          throw new Xn(d);
         if (!d.ok)
-          throw new As(d);
-        let f = ((s = d.headers.get("Content-Type")) !== null && s !== void 0 ? s : "text/plain").split(";")[0].trim(), g;
-        return f === "application/json" ? g = yield d.json() : f === "application/octet-stream" ? g = yield d.blob() : f === "text/event-stream" ? g = d : f === "multipart/form-data" ? g = yield d.formData() : g = yield d.text(), { data: g, error: null, response: d };
-      } catch (n) {
+          throw new Qn(d);
+        let p = ((n = d.headers.get("Content-Type")) !== null && n !== void 0 ? n : "text/plain").split(";")[0].trim(), g;
+        return p === "application/json" ? g = yield d.json() : p === "application/octet-stream" ? g = yield d.blob() : p === "text/event-stream" ? g = d : p === "multipart/form-data" ? g = yield d.formData() : g = yield d.text(), { data: g, error: null, response: d };
+      } catch (s) {
         return {
           data: null,
-          error: n,
-          response: n instanceof As || n instanceof Is ? n.context : void 0
+          error: s,
+          response: s instanceof Qn || s instanceof Xn ? s.context : void 0
         };
       }
     });
   }
 }
-var z = typeof globalThis < "u" ? globalThis : typeof window < "u" ? window : typeof global < "u" ? global : typeof self < "u" ? self : {};
-function hr(i) {
+var V = typeof globalThis < "u" ? globalThis : typeof window < "u" ? window : typeof global < "u" ? global : typeof self < "u" ? self : {};
+function Hi(i) {
   if (i.__esModule) return i;
   var e = i.default;
   if (typeof e == "function") {
-    var t = function s() {
-      return this instanceof s ? Reflect.construct(e, arguments, this.constructor) : e.apply(this, arguments);
+    var t = function n() {
+      return this instanceof n ? Reflect.construct(e, arguments, this.constructor) : e.apply(this, arguments);
     };
     t.prototype = e.prototype;
   } else t = {};
-  return Object.defineProperty(t, "__esModule", { value: !0 }), Object.keys(i).forEach(function(s) {
-    var n = Object.getOwnPropertyDescriptor(i, s);
-    Object.defineProperty(t, s, n.get ? n : {
+  return Object.defineProperty(t, "__esModule", { value: !0 }), Object.keys(i).forEach(function(n) {
+    var s = Object.getOwnPropertyDescriptor(i, n);
+    Object.defineProperty(t, n, s.get ? s : {
       enumerable: !0,
       get: function() {
-        return i[s];
+        return i[n];
       }
     });
   }), t;
 }
-var M = {}, ss = {}, ht = {}, We = {}, ft = {}, pt = {}, fr = function() {
+var K = {}, Cn = {}, It = {}, rt = {}, At = {}, Pt = {}, Wi = function() {
   if (typeof self < "u")
     return self;
   if (typeof window < "u")
@@ -596,31 +634,31 @@ var M = {}, ss = {}, ht = {}, We = {}, ft = {}, pt = {}, fr = function() {
   if (typeof global < "u")
     return global;
   throw new Error("unable to locate global object");
-}, Le = fr();
-const pr = Le.fetch, on = Le.fetch.bind(Le), an = Le.Headers, gr = Le.Request, mr = Le.Response, Ne = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+}, Be = Wi();
+const Vi = Be.fetch, Ds = Be.fetch.bind(Be), js = Be.Headers, Gi = Be.Request, Ji = Be.Response, Ke = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
-  Headers: an,
-  Request: gr,
-  Response: mr,
-  default: on,
-  fetch: pr
-}, Symbol.toStringTag, { value: "Module" })), yr = /* @__PURE__ */ hr(Ne);
-var gt = {};
-Object.defineProperty(gt, "__esModule", { value: !0 });
-let vr = class extends Error {
+  Headers: js,
+  Request: Gi,
+  Response: Ji,
+  default: Ds,
+  fetch: Vi
+}, Symbol.toStringTag, { value: "Module" })), Yi = /* @__PURE__ */ Hi(Ke);
+var Ot = {};
+Object.defineProperty(Ot, "__esModule", { value: !0 });
+let Xi = class extends Error {
   constructor(e) {
     super(e.message), this.name = "PostgrestError", this.details = e.details, this.hint = e.hint, this.code = e.code;
   }
 };
-gt.default = vr;
-var cn = z && z.__importDefault || function(i) {
+Ot.default = Xi;
+var $s = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(pt, "__esModule", { value: !0 });
-const br = cn(yr), wr = cn(gt);
-let _r = class {
+Object.defineProperty(Pt, "__esModule", { value: !0 });
+const Qi = $s(Yi), Zi = $s(Ot);
+let er = class {
   constructor(e) {
-    this.shouldThrowOnError = !1, this.method = e.method, this.url = e.url, this.headers = e.headers, this.schema = e.schema, this.body = e.body, this.shouldThrowOnError = e.shouldThrowOnError, this.signal = e.signal, this.isMaybeSingle = e.isMaybeSingle, e.fetch ? this.fetch = e.fetch : typeof fetch > "u" ? this.fetch = br.default : this.fetch = fetch;
+    this.shouldThrowOnError = !1, this.method = e.method, this.url = e.url, this.headers = e.headers, this.schema = e.schema, this.body = e.body, this.shouldThrowOnError = e.shouldThrowOnError, this.signal = e.signal, this.isMaybeSingle = e.isMaybeSingle, e.fetch ? this.fetch = e.fetch : typeof fetch > "u" ? this.fetch = Qi.default : this.fetch = fetch;
   }
   /**
    * If there's an error with the query, throwOnError will reject the promise by
@@ -639,49 +677,49 @@ let _r = class {
   }
   then(e, t) {
     this.schema === void 0 || (["GET", "HEAD"].includes(this.method) ? this.headers["Accept-Profile"] = this.schema : this.headers["Content-Profile"] = this.schema), this.method !== "GET" && this.method !== "HEAD" && (this.headers["Content-Type"] = "application/json");
-    const s = this.fetch;
-    let n = s(this.url.toString(), {
+    const n = this.fetch;
+    let s = n(this.url.toString(), {
       method: this.method,
       headers: this.headers,
       body: JSON.stringify(this.body),
       signal: this.signal
     }).then(async (r) => {
       var o, a, c;
-      let l = null, u = null, d = null, h = r.status, f = r.statusText;
+      let l = null, u = null, d = null, f = r.status, p = r.statusText;
       if (r.ok) {
         if (this.method !== "HEAD") {
-          const b = await r.text();
-          b === "" || (this.headers.Accept === "text/csv" || this.headers.Accept && this.headers.Accept.includes("application/vnd.pgrst.plan+text") ? u = b : u = JSON.parse(b));
+          const S = await r.text();
+          S === "" || (this.headers.Accept === "text/csv" || this.headers.Accept && this.headers.Accept.includes("application/vnd.pgrst.plan+text") ? u = S : u = JSON.parse(S));
         }
-        const y = (o = this.headers.Prefer) === null || o === void 0 ? void 0 : o.match(/count=(exact|planned|estimated)/), m = (a = r.headers.get("content-range")) === null || a === void 0 ? void 0 : a.split("/");
-        y && m && m.length > 1 && (d = parseInt(m[1])), this.isMaybeSingle && this.method === "GET" && Array.isArray(u) && (u.length > 1 ? (l = {
+        const v = (o = this.headers.Prefer) === null || o === void 0 ? void 0 : o.match(/count=(exact|planned|estimated)/), m = (a = r.headers.get("content-range")) === null || a === void 0 ? void 0 : a.split("/");
+        v && m && m.length > 1 && (d = parseInt(m[1])), this.isMaybeSingle && this.method === "GET" && Array.isArray(u) && (u.length > 1 ? (l = {
           // https://github.com/PostgREST/postgrest/blob/a867d79c42419af16c18c3fb019eba8df992626f/src/PostgREST/Error.hs#L553
           code: "PGRST116",
           details: `Results contain ${u.length} rows, application/vnd.pgrst.object+json requires 1 row`,
           hint: null,
           message: "JSON object requested, multiple (or no) rows returned"
-        }, u = null, d = null, h = 406, f = "Not Acceptable") : u.length === 1 ? u = u[0] : u = null);
+        }, u = null, d = null, f = 406, p = "Not Acceptable") : u.length === 1 ? u = u[0] : u = null);
       } else {
-        const y = await r.text();
+        const v = await r.text();
         try {
-          l = JSON.parse(y), Array.isArray(l) && r.status === 404 && (u = [], l = null, h = 200, f = "OK");
+          l = JSON.parse(v), Array.isArray(l) && r.status === 404 && (u = [], l = null, f = 200, p = "OK");
         } catch {
-          r.status === 404 && y === "" ? (h = 204, f = "No Content") : l = {
-            message: y
+          r.status === 404 && v === "" ? (f = 204, p = "No Content") : l = {
+            message: v
           };
         }
-        if (l && this.isMaybeSingle && (!((c = l == null ? void 0 : l.details) === null || c === void 0) && c.includes("0 rows")) && (l = null, h = 200, f = "OK"), l && this.shouldThrowOnError)
-          throw new wr.default(l);
+        if (l && this.isMaybeSingle && (!((c = l == null ? void 0 : l.details) === null || c === void 0) && c.includes("0 rows")) && (l = null, f = 200, p = "OK"), l && this.shouldThrowOnError)
+          throw new Zi.default(l);
       }
       return {
         error: l,
         data: u,
         count: d,
-        status: h,
-        statusText: f
+        status: f,
+        statusText: p
       };
     });
-    return this.shouldThrowOnError || (n = n.catch((r) => {
+    return this.shouldThrowOnError || (s = s.catch((r) => {
       var o, a, c;
       return {
         error: {
@@ -695,7 +733,7 @@ let _r = class {
         status: 0,
         statusText: ""
       };
-    })), n.then(e, t);
+    })), s.then(e, t);
   }
   /**
    * Override the type of the returned `data`.
@@ -732,13 +770,13 @@ let _r = class {
     return this;
   }
 };
-pt.default = _r;
-var Sr = z && z.__importDefault || function(i) {
+Pt.default = er;
+var tr = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(ft, "__esModule", { value: !0 });
-const kr = Sr(pt);
-let Er = class extends kr.default {
+Object.defineProperty(At, "__esModule", { value: !0 });
+const nr = tr(Pt);
+let sr = class extends nr.default {
   /**
    * Perform a SELECT on the query result.
    *
@@ -750,8 +788,8 @@ let Er = class extends kr.default {
    */
   select(e) {
     let t = !1;
-    const s = (e ?? "*").split("").map((n) => /\s/.test(n) && !t ? "" : (n === '"' && (t = !t), n)).join("");
-    return this.url.searchParams.set("select", s), this.headers.Prefer && (this.headers.Prefer += ","), this.headers.Prefer += "return=representation", this;
+    const n = (e ?? "*").split("").map((s) => /\s/.test(s) && !t ? "" : (s === '"' && (t = !t), s)).join("");
+    return this.url.searchParams.set("select", n), this.headers.Prefer && (this.headers.Prefer += ","), this.headers.Prefer += "return=representation", this;
   }
   /**
    * Order the query result by `column`.
@@ -771,9 +809,9 @@ let Er = class extends kr.default {
    * @param options.foreignTable - Deprecated, use `options.referencedTable`
    * instead
    */
-  order(e, { ascending: t = !0, nullsFirst: s, foreignTable: n, referencedTable: r = n } = {}) {
+  order(e, { ascending: t = !0, nullsFirst: n, foreignTable: s, referencedTable: r = s } = {}) {
     const o = r ? `${r}.order` : "order", a = this.url.searchParams.get(o);
-    return this.url.searchParams.set(o, `${a ? `${a},` : ""}${e}.${t ? "asc" : "desc"}${s === void 0 ? "" : s ? ".nullsfirst" : ".nullslast"}`), this;
+    return this.url.searchParams.set(o, `${a ? `${a},` : ""}${e}.${t ? "asc" : "desc"}${n === void 0 ? "" : n ? ".nullsfirst" : ".nullslast"}`), this;
   }
   /**
    * Limit the query result by `count`.
@@ -785,9 +823,9 @@ let Er = class extends kr.default {
    * @param options.foreignTable - Deprecated, use `options.referencedTable`
    * instead
    */
-  limit(e, { foreignTable: t, referencedTable: s = t } = {}) {
-    const n = typeof s > "u" ? "limit" : `${s}.limit`;
-    return this.url.searchParams.set(n, `${e}`), this;
+  limit(e, { foreignTable: t, referencedTable: n = t } = {}) {
+    const s = typeof n > "u" ? "limit" : `${n}.limit`;
+    return this.url.searchParams.set(s, `${e}`), this;
   }
   /**
    * Limit the query result by starting at an offset `from` and ending at the offset `to`.
@@ -804,8 +842,8 @@ let Er = class extends kr.default {
    * @param options.foreignTable - Deprecated, use `options.referencedTable`
    * instead
    */
-  range(e, t, { foreignTable: s, referencedTable: n = s } = {}) {
-    const r = typeof n > "u" ? "offset" : `${n}.offset`, o = typeof n > "u" ? "limit" : `${n}.limit`;
+  range(e, t, { foreignTable: n, referencedTable: s = n } = {}) {
+    const r = typeof s > "u" ? "offset" : `${s}.offset`, o = typeof s > "u" ? "limit" : `${s}.limit`;
     return this.url.searchParams.set(r, `${e}`), this.url.searchParams.set(o, `${t - e + 1}`), this;
   }
   /**
@@ -871,13 +909,13 @@ let Er = class extends kr.default {
    * @param options.format - The format of the output, can be `"text"` (default)
    * or `"json"`
    */
-  explain({ analyze: e = !1, verbose: t = !1, settings: s = !1, buffers: n = !1, wal: r = !1, format: o = "text" } = {}) {
+  explain({ analyze: e = !1, verbose: t = !1, settings: n = !1, buffers: s = !1, wal: r = !1, format: o = "text" } = {}) {
     var a;
     const c = [
       e ? "analyze" : null,
       t ? "verbose" : null,
-      s ? "settings" : null,
-      n ? "buffers" : null,
+      n ? "settings" : null,
+      s ? "buffers" : null,
       r ? "wal" : null
     ].filter(Boolean).join("|"), l = (a = this.headers.Accept) !== null && a !== void 0 ? a : "application/json";
     return this.headers.Accept = `application/vnd.pgrst.plan+${o}; for="${l}"; options=${c};`, o === "json" ? this : this;
@@ -901,13 +939,13 @@ let Er = class extends kr.default {
     return this;
   }
 };
-ft.default = Er;
-var Cr = z && z.__importDefault || function(i) {
+At.default = sr;
+var ir = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(We, "__esModule", { value: !0 });
-const Tr = Cr(ft);
-let Ir = class extends Tr.default {
+Object.defineProperty(rt, "__esModule", { value: !0 });
+const rr = ir(At);
+let or = class extends rr.default {
   /**
    * Match only rows where `column` is equal to `value`.
    *
@@ -1040,8 +1078,8 @@ let Ir = class extends Tr.default {
    * @param values - The values array to filter with
    */
   in(e, t) {
-    const s = Array.from(new Set(t)).map((n) => typeof n == "string" && new RegExp("[,()]").test(n) ? `"${n}"` : `${n}`).join(",");
-    return this.url.searchParams.append(e, `in.(${s})`), this;
+    const n = Array.from(new Set(t)).map((s) => typeof s == "string" && new RegExp("[,()]").test(s) ? `"${s}"` : `${s}`).join(",");
+    return this.url.searchParams.append(e, `in.(${n})`), this;
   }
   /**
    * Only relevant for jsonb, array, and range columns. Match only rows where
@@ -1136,10 +1174,10 @@ let Ir = class extends Tr.default {
    * @param options.config - The text search configuration to use
    * @param options.type - Change how the `query` text is interpreted
    */
-  textSearch(e, t, { config: s, type: n } = {}) {
+  textSearch(e, t, { config: n, type: s } = {}) {
     let r = "";
-    n === "plain" ? r = "pl" : n === "phrase" ? r = "ph" : n === "websearch" && (r = "w");
-    const o = s === void 0 ? "" : `(${s})`;
+    s === "plain" ? r = "pl" : s === "phrase" ? r = "ph" : s === "websearch" && (r = "w");
+    const o = n === void 0 ? "" : `(${n})`;
     return this.url.searchParams.append(e, `${r}fts${o}.${t}`), this;
   }
   /**
@@ -1150,8 +1188,8 @@ let Ir = class extends Tr.default {
    * to their filter values
    */
   match(e) {
-    return Object.entries(e).forEach(([t, s]) => {
-      this.url.searchParams.append(t, `eq.${s}`);
+    return Object.entries(e).forEach(([t, n]) => {
+      this.url.searchParams.append(t, `eq.${n}`);
     }), this;
   }
   /**
@@ -1167,8 +1205,8 @@ let Ir = class extends Tr.default {
    * PostgREST syntax
    * @param value - The value to filter with, following PostgREST syntax
    */
-  not(e, t, s) {
-    return this.url.searchParams.append(e, `not.${t}.${s}`), this;
+  not(e, t, n) {
+    return this.url.searchParams.append(e, `not.${t}.${n}`), this;
   }
   /**
    * Match only rows which satisfy at least one of the filters.
@@ -1185,9 +1223,9 @@ let Ir = class extends Tr.default {
    * instead of the parent table
    * @param options.foreignTable - Deprecated, use `referencedTable` instead
    */
-  or(e, { foreignTable: t, referencedTable: s = t } = {}) {
-    const n = s ? `${s}.or` : "or";
-    return this.url.searchParams.append(n, `(${e})`), this;
+  or(e, { foreignTable: t, referencedTable: n = t } = {}) {
+    const s = n ? `${n}.or` : "or";
+    return this.url.searchParams.append(s, `(${e})`), this;
   }
   /**
    * Match only rows which satisfy the filter. This is an escape hatch - you
@@ -1202,19 +1240,19 @@ let Ir = class extends Tr.default {
    * @param operator - The operator to filter with, following PostgREST syntax
    * @param value - The value to filter with, following PostgREST syntax
    */
-  filter(e, t, s) {
-    return this.url.searchParams.append(e, `${t}.${s}`), this;
+  filter(e, t, n) {
+    return this.url.searchParams.append(e, `${t}.${n}`), this;
   }
 };
-We.default = Ir;
-var Ar = z && z.__importDefault || function(i) {
+rt.default = or;
+var ar = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(ht, "__esModule", { value: !0 });
-const Be = Ar(We);
-let Pr = class {
-  constructor(e, { headers: t = {}, schema: s, fetch: n }) {
-    this.url = e, this.headers = t, this.schema = s, this.fetch = n;
+Object.defineProperty(It, "__esModule", { value: !0 });
+const Ge = ar(rt);
+let cr = class {
+  constructor(e, { headers: t = {}, schema: n, fetch: s }) {
+    this.url = e, this.headers = t, this.schema = n, this.fetch = s;
   }
   /**
    * Perform a SELECT query on the table or view.
@@ -1237,12 +1275,12 @@ let Pr = class {
    * `"estimated"`: Uses exact count for low numbers and planned count for high
    * numbers.
    */
-  select(e, { head: t = !1, count: s } = {}) {
-    const n = t ? "HEAD" : "GET";
+  select(e, { head: t = !1, count: n } = {}) {
+    const s = t ? "HEAD" : "GET";
     let r = !1;
     const o = (e ?? "*").split("").map((a) => /\s/.test(a) && !r ? "" : (a === '"' && (r = !r), a)).join("");
-    return this.url.searchParams.set("select", o), s && (this.headers.Prefer = `count=${s}`), new Be.default({
-      method: n,
+    return this.url.searchParams.set("select", o), n && (this.headers.Prefer = `count=${n}`), new Ge.default({
+      method: s,
       url: this.url,
       headers: this.headers,
       schema: this.schema,
@@ -1276,17 +1314,17 @@ let Pr = class {
    * Otherwise, use the default value for the column. Only applies for bulk
    * inserts.
    */
-  insert(e, { count: t, defaultToNull: s = !0 } = {}) {
-    const n = "POST", r = [];
-    if (this.headers.Prefer && r.push(this.headers.Prefer), t && r.push(`count=${t}`), s || r.push("missing=default"), this.headers.Prefer = r.join(","), Array.isArray(e)) {
+  insert(e, { count: t, defaultToNull: n = !0 } = {}) {
+    const s = "POST", r = [];
+    if (this.headers.Prefer && r.push(this.headers.Prefer), t && r.push(`count=${t}`), n || r.push("missing=default"), this.headers.Prefer = r.join(","), Array.isArray(e)) {
       const o = e.reduce((a, c) => a.concat(Object.keys(c)), []);
       if (o.length > 0) {
         const a = [...new Set(o)].map((c) => `"${c}"`);
         this.url.searchParams.set("columns", a.join(","));
       }
     }
-    return new Be.default({
-      method: n,
+    return new Ge.default({
+      method: s,
       url: this.url,
       headers: this.headers,
       schema: this.schema,
@@ -1333,16 +1371,16 @@ let Pr = class {
    * inserting new rows, not when merging with existing rows under
    * `ignoreDuplicates: false`. This also only applies when doing bulk upserts.
    */
-  upsert(e, { onConflict: t, ignoreDuplicates: s = !1, count: n, defaultToNull: r = !0 } = {}) {
-    const o = "POST", a = [`resolution=${s ? "ignore" : "merge"}-duplicates`];
-    if (t !== void 0 && this.url.searchParams.set("on_conflict", t), this.headers.Prefer && a.push(this.headers.Prefer), n && a.push(`count=${n}`), r || a.push("missing=default"), this.headers.Prefer = a.join(","), Array.isArray(e)) {
+  upsert(e, { onConflict: t, ignoreDuplicates: n = !1, count: s, defaultToNull: r = !0 } = {}) {
+    const o = "POST", a = [`resolution=${n ? "ignore" : "merge"}-duplicates`];
+    if (t !== void 0 && this.url.searchParams.set("on_conflict", t), this.headers.Prefer && a.push(this.headers.Prefer), s && a.push(`count=${s}`), r || a.push("missing=default"), this.headers.Prefer = a.join(","), Array.isArray(e)) {
       const c = e.reduce((l, u) => l.concat(Object.keys(u)), []);
       if (c.length > 0) {
         const l = [...new Set(c)].map((u) => `"${u}"`);
         this.url.searchParams.set("columns", l.join(","));
       }
     }
-    return new Be.default({
+    return new Ge.default({
       method: o,
       url: this.url,
       headers: this.headers,
@@ -1374,9 +1412,9 @@ let Pr = class {
    * numbers.
    */
   update(e, { count: t } = {}) {
-    const s = "PATCH", n = [];
-    return this.headers.Prefer && n.push(this.headers.Prefer), t && n.push(`count=${t}`), this.headers.Prefer = n.join(","), new Be.default({
-      method: s,
+    const n = "PATCH", s = [];
+    return this.headers.Prefer && s.push(this.headers.Prefer), t && s.push(`count=${t}`), this.headers.Prefer = s.join(","), new Ge.default({
+      method: n,
       url: this.url,
       headers: this.headers,
       schema: this.schema,
@@ -1405,8 +1443,8 @@ let Pr = class {
    * numbers.
    */
   delete({ count: e } = {}) {
-    const t = "DELETE", s = [];
-    return e && s.push(`count=${e}`), this.headers.Prefer && s.unshift(this.headers.Prefer), this.headers.Prefer = s.join(","), new Be.default({
+    const t = "DELETE", n = [];
+    return e && n.push(`count=${e}`), this.headers.Prefer && n.unshift(this.headers.Prefer), this.headers.Prefer = n.join(","), new Ge.default({
       method: t,
       url: this.url,
       headers: this.headers,
@@ -1416,21 +1454,21 @@ let Pr = class {
     });
   }
 };
-ht.default = Pr;
-var mt = {}, yt = {};
-Object.defineProperty(yt, "__esModule", { value: !0 });
-yt.version = void 0;
-yt.version = "0.0.0-automated";
-Object.defineProperty(mt, "__esModule", { value: !0 });
-mt.DEFAULT_HEADERS = void 0;
-const xr = yt;
-mt.DEFAULT_HEADERS = { "X-Client-Info": `postgrest-js/${xr.version}` };
-var ln = z && z.__importDefault || function(i) {
+It.default = cr;
+var Rt = {}, Lt = {};
+Object.defineProperty(Lt, "__esModule", { value: !0 });
+Lt.version = void 0;
+Lt.version = "0.0.0-automated";
+Object.defineProperty(Rt, "__esModule", { value: !0 });
+Rt.DEFAULT_HEADERS = void 0;
+const lr = Lt;
+Rt.DEFAULT_HEADERS = { "X-Client-Info": `postgrest-js/${lr.version}` };
+var Ns = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(ss, "__esModule", { value: !0 });
-const Or = ln(ht), Rr = ln(We), Lr = mt;
-let $r = class un {
+Object.defineProperty(Cn, "__esModule", { value: !0 });
+const ur = Ns(It), dr = Ns(rt), hr = Rt;
+let fr = class Us {
   // TODO: Add back shouldThrowOnError once we figure out the typings
   /**
    * Creates a PostgREST client.
@@ -1441,8 +1479,8 @@ let $r = class un {
    * @param options.schema - Postgres schema to switch to
    * @param options.fetch - Custom fetch
    */
-  constructor(e, { headers: t = {}, schema: s, fetch: n } = {}) {
-    this.url = e, this.headers = Object.assign(Object.assign({}, Lr.DEFAULT_HEADERS), t), this.schemaName = s, this.fetch = n;
+  constructor(e, { headers: t = {}, schema: n, fetch: s } = {}) {
+    this.url = e, this.headers = Object.assign(Object.assign({}, hr.DEFAULT_HEADERS), t), this.schemaName = n, this.fetch = s;
   }
   /**
    * Perform a query on a table or a view.
@@ -1451,7 +1489,7 @@ let $r = class un {
    */
   from(e) {
     const t = new URL(`${this.url}/${e}`);
-    return new Or.default(t, {
+    return new ur.default(t, {
       headers: Object.assign({}, this.headers),
       schema: this.schemaName,
       fetch: this.fetch
@@ -1465,7 +1503,7 @@ let $r = class un {
    * @param schema - The schema to query
    */
   schema(e) {
-    return new un(this.url, {
+    return new Us(this.url, {
       headers: this.headers,
       schema: e,
       fetch: this.fetch
@@ -1494,15 +1532,15 @@ let $r = class un {
    * `"estimated"`: Uses exact count for low numbers and planned count for high
    * numbers.
    */
-  rpc(e, t = {}, { head: s = !1, get: n = !1, count: r } = {}) {
+  rpc(e, t = {}, { head: n = !1, get: s = !1, count: r } = {}) {
     let o;
     const a = new URL(`${this.url}/rpc/${e}`);
     let c;
-    s || n ? (o = s ? "HEAD" : "GET", Object.entries(t).filter(([u, d]) => d !== void 0).map(([u, d]) => [u, Array.isArray(d) ? `{${d.join(",")}}` : `${d}`]).forEach(([u, d]) => {
+    n || s ? (o = n ? "HEAD" : "GET", Object.entries(t).filter(([u, d]) => d !== void 0).map(([u, d]) => [u, Array.isArray(d) ? `{${d.join(",")}}` : `${d}`]).forEach(([u, d]) => {
       a.searchParams.append(u, d);
     })) : (o = "POST", c = t);
     const l = Object.assign({}, this.headers);
-    return r && (l.Prefer = `count=${r}`), new Rr.default({
+    return r && (l.Prefer = `count=${r}`), new dr.default({
       method: o,
       url: a,
       headers: l,
@@ -1513,41 +1551,41 @@ let $r = class un {
     });
   }
 };
-ss.default = $r;
-var Ue = z && z.__importDefault || function(i) {
+Cn.default = fr;
+var He = V && V.__importDefault || function(i) {
   return i && i.__esModule ? i : { default: i };
 };
-Object.defineProperty(M, "__esModule", { value: !0 });
-M.PostgrestError = M.PostgrestBuilder = M.PostgrestTransformBuilder = M.PostgrestFilterBuilder = M.PostgrestQueryBuilder = M.PostgrestClient = void 0;
-const dn = Ue(ss);
-M.PostgrestClient = dn.default;
-const hn = Ue(ht);
-M.PostgrestQueryBuilder = hn.default;
-const fn = Ue(We);
-M.PostgrestFilterBuilder = fn.default;
-const pn = Ue(ft);
-M.PostgrestTransformBuilder = pn.default;
-const gn = Ue(pt);
-M.PostgrestBuilder = gn.default;
-const mn = Ue(gt);
-M.PostgrestError = mn.default;
-var jr = M.default = {
-  PostgrestClient: dn.default,
-  PostgrestQueryBuilder: hn.default,
-  PostgrestFilterBuilder: fn.default,
-  PostgrestTransformBuilder: pn.default,
-  PostgrestBuilder: gn.default,
-  PostgrestError: mn.default
+Object.defineProperty(K, "__esModule", { value: !0 });
+K.PostgrestError = K.PostgrestBuilder = K.PostgrestTransformBuilder = K.PostgrestFilterBuilder = K.PostgrestQueryBuilder = K.PostgrestClient = void 0;
+const Fs = He(Cn);
+K.PostgrestClient = Fs.default;
+const Ms = He(It);
+K.PostgrestQueryBuilder = Ms.default;
+const Bs = He(rt);
+K.PostgrestFilterBuilder = Bs.default;
+const zs = He(At);
+K.PostgrestTransformBuilder = zs.default;
+const qs = He(Pt);
+K.PostgrestBuilder = qs.default;
+const Ks = He(Ot);
+K.PostgrestError = Ks.default;
+var pr = K.default = {
+  PostgrestClient: Fs.default,
+  PostgrestQueryBuilder: Ms.default,
+  PostgrestFilterBuilder: Bs.default,
+  PostgrestTransformBuilder: zs.default,
+  PostgrestBuilder: qs.default,
+  PostgrestError: Ks.default
 };
 const {
-  PostgrestClient: Dr,
-  PostgrestQueryBuilder: Ra,
-  PostgrestFilterBuilder: La,
-  PostgrestTransformBuilder: $a,
-  PostgrestBuilder: ja,
-  PostgrestError: Da
-} = jr;
-function Nr() {
+  PostgrestClient: gr,
+  PostgrestQueryBuilder: Ic,
+  PostgrestFilterBuilder: Ac,
+  PostgrestTransformBuilder: Pc,
+  PostgrestBuilder: Oc,
+  PostgrestError: Rc
+} = pr;
+function mr() {
   if (typeof WebSocket < "u")
     return WebSocket;
   if (typeof global.WebSocket < "u")
@@ -1558,28 +1596,28 @@ function Nr() {
     return self.WebSocket;
   throw new Error("`WebSocket` is not supported in this environment");
 }
-const Ur = Nr(), Fr = "2.11.15", Mr = `realtime-js/${Fr}`, Br = "1.0.0", yn = 1e4, qr = 1e3;
-var ze;
+const yr = mr(), vr = "2.11.15", br = `realtime-js/${vr}`, wr = "1.0.0", Hs = 1e4, _r = 1e3;
+var et;
 (function(i) {
   i[i.connecting = 0] = "connecting", i[i.open = 1] = "open", i[i.closing = 2] = "closing", i[i.closed = 3] = "closed";
-})(ze || (ze = {}));
-var D;
+})(et || (et = {}));
+var M;
 (function(i) {
   i.closed = "closed", i.errored = "errored", i.joined = "joined", i.joining = "joining", i.leaving = "leaving";
-})(D || (D = {}));
-var W;
+})(M || (M = {}));
+var X;
 (function(i) {
   i.close = "phx_close", i.error = "phx_error", i.join = "phx_join", i.reply = "phx_reply", i.leave = "phx_leave", i.access_token = "access_token";
-})(W || (W = {}));
-var jt;
+})(X || (X = {}));
+var Zt;
 (function(i) {
   i.websocket = "websocket";
-})(jt || (jt = {}));
-var be;
+})(Zt || (Zt = {}));
+var Ee;
 (function(i) {
   i.Connecting = "connecting", i.Open = "open", i.Closing = "closing", i.Closed = "closed";
-})(be || (be = {}));
-class zr {
+})(Ee || (Ee = {}));
+class Sr {
   constructor() {
     this.HEADER_LENGTH = 1;
   }
@@ -1587,21 +1625,21 @@ class zr {
     return e.constructor === ArrayBuffer ? t(this._binaryDecode(e)) : t(typeof e == "string" ? JSON.parse(e) : {});
   }
   _binaryDecode(e) {
-    const t = new DataView(e), s = new TextDecoder();
-    return this._decodeBroadcast(e, t, s);
+    const t = new DataView(e), n = new TextDecoder();
+    return this._decodeBroadcast(e, t, n);
   }
-  _decodeBroadcast(e, t, s) {
-    const n = t.getUint8(1), r = t.getUint8(2);
+  _decodeBroadcast(e, t, n) {
+    const s = t.getUint8(1), r = t.getUint8(2);
     let o = this.HEADER_LENGTH + 2;
-    const a = s.decode(e.slice(o, o + n));
-    o = o + n;
-    const c = s.decode(e.slice(o, o + r));
+    const a = n.decode(e.slice(o, o + s));
+    o = o + s;
+    const c = n.decode(e.slice(o, o + r));
     o = o + r;
-    const l = JSON.parse(s.decode(e.slice(o, e.byteLength)));
+    const l = JSON.parse(n.decode(e.slice(o, e.byteLength)));
     return { ref: null, topic: a, event: c, payload: l };
   }
 }
-class vn {
+class Ws {
   constructor(e, t) {
     this.callback = e, this.timerCalc = t, this.timer = void 0, this.tries = 0, this.callback = e, this.timerCalc = t;
   }
@@ -1615,56 +1653,56 @@ class vn {
     }, this.timerCalc(this.tries + 1));
   }
 }
-var x;
+var R;
 (function(i) {
   i.abstime = "abstime", i.bool = "bool", i.date = "date", i.daterange = "daterange", i.float4 = "float4", i.float8 = "float8", i.int2 = "int2", i.int4 = "int4", i.int4range = "int4range", i.int8 = "int8", i.int8range = "int8range", i.json = "json", i.jsonb = "jsonb", i.money = "money", i.numeric = "numeric", i.oid = "oid", i.reltime = "reltime", i.text = "text", i.time = "time", i.timestamp = "timestamp", i.timestamptz = "timestamptz", i.timetz = "timetz", i.tsrange = "tsrange", i.tstzrange = "tstzrange";
-})(x || (x = {}));
-const Ps = (i, e, t = {}) => {
-  var s;
-  const n = (s = t.skipTypes) !== null && s !== void 0 ? s : [];
-  return Object.keys(e).reduce((r, o) => (r[o] = Kr(o, i, e, n), r), {});
-}, Kr = (i, e, t, s) => {
-  const n = e.find((a) => a.name === i), r = n == null ? void 0 : n.type, o = t[i];
-  return r && !s.includes(r) ? bn(r, o) : Dt(o);
-}, bn = (i, e) => {
+})(R || (R = {}));
+const Zn = (i, e, t = {}) => {
+  var n;
+  const s = (n = t.skipTypes) !== null && n !== void 0 ? n : [];
+  return Object.keys(e).reduce((r, o) => (r[o] = kr(o, i, e, s), r), {});
+}, kr = (i, e, t, n) => {
+  const s = e.find((a) => a.name === i), r = s == null ? void 0 : s.type, o = t[i];
+  return r && !n.includes(r) ? Vs(r, o) : en(o);
+}, Vs = (i, e) => {
   if (i.charAt(0) === "_") {
     const t = i.slice(1, i.length);
-    return Gr(e, t);
+    return Tr(e, t);
   }
   switch (i) {
-    case x.bool:
-      return Hr(e);
-    case x.float4:
-    case x.float8:
-    case x.int2:
-    case x.int4:
-    case x.int8:
-    case x.numeric:
-    case x.oid:
-      return Vr(e);
-    case x.json:
-    case x.jsonb:
-      return Wr(e);
-    case x.timestamp:
-      return Jr(e);
-    case x.abstime:
-    case x.date:
-    case x.daterange:
-    case x.int4range:
-    case x.int8range:
-    case x.money:
-    case x.reltime:
-    case x.text:
-    case x.time:
-    case x.timestamptz:
-    case x.timetz:
-    case x.tsrange:
-    case x.tstzrange:
-      return Dt(e);
+    case R.bool:
+      return Er(e);
+    case R.float4:
+    case R.float8:
+    case R.int2:
+    case R.int4:
+    case R.int8:
+    case R.numeric:
+    case R.oid:
+      return Cr(e);
+    case R.json:
+    case R.jsonb:
+      return xr(e);
+    case R.timestamp:
+      return Ir(e);
+    case R.abstime:
+    case R.date:
+    case R.daterange:
+    case R.int4range:
+    case R.int8range:
+    case R.money:
+    case R.reltime:
+    case R.text:
+    case R.time:
+    case R.timestamptz:
+    case R.timetz:
+    case R.tsrange:
+    case R.tstzrange:
+      return en(e);
     default:
-      return Dt(e);
+      return en(e);
   }
-}, Dt = (i) => i, Hr = (i) => {
+}, en = (i) => i, Er = (i) => {
   switch (i) {
     case "t":
       return !0;
@@ -1673,14 +1711,14 @@ const Ps = (i, e, t = {}) => {
     default:
       return i;
   }
-}, Vr = (i) => {
+}, Cr = (i) => {
   if (typeof i == "string") {
     const e = parseFloat(i);
     if (!Number.isNaN(e))
       return e;
   }
   return i;
-}, Wr = (i) => {
+}, xr = (i) => {
   if (typeof i == "string")
     try {
       return JSON.parse(i);
@@ -1688,11 +1726,11 @@ const Ps = (i, e, t = {}) => {
       return console.log(`JSON parse error: ${e}`), i;
     }
   return i;
-}, Gr = (i, e) => {
+}, Tr = (i, e) => {
   if (typeof i != "string")
     return i;
-  const t = i.length - 1, s = i[t];
-  if (i[0] === "{" && s === "}") {
+  const t = i.length - 1, n = i[t];
+  if (i[0] === "{" && n === "}") {
     let r;
     const o = i.slice(1, t);
     try {
@@ -1700,14 +1738,14 @@ const Ps = (i, e, t = {}) => {
     } catch {
       r = o ? o.split(",") : [];
     }
-    return r.map((a) => bn(e, a));
+    return r.map((a) => Vs(e, a));
   }
   return i;
-}, Jr = (i) => typeof i == "string" ? i.replace(" ", "T") : i, wn = (i) => {
+}, Ir = (i) => typeof i == "string" ? i.replace(" ", "T") : i, Gs = (i) => {
   let e = i;
   return e = e.replace(/^ws/i, "http"), e = e.replace(/(\/socket\/websocket|\/socket|\/websocket)\/?$/i, ""), e.replace(/\/+$/, "");
 };
-class kt {
+class Mt {
   /**
    * Initializes the Push
    *
@@ -1716,8 +1754,8 @@ class kt {
    * @param payload The payload, for example `{user_id: 123}`
    * @param timeout The push timeout in milliseconds
    */
-  constructor(e, t, s = {}, n = yn) {
-    this.channel = e, this.event = t, this.payload = s, this.timeout = n, this.sent = !1, this.timeoutTimer = void 0, this.ref = "", this.receivedResp = null, this.recHooks = [], this.refEvent = null;
+  constructor(e, t, n = {}, s = Hs) {
+    this.channel = e, this.event = t, this.payload = n, this.timeout = s, this.sent = !1, this.timeoutTimer = void 0, this.ref = "", this.receivedResp = null, this.recHooks = [], this.refEvent = null;
   }
   resend(e) {
     this.timeout = e, this._cancelRefEvent(), this.ref = "", this.refEvent = null, this.receivedResp = null, this.sent = !1, this.send();
@@ -1735,8 +1773,8 @@ class kt {
     this.payload = Object.assign(Object.assign({}, this.payload), e);
   }
   receive(e, t) {
-    var s;
-    return this._hasReceived(e) && t((s = this.receivedResp) === null || s === void 0 ? void 0 : s.response), this.recHooks.push({ status: e, callback: t }), this;
+    var n;
+    return this._hasReceived(e) && t((n = this.receivedResp) === null || n === void 0 ? void 0 : n.response), this.recHooks.push({ status: e, callback: t }), this;
   }
   startTimeout() {
     if (this.timeoutTimer)
@@ -1762,17 +1800,17 @@ class kt {
     clearTimeout(this.timeoutTimer), this.timeoutTimer = void 0;
   }
   _matchReceive({ status: e, response: t }) {
-    this.recHooks.filter((s) => s.status === e).forEach((s) => s.callback(t));
+    this.recHooks.filter((n) => n.status === e).forEach((n) => n.callback(t));
   }
   _hasReceived(e) {
     return this.receivedResp && this.receivedResp.status === e;
   }
 }
-var xs;
+var es;
 (function(i) {
   i.SYNC = "sync", i.JOIN = "join", i.LEAVE = "leave";
-})(xs || (xs = {}));
-class Ke {
+})(es || (es = {}));
+class tt {
   /**
    * Initializes the Presence.
    *
@@ -1789,29 +1827,29 @@ class Ke {
       onSync: () => {
       }
     };
-    const s = (t == null ? void 0 : t.events) || {
+    const n = (t == null ? void 0 : t.events) || {
       state: "presence_state",
       diff: "presence_diff"
     };
-    this.channel._on(s.state, {}, (n) => {
+    this.channel._on(n.state, {}, (s) => {
       const { onJoin: r, onLeave: o, onSync: a } = this.caller;
-      this.joinRef = this.channel._joinRef(), this.state = Ke.syncState(this.state, n, r, o), this.pendingDiffs.forEach((c) => {
-        this.state = Ke.syncDiff(this.state, c, r, o);
+      this.joinRef = this.channel._joinRef(), this.state = tt.syncState(this.state, s, r, o), this.pendingDiffs.forEach((c) => {
+        this.state = tt.syncDiff(this.state, c, r, o);
       }), this.pendingDiffs = [], a();
-    }), this.channel._on(s.diff, {}, (n) => {
+    }), this.channel._on(n.diff, {}, (s) => {
       const { onJoin: r, onLeave: o, onSync: a } = this.caller;
-      this.inPendingSyncState() ? this.pendingDiffs.push(n) : (this.state = Ke.syncDiff(this.state, n, r, o), a());
-    }), this.onJoin((n, r, o) => {
+      this.inPendingSyncState() ? this.pendingDiffs.push(s) : (this.state = tt.syncDiff(this.state, s, r, o), a());
+    }), this.onJoin((s, r, o) => {
       this.channel._trigger("presence", {
         event: "join",
-        key: n,
+        key: s,
         currentPresences: r,
         newPresences: o
       });
-    }), this.onLeave((n, r, o) => {
+    }), this.onLeave((s, r, o) => {
       this.channel._trigger("presence", {
         event: "leave",
-        key: n,
+        key: s,
         currentPresences: r,
         leftPresences: o
       });
@@ -1829,18 +1867,18 @@ class Ke {
    *
    * @internal
    */
-  static syncState(e, t, s, n) {
+  static syncState(e, t, n, s) {
     const r = this.cloneDeep(e), o = this.transformState(t), a = {}, c = {};
     return this.map(r, (l, u) => {
       o[l] || (c[l] = u);
     }), this.map(o, (l, u) => {
       const d = r[l];
       if (d) {
-        const h = u.map((m) => m.presence_ref), f = d.map((m) => m.presence_ref), g = u.filter((m) => f.indexOf(m.presence_ref) < 0), y = d.filter((m) => h.indexOf(m.presence_ref) < 0);
-        g.length > 0 && (a[l] = g), y.length > 0 && (c[l] = y);
+        const f = u.map((m) => m.presence_ref), p = d.map((m) => m.presence_ref), g = u.filter((m) => p.indexOf(m.presence_ref) < 0), v = d.filter((m) => f.indexOf(m.presence_ref) < 0);
+        g.length > 0 && (a[l] = g), v.length > 0 && (c[l] = v);
       } else
         a[l] = u;
-    }), this.syncDiff(r, { joins: a, leaves: c }, s, n);
+    }), this.syncDiff(r, { joins: a, leaves: c }, n, s);
   }
   /**
    * Used to sync a diff of presence join and leave events from the
@@ -1852,32 +1890,32 @@ class Ke {
    *
    * @internal
    */
-  static syncDiff(e, t, s, n) {
+  static syncDiff(e, t, n, s) {
     const { joins: r, leaves: o } = {
       joins: this.transformState(t.joins),
       leaves: this.transformState(t.leaves)
     };
-    return s || (s = () => {
-    }), n || (n = () => {
+    return n || (n = () => {
+    }), s || (s = () => {
     }), this.map(r, (a, c) => {
       var l;
       const u = (l = e[a]) !== null && l !== void 0 ? l : [];
       if (e[a] = this.cloneDeep(c), u.length > 0) {
-        const d = e[a].map((f) => f.presence_ref), h = u.filter((f) => d.indexOf(f.presence_ref) < 0);
-        e[a].unshift(...h);
+        const d = e[a].map((p) => p.presence_ref), f = u.filter((p) => d.indexOf(p.presence_ref) < 0);
+        e[a].unshift(...f);
       }
-      s(a, u, c);
+      n(a, u, c);
     }), this.map(o, (a, c) => {
       let l = e[a];
       if (!l)
         return;
       const u = c.map((d) => d.presence_ref);
-      l = l.filter((d) => u.indexOf(d.presence_ref) < 0), e[a] = l, n(a, l, c), l.length === 0 && delete e[a];
+      l = l.filter((d) => u.indexOf(d.presence_ref) < 0), e[a] = l, s(a, l, c), l.length === 0 && delete e[a];
     }), e;
   }
   /** @internal */
   static map(e, t) {
-    return Object.getOwnPropertyNames(e).map((s) => t(s, e[s]));
+    return Object.getOwnPropertyNames(e).map((n) => t(n, e[n]));
   }
   /**
    * Remove 'metas' key
@@ -1903,9 +1941,9 @@ class Ke {
    * @internal
    */
   static transformState(e) {
-    return e = this.cloneDeep(e), Object.getOwnPropertyNames(e).reduce((t, s) => {
-      const n = e[s];
-      return "metas" in n ? t[s] = n.metas.map((r) => (r.presence_ref = r.phx_ref, delete r.phx_ref, delete r.phx_ref_prev, r)) : t[s] = n, t;
+    return e = this.cloneDeep(e), Object.getOwnPropertyNames(e).reduce((t, n) => {
+      const s = e[n];
+      return "metas" in s ? t[n] = s.metas.map((r) => (r.presence_ref = r.phx_ref, delete r.phx_ref, delete r.phx_ref_prev, r)) : t[n] = s, t;
     }, {});
   }
   /** @internal */
@@ -1929,71 +1967,71 @@ class Ke {
     return !this.joinRef || this.joinRef !== this.channel._joinRef();
   }
 }
-var Os;
+var ts;
 (function(i) {
   i.ALL = "*", i.INSERT = "INSERT", i.UPDATE = "UPDATE", i.DELETE = "DELETE";
-})(Os || (Os = {}));
-var Rs;
+})(ts || (ts = {}));
+var ns;
 (function(i) {
   i.BROADCAST = "broadcast", i.PRESENCE = "presence", i.POSTGRES_CHANGES = "postgres_changes", i.SYSTEM = "system";
-})(Rs || (Rs = {}));
-var Q;
+})(ns || (ns = {}));
+var se;
 (function(i) {
   i.SUBSCRIBED = "SUBSCRIBED", i.TIMED_OUT = "TIMED_OUT", i.CLOSED = "CLOSED", i.CHANNEL_ERROR = "CHANNEL_ERROR";
-})(Q || (Q = {}));
-class ns {
-  constructor(e, t = { config: {} }, s) {
-    this.topic = e, this.params = t, this.socket = s, this.bindings = {}, this.state = D.closed, this.joinedOnce = !1, this.pushBuffer = [], this.subTopic = e.replace(/^realtime:/i, ""), this.params.config = Object.assign({
+})(se || (se = {}));
+class xn {
+  constructor(e, t = { config: {} }, n) {
+    this.topic = e, this.params = t, this.socket = n, this.bindings = {}, this.state = M.closed, this.joinedOnce = !1, this.pushBuffer = [], this.subTopic = e.replace(/^realtime:/i, ""), this.params.config = Object.assign({
       broadcast: { ack: !1, self: !1 },
       presence: { key: "" },
       private: !1
-    }, t.config), this.timeout = this.socket.timeout, this.joinPush = new kt(this, W.join, this.params, this.timeout), this.rejoinTimer = new vn(() => this._rejoinUntilConnected(), this.socket.reconnectAfterMs), this.joinPush.receive("ok", () => {
-      this.state = D.joined, this.rejoinTimer.reset(), this.pushBuffer.forEach((n) => n.send()), this.pushBuffer = [];
+    }, t.config), this.timeout = this.socket.timeout, this.joinPush = new Mt(this, X.join, this.params, this.timeout), this.rejoinTimer = new Ws(() => this._rejoinUntilConnected(), this.socket.reconnectAfterMs), this.joinPush.receive("ok", () => {
+      this.state = M.joined, this.rejoinTimer.reset(), this.pushBuffer.forEach((s) => s.send()), this.pushBuffer = [];
     }), this._onClose(() => {
-      this.rejoinTimer.reset(), this.socket.log("channel", `close ${this.topic} ${this._joinRef()}`), this.state = D.closed, this.socket._remove(this);
-    }), this._onError((n) => {
-      this._isLeaving() || this._isClosed() || (this.socket.log("channel", `error ${this.topic}`, n), this.state = D.errored, this.rejoinTimer.scheduleTimeout());
+      this.rejoinTimer.reset(), this.socket.log("channel", `close ${this.topic} ${this._joinRef()}`), this.state = M.closed, this.socket._remove(this);
+    }), this._onError((s) => {
+      this._isLeaving() || this._isClosed() || (this.socket.log("channel", `error ${this.topic}`, s), this.state = M.errored, this.rejoinTimer.scheduleTimeout());
     }), this.joinPush.receive("timeout", () => {
-      this._isJoining() && (this.socket.log("channel", `timeout ${this.topic}`, this.joinPush.timeout), this.state = D.errored, this.rejoinTimer.scheduleTimeout());
-    }), this._on(W.reply, {}, (n, r) => {
-      this._trigger(this._replyEventName(r), n);
-    }), this.presence = new Ke(this), this.broadcastEndpointURL = wn(this.socket.endPoint) + "/api/broadcast", this.private = this.params.config.private || !1;
+      this._isJoining() && (this.socket.log("channel", `timeout ${this.topic}`, this.joinPush.timeout), this.state = M.errored, this.rejoinTimer.scheduleTimeout());
+    }), this._on(X.reply, {}, (s, r) => {
+      this._trigger(this._replyEventName(r), s);
+    }), this.presence = new tt(this), this.broadcastEndpointURL = Gs(this.socket.endPoint) + "/api/broadcast", this.private = this.params.config.private || !1;
   }
   /** Subscribe registers your client with the server */
   subscribe(e, t = this.timeout) {
-    var s, n;
-    if (this.socket.isConnected() || this.socket.connect(), this.state == D.closed) {
+    var n, s;
+    if (this.socket.isConnected() || this.socket.connect(), this.state == M.closed) {
       const { config: { broadcast: r, presence: o, private: a } } = this.params;
-      this._onError((u) => e == null ? void 0 : e(Q.CHANNEL_ERROR, u)), this._onClose(() => e == null ? void 0 : e(Q.CLOSED));
+      this._onError((u) => e == null ? void 0 : e(se.CHANNEL_ERROR, u)), this._onClose(() => e == null ? void 0 : e(se.CLOSED));
       const c = {}, l = {
         broadcast: r,
         presence: o,
-        postgres_changes: (n = (s = this.bindings.postgres_changes) === null || s === void 0 ? void 0 : s.map((u) => u.filter)) !== null && n !== void 0 ? n : [],
+        postgres_changes: (s = (n = this.bindings.postgres_changes) === null || n === void 0 ? void 0 : n.map((u) => u.filter)) !== null && s !== void 0 ? s : [],
         private: a
       };
       this.socket.accessTokenValue && (c.access_token = this.socket.accessTokenValue), this.updateJoinPayload(Object.assign({ config: l }, c)), this.joinedOnce = !0, this._rejoin(t), this.joinPush.receive("ok", async ({ postgres_changes: u }) => {
         var d;
         if (this.socket.setAuth(), u === void 0) {
-          e == null || e(Q.SUBSCRIBED);
+          e == null || e(se.SUBSCRIBED);
           return;
         } else {
-          const h = this.bindings.postgres_changes, f = (d = h == null ? void 0 : h.length) !== null && d !== void 0 ? d : 0, g = [];
-          for (let y = 0; y < f; y++) {
-            const m = h[y], { filter: { event: b, schema: C, table: v, filter: _ } } = m, P = u && u[y];
-            if (P && P.event === b && P.schema === C && P.table === v && P.filter === _)
-              g.push(Object.assign(Object.assign({}, m), { id: P.id }));
+          const f = this.bindings.postgres_changes, p = (d = f == null ? void 0 : f.length) !== null && d !== void 0 ? d : 0, g = [];
+          for (let v = 0; v < p; v++) {
+            const m = f[v], { filter: { event: S, schema: k, table: y, filter: _ } } = m, A = u && u[v];
+            if (A && A.event === S && A.schema === k && A.table === y && A.filter === _)
+              g.push(Object.assign(Object.assign({}, m), { id: A.id }));
             else {
-              this.unsubscribe(), this.state = D.errored, e == null || e(Q.CHANNEL_ERROR, new Error("mismatch between server and client bindings for postgres changes"));
+              this.unsubscribe(), this.state = M.errored, e == null || e(se.CHANNEL_ERROR, new Error("mismatch between server and client bindings for postgres changes"));
               return;
             }
           }
-          this.bindings.postgres_changes = g, e && e(Q.SUBSCRIBED);
+          this.bindings.postgres_changes = g, e && e(se.SUBSCRIBED);
           return;
         }
       }).receive("error", (u) => {
-        this.state = D.errored, e == null || e(Q.CHANNEL_ERROR, new Error(JSON.stringify(Object.values(u).join(", ") || "error")));
+        this.state = M.errored, e == null || e(se.CHANNEL_ERROR, new Error(JSON.stringify(Object.values(u).join(", ") || "error")));
       }).receive("timeout", () => {
-        e == null || e(Q.TIMED_OUT);
+        e == null || e(se.TIMED_OUT);
       });
     }
     return this;
@@ -2014,8 +2052,8 @@ class ns {
       event: "untrack"
     }, e);
   }
-  on(e, t, s) {
-    return this._on(e, t, s);
+  on(e, t, n) {
+    return this._on(e, t, n);
   }
   /**
    * Sends a message into the channel.
@@ -2027,7 +2065,7 @@ class ns {
    * @param opts Options to be used during the send process
    */
   async send(e, t = {}) {
-    var s, n;
+    var n, s;
     if (!this._canPush() && e.type === "broadcast") {
       const { event: r, payload: o } = e, c = {
         method: "POST",
@@ -2048,8 +2086,8 @@ class ns {
         })
       };
       try {
-        const l = await this._fetchWithTimeout(this.broadcastEndpointURL, c, (s = t.timeout) !== null && s !== void 0 ? s : this.timeout);
-        return await ((n = l.body) === null || n === void 0 ? void 0 : n.cancel()), l.ok ? "ok" : "error";
+        const l = await this._fetchWithTimeout(this.broadcastEndpointURL, c, (n = t.timeout) !== null && n !== void 0 ? n : this.timeout);
+        return await ((s = l.body) === null || s === void 0 ? void 0 : s.cancel()), l.ok ? "ok" : "error";
       } catch (l) {
         return l.name === "AbortError" ? "timed out" : "error";
       }
@@ -2073,22 +2111,22 @@ class ns {
    * channel.unsubscribe().receive("ok", () => alert("left!") )
    */
   unsubscribe(e = this.timeout) {
-    this.state = D.leaving;
+    this.state = M.leaving;
     const t = () => {
-      this.socket.log("channel", `leave ${this.topic}`), this._trigger(W.close, "leave", this._joinRef());
+      this.socket.log("channel", `leave ${this.topic}`), this._trigger(X.close, "leave", this._joinRef());
     };
     this.joinPush.destroy();
-    let s = null;
-    return new Promise((n) => {
-      s = new kt(this, W.leave, {}, e), s.receive("ok", () => {
-        t(), n("ok");
+    let n = null;
+    return new Promise((s) => {
+      n = new Mt(this, X.leave, {}, e), n.receive("ok", () => {
+        t(), s("ok");
       }).receive("timeout", () => {
-        t(), n("timed out");
+        t(), s("timed out");
       }).receive("error", () => {
-        n("error");
-      }), s.send(), this._canPush() || s.trigger("ok", {});
+        s("error");
+      }), n.send(), this._canPush() || n.trigger("ok", {});
     }).finally(() => {
-      s == null || s.destroy();
+      n == null || n.destroy();
     });
   }
   /**
@@ -2100,16 +2138,16 @@ class ns {
     this.pushBuffer.forEach((e) => e.destroy()), this.rejoinTimer && clearTimeout(this.rejoinTimer.timer), this.joinPush.destroy();
   }
   /** @internal */
-  async _fetchWithTimeout(e, t, s) {
-    const n = new AbortController(), r = setTimeout(() => n.abort(), s), o = await this.socket.fetch(e, Object.assign(Object.assign({}, t), { signal: n.signal }));
+  async _fetchWithTimeout(e, t, n) {
+    const s = new AbortController(), r = setTimeout(() => s.abort(), n), o = await this.socket.fetch(e, Object.assign(Object.assign({}, t), { signal: s.signal }));
     return clearTimeout(r), o;
   }
   /** @internal */
-  _push(e, t, s = this.timeout) {
+  _push(e, t, n = this.timeout) {
     if (!this.joinedOnce)
       throw `tried to push '${e}' to '${this.topic}' before joining. Use channel.subscribe() before pushing events`;
-    let n = new kt(this, e, t, s);
-    return this._canPush() ? n.send() : (n.startTimeout(), this.pushBuffer.push(n)), n;
+    let s = new Mt(this, e, t, n);
+    return this._canPush() ? s.send() : (s.startTimeout(), this.pushBuffer.push(s)), s;
   }
   /**
    * Overridable message hook
@@ -2119,7 +2157,7 @@ class ns {
    *
    * @internal
    */
-  _onMessage(e, t, s) {
+  _onMessage(e, t, n) {
     return t;
   }
   /** @internal */
@@ -2131,88 +2169,88 @@ class ns {
     return this.joinPush.ref;
   }
   /** @internal */
-  _trigger(e, t, s) {
-    var n, r;
-    const o = e.toLocaleLowerCase(), { close: a, error: c, leave: l, join: u } = W;
-    if (s && [a, c, l, u].indexOf(o) >= 0 && s !== this._joinRef())
+  _trigger(e, t, n) {
+    var s, r;
+    const o = e.toLocaleLowerCase(), { close: a, error: c, leave: l, join: u } = X;
+    if (n && [a, c, l, u].indexOf(o) >= 0 && n !== this._joinRef())
       return;
-    let h = this._onMessage(o, t, s);
-    if (t && !h)
+    let f = this._onMessage(o, t, n);
+    if (t && !f)
       throw "channel onMessage callbacks must return the payload, modified or unmodified";
-    ["insert", "update", "delete"].includes(o) ? (n = this.bindings.postgres_changes) === null || n === void 0 || n.filter((f) => {
-      var g, y, m;
-      return ((g = f.filter) === null || g === void 0 ? void 0 : g.event) === "*" || ((m = (y = f.filter) === null || y === void 0 ? void 0 : y.event) === null || m === void 0 ? void 0 : m.toLocaleLowerCase()) === o;
-    }).map((f) => f.callback(h, s)) : (r = this.bindings[o]) === null || r === void 0 || r.filter((f) => {
-      var g, y, m, b, C, v;
+    ["insert", "update", "delete"].includes(o) ? (s = this.bindings.postgres_changes) === null || s === void 0 || s.filter((p) => {
+      var g, v, m;
+      return ((g = p.filter) === null || g === void 0 ? void 0 : g.event) === "*" || ((m = (v = p.filter) === null || v === void 0 ? void 0 : v.event) === null || m === void 0 ? void 0 : m.toLocaleLowerCase()) === o;
+    }).map((p) => p.callback(f, n)) : (r = this.bindings[o]) === null || r === void 0 || r.filter((p) => {
+      var g, v, m, S, k, y;
       if (["broadcast", "presence", "postgres_changes"].includes(o))
-        if ("id" in f) {
-          const _ = f.id, P = (g = f.filter) === null || g === void 0 ? void 0 : g.event;
-          return _ && ((y = t.ids) === null || y === void 0 ? void 0 : y.includes(_)) && (P === "*" || (P == null ? void 0 : P.toLocaleLowerCase()) === ((m = t.data) === null || m === void 0 ? void 0 : m.type.toLocaleLowerCase()));
+        if ("id" in p) {
+          const _ = p.id, A = (g = p.filter) === null || g === void 0 ? void 0 : g.event;
+          return _ && ((v = t.ids) === null || v === void 0 ? void 0 : v.includes(_)) && (A === "*" || (A == null ? void 0 : A.toLocaleLowerCase()) === ((m = t.data) === null || m === void 0 ? void 0 : m.type.toLocaleLowerCase()));
         } else {
-          const _ = (C = (b = f == null ? void 0 : f.filter) === null || b === void 0 ? void 0 : b.event) === null || C === void 0 ? void 0 : C.toLocaleLowerCase();
-          return _ === "*" || _ === ((v = t == null ? void 0 : t.event) === null || v === void 0 ? void 0 : v.toLocaleLowerCase());
+          const _ = (k = (S = p == null ? void 0 : p.filter) === null || S === void 0 ? void 0 : S.event) === null || k === void 0 ? void 0 : k.toLocaleLowerCase();
+          return _ === "*" || _ === ((y = t == null ? void 0 : t.event) === null || y === void 0 ? void 0 : y.toLocaleLowerCase());
         }
       else
-        return f.type.toLocaleLowerCase() === o;
-    }).map((f) => {
-      if (typeof h == "object" && "ids" in h) {
-        const g = h.data, { schema: y, table: m, commit_timestamp: b, type: C, errors: v } = g;
-        h = Object.assign(Object.assign({}, {
-          schema: y,
+        return p.type.toLocaleLowerCase() === o;
+    }).map((p) => {
+      if (typeof f == "object" && "ids" in f) {
+        const g = f.data, { schema: v, table: m, commit_timestamp: S, type: k, errors: y } = g;
+        f = Object.assign(Object.assign({}, {
+          schema: v,
           table: m,
-          commit_timestamp: b,
-          eventType: C,
+          commit_timestamp: S,
+          eventType: k,
           new: {},
           old: {},
-          errors: v
+          errors: y
         }), this._getPayloadRecords(g));
       }
-      f.callback(h, s);
+      p.callback(f, n);
     });
   }
   /** @internal */
   _isClosed() {
-    return this.state === D.closed;
+    return this.state === M.closed;
   }
   /** @internal */
   _isJoined() {
-    return this.state === D.joined;
+    return this.state === M.joined;
   }
   /** @internal */
   _isJoining() {
-    return this.state === D.joining;
+    return this.state === M.joining;
   }
   /** @internal */
   _isLeaving() {
-    return this.state === D.leaving;
+    return this.state === M.leaving;
   }
   /** @internal */
   _replyEventName(e) {
     return `chan_reply_${e}`;
   }
   /** @internal */
-  _on(e, t, s) {
-    const n = e.toLocaleLowerCase(), r = {
-      type: n,
+  _on(e, t, n) {
+    const s = e.toLocaleLowerCase(), r = {
+      type: s,
       filter: t,
-      callback: s
+      callback: n
     };
-    return this.bindings[n] ? this.bindings[n].push(r) : this.bindings[n] = [r], this;
+    return this.bindings[s] ? this.bindings[s].push(r) : this.bindings[s] = [r], this;
   }
   /** @internal */
   _off(e, t) {
-    const s = e.toLocaleLowerCase();
-    return this.bindings[s] = this.bindings[s].filter((n) => {
+    const n = e.toLocaleLowerCase();
+    return this.bindings[n] = this.bindings[n].filter((s) => {
       var r;
-      return !(((r = n.type) === null || r === void 0 ? void 0 : r.toLocaleLowerCase()) === s && ns.isEqual(n.filter, t));
+      return !(((r = s.type) === null || r === void 0 ? void 0 : r.toLocaleLowerCase()) === n && xn.isEqual(s.filter, t));
     }), this;
   }
   /** @internal */
   static isEqual(e, t) {
     if (Object.keys(e).length !== Object.keys(t).length)
       return !1;
-    for (const s in e)
-      if (e[s] !== t[s])
+    for (const n in e)
+      if (e[n] !== t[n])
         return !1;
     return !0;
   }
@@ -2226,7 +2264,7 @@ class ns {
    * @internal
    */
   _onClose(e) {
-    this._on(W.close, {}, e);
+    this._on(X.close, {}, e);
   }
   /**
    * Registers a callback that will be executed when the channel encounteres an error.
@@ -2234,7 +2272,7 @@ class ns {
    * @internal
    */
   _onError(e) {
-    this._on(W.error, {}, (t) => e(t));
+    this._on(X.error, {}, (t) => e(t));
   }
   /**
    * Returns `true` if the socket is connected and the channel has been joined.
@@ -2246,7 +2284,7 @@ class ns {
   }
   /** @internal */
   _rejoin(e = this.timeout) {
-    this._isLeaving() || (this.socket._leaveOpenTopic(this.topic), this.state = D.joining, this.joinPush.resend(e));
+    this._isLeaving() || (this.socket._leaveOpenTopic(this.topic), this.state = M.joining, this.joinPush.resend(e));
   }
   /** @internal */
   _getPayloadRecords(e) {
@@ -2254,17 +2292,17 @@ class ns {
       new: {},
       old: {}
     };
-    return (e.type === "INSERT" || e.type === "UPDATE") && (t.new = Ps(e.columns, e.record)), (e.type === "UPDATE" || e.type === "DELETE") && (t.old = Ps(e.columns, e.old_record)), t;
+    return (e.type === "INSERT" || e.type === "UPDATE") && (t.new = Zn(e.columns, e.record)), (e.type === "UPDATE" || e.type === "DELETE") && (t.old = Zn(e.columns, e.old_record)), t;
   }
 }
-const Ls = () => {
-}, Yr = `
+const ss = () => {
+}, Ar = `
   addEventListener("message", (e) => {
     if (e.data.event === "start") {
       setInterval(() => postMessage({ event: "keepAlive" }), e.data.interval);
     }
   });`;
-class Xr {
+class Pr {
   /**
    * Initializes the Socket.
    *
@@ -2284,18 +2322,18 @@ class Xr {
    * @param options.workerUrl The URL of the worker script. Defaults to https://realtime.supabase.com/worker.js that includes a heartbeat event call to keep the connection alive.
    */
   constructor(e, t) {
-    var s;
-    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = yn, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = Ls, this.ref = 0, this.logger = Ls, this.conn = null, this.sendBuffer = [], this.serializer = new zr(), this.stateChangeCallbacks = {
+    var n;
+    this.accessTokenValue = null, this.apiKey = null, this.channels = new Array(), this.endPoint = "", this.httpEndpoint = "", this.headers = {}, this.params = {}, this.timeout = Hs, this.heartbeatIntervalMs = 25e3, this.heartbeatTimer = void 0, this.pendingHeartbeatRef = null, this.heartbeatCallback = ss, this.ref = 0, this.logger = ss, this.conn = null, this.sendBuffer = [], this.serializer = new Sr(), this.stateChangeCallbacks = {
       open: [],
       close: [],
       error: [],
       message: []
     }, this.accessToken = null, this._resolveFetch = (r) => {
       let o;
-      return r ? o = r : typeof fetch > "u" ? o = (...a) => Promise.resolve().then(() => Ne).then(({ default: c }) => c(...a)) : o = fetch, (...a) => o(...a);
-    }, this.endPoint = `${e}/${jt.websocket}`, this.httpEndpoint = wn(e), t != null && t.transport ? this.transport = t.transport : this.transport = null, t != null && t.params && (this.params = t.params), t != null && t.timeout && (this.timeout = t.timeout), t != null && t.logger && (this.logger = t.logger), (t != null && t.logLevel || t != null && t.log_level) && (this.logLevel = t.logLevel || t.log_level, this.params = Object.assign(Object.assign({}, this.params), { log_level: this.logLevel })), t != null && t.heartbeatIntervalMs && (this.heartbeatIntervalMs = t.heartbeatIntervalMs);
-    const n = (s = t == null ? void 0 : t.params) === null || s === void 0 ? void 0 : s.apikey;
-    if (n && (this.accessTokenValue = n, this.apiKey = n), this.reconnectAfterMs = t != null && t.reconnectAfterMs ? t.reconnectAfterMs : (r) => [1e3, 2e3, 5e3, 1e4][r - 1] || 1e4, this.encode = t != null && t.encode ? t.encode : (r, o) => o(JSON.stringify(r)), this.decode = t != null && t.decode ? t.decode : this.serializer.decode.bind(this.serializer), this.reconnectTimer = new vn(async () => {
+      return r ? o = r : typeof fetch > "u" ? o = (...a) => Promise.resolve().then(() => Ke).then(({ default: c }) => c(...a)) : o = fetch, (...a) => o(...a);
+    }, this.endPoint = `${e}/${Zt.websocket}`, this.httpEndpoint = Gs(e), t != null && t.transport ? this.transport = t.transport : this.transport = null, t != null && t.params && (this.params = t.params), t != null && t.timeout && (this.timeout = t.timeout), t != null && t.logger && (this.logger = t.logger), (t != null && t.logLevel || t != null && t.log_level) && (this.logLevel = t.logLevel || t.log_level, this.params = Object.assign(Object.assign({}, this.params), { log_level: this.logLevel })), t != null && t.heartbeatIntervalMs && (this.heartbeatIntervalMs = t.heartbeatIntervalMs);
+    const s = (n = t == null ? void 0 : t.params) === null || n === void 0 ? void 0 : n.apikey;
+    if (s && (this.accessTokenValue = s, this.apiKey = s), this.reconnectAfterMs = t != null && t.reconnectAfterMs ? t.reconnectAfterMs : (r) => [1e3, 2e3, 5e3, 1e4][r - 1] || 1e4, this.encode = t != null && t.encode ? t.encode : (r, o) => o(JSON.stringify(r)), this.decode = t != null && t.decode ? t.decode : this.serializer.decode.bind(this.serializer), this.reconnectTimer = new Ws(async () => {
       this.disconnect(), this.connect();
     }, this.reconnectAfterMs), this.fetch = this._resolveFetch(t == null ? void 0 : t.fetch), t != null && t.worker) {
       if (typeof window < "u" && !window.Worker)
@@ -2309,7 +2347,7 @@ class Xr {
    */
   connect() {
     if (!this.conn) {
-      if (this.transport || (this.transport = Ur), !this.transport)
+      if (this.transport || (this.transport = yr), !this.transport)
         throw new Error("No transport provided");
       this.conn = new this.transport(this.endpointURL()), this.setupConnection();
     }
@@ -2319,7 +2357,7 @@ class Xr {
    * @returns string The URL of the websocket.
    */
   endpointURL() {
-    return this._appendParams(this.endPoint, Object.assign({}, this.params, { vsn: Br }));
+    return this._appendParams(this.endPoint, Object.assign({}, this.params, { vsn: wr }));
   }
   /**
    * Disconnects the socket.
@@ -2329,7 +2367,7 @@ class Xr {
    */
   disconnect(e, t) {
     this.conn && (this.conn.onclose = function() {
-    }, e ? this.conn.close(e, t ?? "") : this.conn.close(), this.conn = null, this.heartbeatTimer && clearInterval(this.heartbeatTimer), this.reconnectTimer.reset(), this.channels.forEach((s) => s.teardown()));
+    }, e ? this.conn.close(e, t ?? "") : this.conn.close(), this.conn = null, this.heartbeatTimer && clearInterval(this.heartbeatTimer), this.reconnectTimer.reset(), this.channels.forEach((n) => n.teardown()));
   }
   /**
    * Returns all created channels
@@ -2357,36 +2395,36 @@ class Xr {
    *
    * For customized logging, `this.logger` can be overridden.
    */
-  log(e, t, s) {
-    this.logger(e, t, s);
+  log(e, t, n) {
+    this.logger(e, t, n);
   }
   /**
    * Returns the current state of the socket.
    */
   connectionState() {
     switch (this.conn && this.conn.readyState) {
-      case ze.connecting:
-        return be.Connecting;
-      case ze.open:
-        return be.Open;
-      case ze.closing:
-        return be.Closing;
+      case et.connecting:
+        return Ee.Connecting;
+      case et.open:
+        return Ee.Open;
+      case et.closing:
+        return Ee.Closing;
       default:
-        return be.Closed;
+        return Ee.Closed;
     }
   }
   /**
    * Returns `true` is the connection is open.
    */
   isConnected() {
-    return this.connectionState() === be.Open;
+    return this.connectionState() === Ee.Open;
   }
   channel(e, t = { config: {} }) {
-    const s = `realtime:${e}`, n = this.getChannels().find((r) => r.topic === s);
-    if (n)
-      return n;
+    const n = `realtime:${e}`, s = this.getChannels().find((r) => r.topic === n);
+    if (s)
+      return s;
     {
-      const r = new ns(`realtime:${e}`, t, this);
+      const r = new xn(`realtime:${e}`, t, this);
       return this.channels.push(r), r;
     }
   }
@@ -2396,13 +2434,13 @@ class Xr {
    * If the socket is not connected, the message gets enqueued within a local buffer, and sent out when a connection is next established.
    */
   push(e) {
-    const { topic: t, event: s, payload: n, ref: r } = e, o = () => {
+    const { topic: t, event: n, payload: s, ref: r } = e, o = () => {
       this.encode(e, (a) => {
         var c;
         (c = this.conn) === null || c === void 0 || c.send(a);
       });
     };
-    this.log("push", `${t} ${s} (${r})`, n), this.isConnected() ? o() : this.sendBuffer.push(o);
+    this.log("push", `${t} ${n} (${r})`, s), this.isConnected() ? o() : this.sendBuffer.push(o);
   }
   /**
    * Sets the JWT access token used for channel subscription authorization and Realtime RLS.
@@ -2415,12 +2453,12 @@ class Xr {
    */
   async setAuth(e = null) {
     let t = e || this.accessToken && await this.accessToken() || this.accessTokenValue;
-    this.accessTokenValue != t && (this.accessTokenValue = t, this.channels.forEach((s) => {
-      const n = {
+    this.accessTokenValue != t && (this.accessTokenValue = t, this.channels.forEach((n) => {
+      const s = {
         access_token: t,
-        version: Mr
+        version: br
       };
-      t && s.updateJoinPayload(n), s.joinedOnce && s._isJoined() && s._push(W.access_token, {
+      t && n.updateJoinPayload(s), n.joinedOnce && n._isJoined() && n._push(X.access_token, {
         access_token: t
       });
     }));
@@ -2435,7 +2473,7 @@ class Xr {
       return;
     }
     if (this.pendingHeartbeatRef) {
-      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close(qr, "hearbeat timeout");
+      this.pendingHeartbeatRef = null, this.log("transport", "heartbeat timeout. Attempting to re-establish connection"), this.heartbeatCallback("timeout"), (e = this.conn) === null || e === void 0 || e.close(_r, "hearbeat timeout");
       return;
     }
     this.pendingHeartbeatRef = this._makeRef(), this.push({
@@ -2469,7 +2507,7 @@ class Xr {
    * @internal
    */
   _leaveOpenTopic(e) {
-    let t = this.channels.find((s) => s.topic === e && (s._isJoined() || s._isJoining()));
+    let t = this.channels.find((n) => n.topic === e && (n._isJoined() || n._isJoining()));
     t && (this.log("transport", `leaving duplicate topic "${e}"`), t.unsubscribe());
   }
   /**
@@ -2493,8 +2531,8 @@ class Xr {
   /** @internal */
   _onConnMessage(e) {
     this.decode(e.data, (t) => {
-      let { topic: s, event: n, payload: r, ref: o } = t;
-      s === "phoenix" && n === "phx_reply" && this.heartbeatCallback(t.payload.status == "ok" ? "ok" : "error"), o && o === this.pendingHeartbeatRef && (this.pendingHeartbeatRef = null), this.log("receive", `${r.status || ""} ${s} ${n} ${o && "(" + o + ")" || ""}`, r), Array.from(this.channels).filter((a) => a._isMember(s)).forEach((a) => a._trigger(n, r, o)), this.stateChangeCallbacks.message.forEach((a) => a(t));
+      let { topic: n, event: s, payload: r, ref: o } = t;
+      n === "phoenix" && s === "phx_reply" && this.heartbeatCallback(t.payload.status == "ok" ? "ok" : "error"), o && o === this.pendingHeartbeatRef && (this.pendingHeartbeatRef = null), this.log("receive", `${r.status || ""} ${n} ${s} ${o && "(" + o + ")" || ""}`, r), Array.from(this.channels).filter((a) => a._isMember(n)).forEach((a) => a._trigger(s, r, o)), this.stateChangeCallbacks.message.forEach((a) => a(t));
     });
   }
   /** @internal */
@@ -2528,37 +2566,37 @@ class Xr {
   }
   /** @internal */
   _triggerChanError() {
-    this.channels.forEach((e) => e._trigger(W.error));
+    this.channels.forEach((e) => e._trigger(X.error));
   }
   /** @internal */
   _appendParams(e, t) {
     if (Object.keys(t).length === 0)
       return e;
-    const s = e.match(/\?/) ? "&" : "?", n = new URLSearchParams(t);
-    return `${e}${s}${n}`;
+    const n = e.match(/\?/) ? "&" : "?", s = new URLSearchParams(t);
+    return `${e}${n}${s}`;
   }
   _workerObjectUrl(e) {
     let t;
     if (e)
       t = e;
     else {
-      const s = new Blob([Yr], { type: "application/javascript" });
-      t = URL.createObjectURL(s);
+      const n = new Blob([Ar], { type: "application/javascript" });
+      t = URL.createObjectURL(n);
     }
     return t;
   }
 }
-class rs extends Error {
+class Tn extends Error {
   constructor(e) {
     super(e), this.__isStorageError = !0, this.name = "StorageError";
   }
 }
-function j(i) {
+function N(i) {
   return typeof i == "object" && i !== null && "__isStorageError" in i;
 }
-class Qr extends rs {
-  constructor(e, t, s) {
-    super(e), this.name = "StorageApiError", this.status = t, this.statusCode = s;
+class Or extends Tn {
+  constructor(e, t, n) {
+    super(e), this.name = "StorageApiError", this.status = t, this.statusCode = n;
   }
   toJSON() {
     return {
@@ -2569,13 +2607,13 @@ class Qr extends rs {
     };
   }
 }
-class Nt extends rs {
+class tn extends Tn {
   constructor(e, t) {
     super(e), this.name = "StorageUnknownError", this.originalError = t;
   }
 }
-var Zr = function(i, e, t, s) {
-  function n(r) {
+var Rr = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -2583,47 +2621,47 @@ var Zr = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-const _n = (i) => {
+const Js = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
-}, ei = () => Zr(void 0, void 0, void 0, function* () {
-  return typeof Response > "u" ? (yield Promise.resolve().then(() => Ne)).Response : Response;
-}), Ut = (i) => {
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ke).then(({ default: n }) => n(...t)) : e = fetch, (...t) => e(...t);
+}, Lr = () => Rr(void 0, void 0, void 0, function* () {
+  return typeof Response > "u" ? (yield Promise.resolve().then(() => Ke)).Response : Response;
+}), nn = (i) => {
   if (Array.isArray(i))
-    return i.map((t) => Ut(t));
+    return i.map((t) => nn(t));
   if (typeof i == "function" || i !== Object(i))
     return i;
   const e = {};
-  return Object.entries(i).forEach(([t, s]) => {
-    const n = t.replace(/([-_][a-z])/gi, (r) => r.toUpperCase().replace(/[-_]/g, ""));
-    e[n] = Ut(s);
+  return Object.entries(i).forEach(([t, n]) => {
+    const s = t.replace(/([-_][a-z])/gi, (r) => r.toUpperCase().replace(/[-_]/g, ""));
+    e[s] = nn(n);
   }), e;
-}, ti = (i) => {
+}, Dr = (i) => {
   if (typeof i != "object" || i === null)
     return !1;
   const e = Object.getPrototypeOf(i);
   return (e === null || e === Object.prototype || Object.getPrototypeOf(e) === null) && !(Symbol.toStringTag in i) && !(Symbol.iterator in i);
 };
-var Se = function(i, e, t, s) {
-  function n(r) {
+var Ie = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -2631,74 +2669,74 @@ var Se = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-const Et = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), si = (i, e, t) => Se(void 0, void 0, void 0, function* () {
-  const s = yield ei();
-  i instanceof s && !(t != null && t.noResolveJson) ? i.json().then((n) => {
-    const r = i.status || 500, o = (n == null ? void 0 : n.statusCode) || r + "";
-    e(new Qr(Et(n), r, o));
-  }).catch((n) => {
-    e(new Nt(Et(n), n));
-  }) : e(new Nt(Et(i), i));
-}), ni = (i, e, t, s) => {
-  const n = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
-  return i === "GET" || !s ? n : (ti(s) ? (n.headers = Object.assign({ "Content-Type": "application/json" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s)) : n.body = s, Object.assign(Object.assign({}, n), t));
+const Bt = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), jr = (i, e, t) => Ie(void 0, void 0, void 0, function* () {
+  const n = yield Lr();
+  i instanceof n && !(t != null && t.noResolveJson) ? i.json().then((s) => {
+    const r = i.status || 500, o = (s == null ? void 0 : s.statusCode) || r + "";
+    e(new Or(Bt(s), r, o));
+  }).catch((s) => {
+    e(new tn(Bt(s), s));
+  }) : e(new tn(Bt(i), i));
+}), $r = (i, e, t, n) => {
+  const s = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
+  return i === "GET" || !n ? s : (Dr(n) ? (s.headers = Object.assign({ "Content-Type": "application/json" }, e == null ? void 0 : e.headers), s.body = JSON.stringify(n)) : s.body = n, Object.assign(Object.assign({}, s), t));
 };
-function Ge(i, e, t, s, n, r) {
-  return Se(this, void 0, void 0, function* () {
+function ot(i, e, t, n, s, r) {
+  return Ie(this, void 0, void 0, function* () {
     return new Promise((o, a) => {
-      i(t, ni(e, s, n, r)).then((c) => {
+      i(t, $r(e, n, s, r)).then((c) => {
         if (!c.ok)
           throw c;
-        return s != null && s.noResolveJson ? c : c.json();
-      }).then((c) => o(c)).catch((c) => si(c, a, s));
+        return n != null && n.noResolveJson ? c : c.json();
+      }).then((c) => o(c)).catch((c) => jr(c, a, n));
     });
   });
 }
-function nt(i, e, t, s) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "GET", e, t, s);
+function gt(i, e, t, n) {
+  return Ie(this, void 0, void 0, function* () {
+    return ot(i, "GET", e, t, n);
   });
 }
-function Z(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "POST", e, s, n, t);
+function ie(i, e, t, n, s) {
+  return Ie(this, void 0, void 0, function* () {
+    return ot(i, "POST", e, n, s, t);
   });
 }
-function Ft(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "PUT", e, s, n, t);
+function sn(i, e, t, n, s) {
+  return Ie(this, void 0, void 0, function* () {
+    return ot(i, "PUT", e, n, s, t);
   });
 }
-function ri(i, e, t, s) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "HEAD", e, Object.assign(Object.assign({}, t), { noResolveJson: !0 }), s);
+function Nr(i, e, t, n) {
+  return Ie(this, void 0, void 0, function* () {
+    return ot(i, "HEAD", e, Object.assign(Object.assign({}, t), { noResolveJson: !0 }), n);
   });
 }
-function Sn(i, e, t, s, n) {
-  return Se(this, void 0, void 0, function* () {
-    return Ge(i, "DELETE", e, s, n, t);
+function Ys(i, e, t, n, s) {
+  return Ie(this, void 0, void 0, function* () {
+    return ot(i, "DELETE", e, n, s, t);
   });
 }
-var F = function(i, e, t, s) {
-  function n(r) {
+var q = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -2706,39 +2744,39 @@ var F = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-const ii = {
+const Ur = {
   limit: 100,
   offset: 0,
   sortBy: {
     column: "name",
     order: "asc"
   }
-}, $s = {
+}, is = {
   cacheControl: "3600",
   contentType: "text/plain;charset=UTF-8",
   upsert: !1
 };
-class oi {
-  constructor(e, t = {}, s, n) {
-    this.url = e, this.headers = t, this.bucketId = s, this.fetch = _n(n);
+class Fr {
+  constructor(e, t = {}, n, s) {
+    this.url = e, this.headers = t, this.bucketId = n, this.fetch = Js(s);
   }
   /**
    * Uploads a file to an existing bucket or replaces an existing file at the specified path with a new one.
@@ -2747,21 +2785,21 @@ class oi {
    * @param path The relative file path. Should be of the format `folder/subfolder/filename.png`. The bucket must already exist before attempting to upload.
    * @param fileBody The body of the file to be stored in the bucket.
    */
-  uploadOrUpdate(e, t, s, n) {
-    return F(this, void 0, void 0, function* () {
+  uploadOrUpdate(e, t, n, s) {
+    return q(this, void 0, void 0, function* () {
       try {
         let r;
-        const o = Object.assign(Object.assign({}, $s), n);
+        const o = Object.assign(Object.assign({}, is), s);
         let a = Object.assign(Object.assign({}, this.headers), e === "POST" && { "x-upsert": String(o.upsert) });
         const c = o.metadata;
-        typeof Blob < "u" && s instanceof Blob ? (r = new FormData(), r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c)), r.append("", s)) : typeof FormData < "u" && s instanceof FormData ? (r = s, r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c))) : (r = s, a["cache-control"] = `max-age=${o.cacheControl}`, a["content-type"] = o.contentType, c && (a["x-metadata"] = this.toBase64(this.encodeMetadata(c)))), n != null && n.headers && (a = Object.assign(Object.assign({}, a), n.headers));
-        const l = this._removeEmptyFolders(t), u = this._getFinalPath(l), d = yield (e == "PUT" ? Ft : Z)(this.fetch, `${this.url}/object/${u}`, r, Object.assign({ headers: a }, o != null && o.duplex ? { duplex: o.duplex } : {}));
+        typeof Blob < "u" && n instanceof Blob ? (r = new FormData(), r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c)), r.append("", n)) : typeof FormData < "u" && n instanceof FormData ? (r = n, r.append("cacheControl", o.cacheControl), c && r.append("metadata", this.encodeMetadata(c))) : (r = n, a["cache-control"] = `max-age=${o.cacheControl}`, a["content-type"] = o.contentType, c && (a["x-metadata"] = this.toBase64(this.encodeMetadata(c)))), s != null && s.headers && (a = Object.assign(Object.assign({}, a), s.headers));
+        const l = this._removeEmptyFolders(t), u = this._getFinalPath(l), d = yield (e == "PUT" ? sn : ie)(this.fetch, `${this.url}/object/${u}`, r, Object.assign({ headers: a }, o != null && o.duplex ? { duplex: o.duplex } : {}));
         return {
           data: { path: l, id: d.Id, fullPath: d.Key },
           error: null
         };
       } catch (r) {
-        if (j(r))
+        if (N(r))
           return { data: null, error: r };
         throw r;
       }
@@ -2773,9 +2811,9 @@ class oi {
    * @param path The file path, including the file name. Should be of the format `folder/subfolder/filename.png`. The bucket must already exist before attempting to upload.
    * @param fileBody The body of the file to be stored in the bucket.
    */
-  upload(e, t, s) {
-    return F(this, void 0, void 0, function* () {
-      return this.uploadOrUpdate("POST", e, t, s);
+  upload(e, t, n) {
+    return q(this, void 0, void 0, function* () {
+      return this.uploadOrUpdate("POST", e, t, n);
     });
   }
   /**
@@ -2784,21 +2822,21 @@ class oi {
    * @param token The token generated from `createSignedUploadUrl`
    * @param fileBody The body of the file to be stored in the bucket.
    */
-  uploadToSignedUrl(e, t, s, n) {
-    return F(this, void 0, void 0, function* () {
+  uploadToSignedUrl(e, t, n, s) {
+    return q(this, void 0, void 0, function* () {
       const r = this._removeEmptyFolders(e), o = this._getFinalPath(r), a = new URL(this.url + `/object/upload/sign/${o}`);
       a.searchParams.set("token", t);
       try {
         let c;
-        const l = Object.assign({ upsert: $s.upsert }, n), u = Object.assign(Object.assign({}, this.headers), { "x-upsert": String(l.upsert) });
-        typeof Blob < "u" && s instanceof Blob ? (c = new FormData(), c.append("cacheControl", l.cacheControl), c.append("", s)) : typeof FormData < "u" && s instanceof FormData ? (c = s, c.append("cacheControl", l.cacheControl)) : (c = s, u["cache-control"] = `max-age=${l.cacheControl}`, u["content-type"] = l.contentType);
-        const d = yield Ft(this.fetch, a.toString(), c, { headers: u });
+        const l = Object.assign({ upsert: is.upsert }, s), u = Object.assign(Object.assign({}, this.headers), { "x-upsert": String(l.upsert) });
+        typeof Blob < "u" && n instanceof Blob ? (c = new FormData(), c.append("cacheControl", l.cacheControl), c.append("", n)) : typeof FormData < "u" && n instanceof FormData ? (c = n, c.append("cacheControl", l.cacheControl)) : (c = n, u["cache-control"] = `max-age=${l.cacheControl}`, u["content-type"] = l.contentType);
+        const d = yield sn(this.fetch, a.toString(), c, { headers: u });
         return {
           data: { path: r, fullPath: d.Key },
           error: null
         };
       } catch (c) {
-        if (j(c))
+        if (N(c))
           return { data: null, error: c };
         throw c;
       }
@@ -2812,19 +2850,19 @@ class oi {
    * @param options.upsert If set to true, allows the file to be overwritten if it already exists.
    */
   createSignedUploadUrl(e, t) {
-    return F(this, void 0, void 0, function* () {
+    return q(this, void 0, void 0, function* () {
       try {
-        let s = this._getFinalPath(e);
-        const n = Object.assign({}, this.headers);
-        t != null && t.upsert && (n["x-upsert"] = "true");
-        const r = yield Z(this.fetch, `${this.url}/object/upload/sign/${s}`, {}, { headers: n }), o = new URL(this.url + r.url), a = o.searchParams.get("token");
+        let n = this._getFinalPath(e);
+        const s = Object.assign({}, this.headers);
+        t != null && t.upsert && (s["x-upsert"] = "true");
+        const r = yield ie(this.fetch, `${this.url}/object/upload/sign/${n}`, {}, { headers: s }), o = new URL(this.url + r.url), a = o.searchParams.get("token");
         if (!a)
-          throw new rs("No token returned by API");
+          throw new Tn("No token returned by API");
         return { data: { signedUrl: o.toString(), path: e, token: a }, error: null };
-      } catch (s) {
-        if (j(s))
-          return { data: null, error: s };
-        throw s;
+      } catch (n) {
+        if (N(n))
+          return { data: null, error: n };
+        throw n;
       }
     });
   }
@@ -2834,9 +2872,9 @@ class oi {
    * @param path The relative file path. Should be of the format `folder/subfolder/filename.png`. The bucket must already exist before attempting to update.
    * @param fileBody The body of the file to be stored in the bucket.
    */
-  update(e, t, s) {
-    return F(this, void 0, void 0, function* () {
-      return this.uploadOrUpdate("PUT", e, t, s);
+  update(e, t, n) {
+    return q(this, void 0, void 0, function* () {
+      return this.uploadOrUpdate("PUT", e, t, n);
     });
   }
   /**
@@ -2846,19 +2884,19 @@ class oi {
    * @param toPath The new file path, including the new file name. For example `folder/image-new.png`.
    * @param options The destination options.
    */
-  move(e, t, s) {
-    return F(this, void 0, void 0, function* () {
+  move(e, t, n) {
+    return q(this, void 0, void 0, function* () {
       try {
-        return { data: yield Z(this.fetch, `${this.url}/object/move`, {
+        return { data: yield ie(this.fetch, `${this.url}/object/move`, {
           bucketId: this.bucketId,
           sourceKey: e,
           destinationKey: t,
-          destinationBucket: s == null ? void 0 : s.destinationBucket
+          destinationBucket: n == null ? void 0 : n.destinationBucket
         }, { headers: this.headers }), error: null };
-      } catch (n) {
-        if (j(n))
-          return { data: null, error: n };
-        throw n;
+      } catch (s) {
+        if (N(s))
+          return { data: null, error: s };
+        throw s;
       }
     });
   }
@@ -2869,19 +2907,19 @@ class oi {
    * @param toPath The new file path, including the new file name. For example `folder/image-copy.png`.
    * @param options The destination options.
    */
-  copy(e, t, s) {
-    return F(this, void 0, void 0, function* () {
+  copy(e, t, n) {
+    return q(this, void 0, void 0, function* () {
       try {
-        return { data: { path: (yield Z(this.fetch, `${this.url}/object/copy`, {
+        return { data: { path: (yield ie(this.fetch, `${this.url}/object/copy`, {
           bucketId: this.bucketId,
           sourceKey: e,
           destinationKey: t,
-          destinationBucket: s == null ? void 0 : s.destinationBucket
+          destinationBucket: n == null ? void 0 : n.destinationBucket
         }, { headers: this.headers })).Key }, error: null };
-      } catch (n) {
-        if (j(n))
-          return { data: null, error: n };
-        throw n;
+      } catch (s) {
+        if (N(s))
+          return { data: null, error: s };
+        throw s;
       }
     });
   }
@@ -2893,16 +2931,16 @@ class oi {
    * @param options.download triggers the file as a download if set to true. Set this parameter as the name of the file if you want to trigger the download with a different filename.
    * @param options.transform Transform the asset before serving it to the client.
    */
-  createSignedUrl(e, t, s) {
-    return F(this, void 0, void 0, function* () {
+  createSignedUrl(e, t, n) {
+    return q(this, void 0, void 0, function* () {
       try {
-        let n = this._getFinalPath(e), r = yield Z(this.fetch, `${this.url}/object/sign/${n}`, Object.assign({ expiresIn: t }, s != null && s.transform ? { transform: s.transform } : {}), { headers: this.headers });
-        const o = s != null && s.download ? `&download=${s.download === !0 ? "" : s.download}` : "";
+        let s = this._getFinalPath(e), r = yield ie(this.fetch, `${this.url}/object/sign/${s}`, Object.assign({ expiresIn: t }, n != null && n.transform ? { transform: n.transform } : {}), { headers: this.headers });
+        const o = n != null && n.download ? `&download=${n.download === !0 ? "" : n.download}` : "";
         return r = { signedUrl: encodeURI(`${this.url}${r.signedURL}${o}`) }, { data: r, error: null };
-      } catch (n) {
-        if (j(n))
-          return { data: null, error: n };
-        throw n;
+      } catch (s) {
+        if (N(s))
+          return { data: null, error: s };
+        throw s;
       }
     });
   }
@@ -2913,18 +2951,18 @@ class oi {
    * @param expiresIn The number of seconds until the signed URLs expire. For example, `60` for URLs which are valid for one minute.
    * @param options.download triggers the file as a download if set to true. Set this parameter as the name of the file if you want to trigger the download with a different filename.
    */
-  createSignedUrls(e, t, s) {
-    return F(this, void 0, void 0, function* () {
+  createSignedUrls(e, t, n) {
+    return q(this, void 0, void 0, function* () {
       try {
-        const n = yield Z(this.fetch, `${this.url}/object/sign/${this.bucketId}`, { expiresIn: t, paths: e }, { headers: this.headers }), r = s != null && s.download ? `&download=${s.download === !0 ? "" : s.download}` : "";
+        const s = yield ie(this.fetch, `${this.url}/object/sign/${this.bucketId}`, { expiresIn: t, paths: e }, { headers: this.headers }), r = n != null && n.download ? `&download=${n.download === !0 ? "" : n.download}` : "";
         return {
-          data: n.map((o) => Object.assign(Object.assign({}, o), { signedUrl: o.signedURL ? encodeURI(`${this.url}${o.signedURL}${r}`) : null })),
+          data: s.map((o) => Object.assign(Object.assign({}, o), { signedUrl: o.signedURL ? encodeURI(`${this.url}${o.signedURL}${r}`) : null })),
           error: null
         };
-      } catch (n) {
-        if (j(n))
-          return { data: null, error: n };
-        throw n;
+      } catch (s) {
+        if (N(s))
+          return { data: null, error: s };
+        throw s;
       }
     });
   }
@@ -2935,16 +2973,16 @@ class oi {
    * @param options.transform Transform the asset before serving it to the client.
    */
   download(e, t) {
-    return F(this, void 0, void 0, function* () {
-      const n = typeof (t == null ? void 0 : t.transform) < "u" ? "render/image/authenticated" : "object", r = this.transformOptsToQueryString((t == null ? void 0 : t.transform) || {}), o = r ? `?${r}` : "";
+    return q(this, void 0, void 0, function* () {
+      const s = typeof (t == null ? void 0 : t.transform) < "u" ? "render/image/authenticated" : "object", r = this.transformOptsToQueryString((t == null ? void 0 : t.transform) || {}), o = r ? `?${r}` : "";
       try {
         const a = this._getFinalPath(e);
-        return { data: yield (yield nt(this.fetch, `${this.url}/${n}/${a}${o}`, {
+        return { data: yield (yield gt(this.fetch, `${this.url}/${s}/${a}${o}`, {
           headers: this.headers,
           noResolveJson: !0
         })).blob(), error: null };
       } catch (a) {
-        if (j(a))
+        if (N(a))
           return { data: null, error: a };
         throw a;
       }
@@ -2955,17 +2993,17 @@ class oi {
    * @param path
    */
   info(e) {
-    return F(this, void 0, void 0, function* () {
+    return q(this, void 0, void 0, function* () {
       const t = this._getFinalPath(e);
       try {
-        const s = yield nt(this.fetch, `${this.url}/object/info/${t}`, {
+        const n = yield gt(this.fetch, `${this.url}/object/info/${t}`, {
           headers: this.headers
         });
-        return { data: Ut(s), error: null };
-      } catch (s) {
-        if (j(s))
-          return { data: null, error: s };
-        throw s;
+        return { data: nn(n), error: null };
+      } catch (n) {
+        if (N(n))
+          return { data: null, error: n };
+        throw n;
       }
     });
   }
@@ -2974,19 +3012,19 @@ class oi {
    * @param path
    */
   exists(e) {
-    return F(this, void 0, void 0, function* () {
+    return q(this, void 0, void 0, function* () {
       const t = this._getFinalPath(e);
       try {
-        return yield ri(this.fetch, `${this.url}/object/${t}`, {
+        return yield Nr(this.fetch, `${this.url}/object/${t}`, {
           headers: this.headers
         }), { data: !0, error: null };
-      } catch (s) {
-        if (j(s) && s instanceof Nt) {
-          const n = s.originalError;
-          if ([400, 404].includes(n == null ? void 0 : n.status))
-            return { data: !1, error: s };
+      } catch (n) {
+        if (N(n) && n instanceof tn) {
+          const s = n.originalError;
+          if ([400, 404].includes(s == null ? void 0 : s.status))
+            return { data: !1, error: n };
         }
-        throw s;
+        throw n;
       }
     });
   }
@@ -2999,13 +3037,13 @@ class oi {
    * @param options.transform Transform the asset before serving it to the client.
    */
   getPublicUrl(e, t) {
-    const s = this._getFinalPath(e), n = [], r = t != null && t.download ? `download=${t.download === !0 ? "" : t.download}` : "";
-    r !== "" && n.push(r);
+    const n = this._getFinalPath(e), s = [], r = t != null && t.download ? `download=${t.download === !0 ? "" : t.download}` : "";
+    r !== "" && s.push(r);
     const a = typeof (t == null ? void 0 : t.transform) < "u" ? "render/image" : "object", c = this.transformOptsToQueryString((t == null ? void 0 : t.transform) || {});
-    c !== "" && n.push(c);
-    let l = n.join("&");
+    c !== "" && s.push(c);
+    let l = s.join("&");
     return l !== "" && (l = `?${l}`), {
-      data: { publicUrl: encodeURI(`${this.url}/${a}/public/${s}${l}`) }
+      data: { publicUrl: encodeURI(`${this.url}/${a}/public/${n}${l}`) }
     };
   }
   /**
@@ -3014,11 +3052,11 @@ class oi {
    * @param paths An array of files to delete, including the path and file name. For example [`'folder/image.png'`].
    */
   remove(e) {
-    return F(this, void 0, void 0, function* () {
+    return q(this, void 0, void 0, function* () {
       try {
-        return { data: yield Sn(this.fetch, `${this.url}/object/${this.bucketId}`, { prefixes: e }, { headers: this.headers }), error: null };
+        return { data: yield Ys(this.fetch, `${this.url}/object/${this.bucketId}`, { prefixes: e }, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if (N(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3088,15 +3126,15 @@ class oi {
    * @param path The folder path.
    * @param options Search options including limit (defaults to 100), offset, sortBy, and search
    */
-  list(e, t, s) {
-    return F(this, void 0, void 0, function* () {
+  list(e, t, n) {
+    return q(this, void 0, void 0, function* () {
       try {
-        const n = Object.assign(Object.assign(Object.assign({}, ii), t), { prefix: e || "" });
-        return { data: yield Z(this.fetch, `${this.url}/object/list/${this.bucketId}`, n, { headers: this.headers }, s), error: null };
-      } catch (n) {
-        if (j(n))
-          return { data: null, error: n };
-        throw n;
+        const s = Object.assign(Object.assign(Object.assign({}, Ur), t), { prefix: e || "" });
+        return { data: yield ie(this.fetch, `${this.url}/object/list/${this.bucketId}`, s, { headers: this.headers }, n), error: null };
+      } catch (s) {
+        if (N(s))
+          return { data: null, error: s };
+        throw s;
       }
     });
   }
@@ -3117,9 +3155,9 @@ class oi {
     return e.width && t.push(`width=${e.width}`), e.height && t.push(`height=${e.height}`), e.resize && t.push(`resize=${e.resize}`), e.format && t.push(`format=${e.format}`), e.quality && t.push(`quality=${e.quality}`), t.join("&");
   }
 }
-const ai = "2.10.4", ci = { "X-Client-Info": `storage-js/${ai}` };
-var Ce = function(i, e, t, s) {
-  function n(r) {
+const Mr = "2.10.4", Br = { "X-Client-Info": `storage-js/${Mr}` };
+var Re = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -3127,38 +3165,38 @@ var Ce = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-class li {
-  constructor(e, t = {}, s, n) {
+class zr {
+  constructor(e, t = {}, n, s) {
     const r = new URL(e);
-    n != null && n.useNewHostname && /supabase\.(co|in|red)$/.test(r.hostname) && !r.hostname.includes("storage.supabase.") && (r.hostname = r.hostname.replace("supabase.", "storage.supabase.")), this.url = r.href, this.headers = Object.assign(Object.assign({}, ci), t), this.fetch = _n(s);
+    s != null && s.useNewHostname && /supabase\.(co|in|red)$/.test(r.hostname) && !r.hostname.includes("storage.supabase.") && (r.hostname = r.hostname.replace("supabase.", "storage.supabase.")), this.url = r.href, this.headers = Object.assign(Object.assign({}, Br), t), this.fetch = Js(n);
   }
   /**
    * Retrieves the details of all Storage buckets within an existing project.
    */
   listBuckets() {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield nt(this.fetch, `${this.url}/bucket`, { headers: this.headers }), error: null };
+        return { data: yield gt(this.fetch, `${this.url}/bucket`, { headers: this.headers }), error: null };
       } catch (e) {
-        if (j(e))
+        if (N(e))
           return { data: null, error: e };
         throw e;
       }
@@ -3170,11 +3208,11 @@ class li {
    * @param id The unique identifier of the bucket you would like to retrieve.
    */
   getBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield nt(this.fetch, `${this.url}/bucket/${e}`, { headers: this.headers }), error: null };
+        return { data: yield gt(this.fetch, `${this.url}/bucket/${e}`, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if (N(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3198,9 +3236,9 @@ class li {
   createBucket(e, t = {
     public: !1
   }) {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield Z(this.fetch, `${this.url}/bucket`, {
+        return { data: yield ie(this.fetch, `${this.url}/bucket`, {
           id: e,
           name: e,
           type: t.type,
@@ -3208,10 +3246,10 @@ class li {
           file_size_limit: t.fileSizeLimit,
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
-      } catch (s) {
-        if (j(s))
-          return { data: null, error: s };
-        throw s;
+      } catch (n) {
+        if (N(n))
+          return { data: null, error: n };
+        throw n;
       }
     });
   }
@@ -3228,19 +3266,19 @@ class li {
    * Each mime type specified can be a wildcard, e.g. image/*, or a specific mime type, e.g. image/png.
    */
   updateBucket(e, t) {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield Ft(this.fetch, `${this.url}/bucket/${e}`, {
+        return { data: yield sn(this.fetch, `${this.url}/bucket/${e}`, {
           id: e,
           name: e,
           public: t.public,
           file_size_limit: t.fileSizeLimit,
           allowed_mime_types: t.allowedMimeTypes
         }, { headers: this.headers }), error: null };
-      } catch (s) {
-        if (j(s))
-          return { data: null, error: s };
-        throw s;
+      } catch (n) {
+        if (N(n))
+          return { data: null, error: n };
+        throw n;
       }
     });
   }
@@ -3250,11 +3288,11 @@ class li {
    * @param id The unique identifier of the bucket you would like to empty.
    */
   emptyBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield Z(this.fetch, `${this.url}/bucket/${e}/empty`, {}, { headers: this.headers }), error: null };
+        return { data: yield ie(this.fetch, `${this.url}/bucket/${e}/empty`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if (N(t))
           return { data: null, error: t };
         throw t;
       }
@@ -3267,20 +3305,20 @@ class li {
    * @param id The unique identifier of the bucket you would like to delete.
    */
   deleteBucket(e) {
-    return Ce(this, void 0, void 0, function* () {
+    return Re(this, void 0, void 0, function* () {
       try {
-        return { data: yield Sn(this.fetch, `${this.url}/bucket/${e}`, {}, { headers: this.headers }), error: null };
+        return { data: yield Ys(this.fetch, `${this.url}/bucket/${e}`, {}, { headers: this.headers }), error: null };
       } catch (t) {
-        if (j(t))
+        if (N(t))
           return { data: null, error: t };
         throw t;
       }
     });
   }
 }
-class ui extends li {
-  constructor(e, t = {}, s, n) {
-    super(e, t, s, n);
+class qr extends zr {
+  constructor(e, t = {}, n, s) {
+    super(e, t, n, s);
   }
   /**
    * Perform file operation in a bucket.
@@ -3288,24 +3326,24 @@ class ui extends li {
    * @param id The bucket id to operate on.
    */
   from(e) {
-    return new oi(this.url, this.headers, e, this.fetch);
+    return new Fr(this.url, this.headers, e, this.fetch);
   }
 }
-const di = "2.53.0";
-let qe = "";
-typeof Deno < "u" ? qe = "deno" : typeof document < "u" ? qe = "web" : typeof navigator < "u" && navigator.product === "ReactNative" ? qe = "react-native" : qe = "node";
-const hi = { "X-Client-Info": `supabase-js-${qe}/${di}` }, fi = {
-  headers: hi
-}, pi = {
+const Kr = "2.53.0";
+let Qe = "";
+typeof Deno < "u" ? Qe = "deno" : typeof document < "u" ? Qe = "web" : typeof navigator < "u" && navigator.product === "ReactNative" ? Qe = "react-native" : Qe = "node";
+const Hr = { "X-Client-Info": `supabase-js-${Qe}/${Kr}` }, Wr = {
+  headers: Hr
+}, Vr = {
   schema: "public"
-}, gi = {
+}, Gr = {
   autoRefreshToken: !0,
   persistSession: !0,
   detectSessionInUrl: !0,
   flowType: "implicit"
-}, mi = {};
-var yi = function(i, e, t, s) {
-  function n(r) {
+}, Jr = {};
+var Yr = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -3313,38 +3351,38 @@ var yi = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-const vi = (i) => {
+const Xr = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = on : e = fetch, (...t) => e(...t);
-}, bi = () => typeof Headers > "u" ? an : Headers, wi = (i, e, t) => {
-  const s = vi(t), n = bi();
-  return (r, o) => yi(void 0, void 0, void 0, function* () {
+  return i ? e = i : typeof fetch > "u" ? e = Ds : e = fetch, (...t) => e(...t);
+}, Qr = () => typeof Headers > "u" ? js : Headers, Zr = (i, e, t) => {
+  const n = Xr(t), s = Qr();
+  return (r, o) => Yr(void 0, void 0, void 0, function* () {
     var a;
     const c = (a = yield e()) !== null && a !== void 0 ? a : i;
-    let l = new n(o == null ? void 0 : o.headers);
-    return l.has("apikey") || l.set("apikey", i), l.has("Authorization") || l.set("Authorization", `Bearer ${c}`), s(r, Object.assign(Object.assign({}, o), { headers: l }));
+    let l = new s(o == null ? void 0 : o.headers);
+    return l.has("apikey") || l.set("apikey", i), l.has("Authorization") || l.set("Authorization", `Bearer ${c}`), n(r, Object.assign(Object.assign({}, o), { headers: l }));
   });
 };
-var _i = function(i, e, t, s) {
-  function n(r) {
+var eo = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -3352,92 +3390,92 @@ var _i = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-function Si(i) {
+function to(i) {
   return i.endsWith("/") ? i : i + "/";
 }
-function ki(i, e) {
-  var t, s;
-  const { db: n, auth: r, realtime: o, global: a } = i, { db: c, auth: l, realtime: u, global: d } = e, h = {
-    db: Object.assign(Object.assign({}, c), n),
+function no(i, e) {
+  var t, n;
+  const { db: s, auth: r, realtime: o, global: a } = i, { db: c, auth: l, realtime: u, global: d } = e, f = {
+    db: Object.assign(Object.assign({}, c), s),
     auth: Object.assign(Object.assign({}, l), r),
     realtime: Object.assign(Object.assign({}, u), o),
     storage: {},
-    global: Object.assign(Object.assign(Object.assign({}, d), a), { headers: Object.assign(Object.assign({}, (t = d == null ? void 0 : d.headers) !== null && t !== void 0 ? t : {}), (s = a == null ? void 0 : a.headers) !== null && s !== void 0 ? s : {}) }),
-    accessToken: () => _i(this, void 0, void 0, function* () {
+    global: Object.assign(Object.assign(Object.assign({}, d), a), { headers: Object.assign(Object.assign({}, (t = d == null ? void 0 : d.headers) !== null && t !== void 0 ? t : {}), (n = a == null ? void 0 : a.headers) !== null && n !== void 0 ? n : {}) }),
+    accessToken: () => eo(this, void 0, void 0, function* () {
       return "";
     })
   };
-  return i.accessToken ? h.accessToken = i.accessToken : delete h.accessToken, h;
+  return i.accessToken ? f.accessToken = i.accessToken : delete f.accessToken, f;
 }
-const kn = "2.71.1", xe = 30 * 1e3, Mt = 3, Ct = Mt * xe, Ei = "http://localhost:9999", Ci = "supabase.auth.token", Ti = { "X-Client-Info": `gotrue-js/${kn}` }, Bt = "X-Supabase-Api-Version", En = {
+const Xs = "2.71.1", Ue = 30 * 1e3, rn = 3, zt = rn * Ue, so = "http://localhost:9999", io = "supabase.auth.token", ro = { "X-Client-Info": `gotrue-js/${Xs}` }, on = "X-Supabase-Api-Version", Qs = {
   "2024-01-01": {
     timestamp: Date.parse("2024-01-01T00:00:00.0Z"),
     name: "2024-01-01"
   }
-}, Ii = /^([a-z0-9_-]{4})*($|[a-z0-9_-]{3}$|[a-z0-9_-]{2}$)$/i, Ai = 10 * 60 * 1e3;
-class is extends Error {
-  constructor(e, t, s) {
-    super(e), this.__isAuthError = !0, this.name = "AuthError", this.status = t, this.code = s;
+}, oo = /^([a-z0-9_-]{4})*($|[a-z0-9_-]{3}$|[a-z0-9_-]{2}$)$/i, ao = 10 * 60 * 1e3;
+class In extends Error {
+  constructor(e, t, n) {
+    super(e), this.__isAuthError = !0, this.name = "AuthError", this.status = t, this.code = n;
   }
 }
-function w(i) {
+function C(i) {
   return typeof i == "object" && i !== null && "__isAuthError" in i;
 }
-class Pi extends is {
-  constructor(e, t, s) {
-    super(e, t, s), this.name = "AuthApiError", this.status = t, this.code = s;
+class co extends In {
+  constructor(e, t, n) {
+    super(e, t, n), this.name = "AuthApiError", this.status = t, this.code = n;
   }
 }
-function xi(i) {
-  return w(i) && i.name === "AuthApiError";
+function lo(i) {
+  return C(i) && i.name === "AuthApiError";
 }
-class Cn extends is {
+class Zs extends In {
   constructor(e, t) {
     super(e), this.name = "AuthUnknownError", this.originalError = t;
   }
 }
-class ge extends is {
-  constructor(e, t, s, n) {
-    super(e, s, n), this.name = t, this.status = s;
+class be extends In {
+  constructor(e, t, n, s) {
+    super(e, n, s), this.name = t, this.status = n;
   }
 }
-class ie extends ge {
+class ue extends be {
   constructor() {
     super("Auth session missing!", "AuthSessionMissingError", 400, void 0);
   }
 }
-function Oi(i) {
-  return w(i) && i.name === "AuthSessionMissingError";
+function uo(i) {
+  return C(i) && i.name === "AuthSessionMissingError";
 }
-class Qe extends ge {
+class lt extends be {
   constructor() {
     super("Auth session or user missing", "AuthInvalidTokenResponseError", 500, void 0);
   }
 }
-class Ze extends ge {
+class ut extends be {
   constructor(e) {
     super(e, "AuthInvalidCredentialsError", 400, void 0);
   }
 }
-class et extends ge {
+class dt extends be {
   constructor(e, t = null) {
     super(e, "AuthImplicitGrantRedirectError", 500, void 0), this.details = null, this.details = t;
   }
@@ -3450,10 +3488,10 @@ class et extends ge {
     };
   }
 }
-function Ri(i) {
-  return w(i) && i.name === "AuthImplicitGrantRedirectError";
+function ho(i) {
+  return C(i) && i.name === "AuthImplicitGrantRedirectError";
 }
-class js extends ge {
+class rs extends be {
   constructor(e, t = null) {
     super(e, "AuthPKCEGrantCodeExchangeError", 500, void 0), this.details = null, this.details = t;
   }
@@ -3466,72 +3504,72 @@ class js extends ge {
     };
   }
 }
-class qt extends ge {
+class an extends be {
   constructor(e, t) {
     super(e, "AuthRetryableFetchError", t, void 0);
   }
 }
-function Tt(i) {
-  return w(i) && i.name === "AuthRetryableFetchError";
+function qt(i) {
+  return C(i) && i.name === "AuthRetryableFetchError";
 }
-class Ds extends ge {
-  constructor(e, t, s) {
-    super(e, "AuthWeakPasswordError", t, "weak_password"), this.reasons = s;
+class os extends be {
+  constructor(e, t, n) {
+    super(e, "AuthWeakPasswordError", t, "weak_password"), this.reasons = n;
   }
 }
-class zt extends ge {
+class cn extends be {
   constructor(e) {
     super(e, "AuthInvalidJwtError", 400, "invalid_jwt");
   }
 }
-const rt = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split(""), Ns = ` 	
-\r=`.split(""), Li = (() => {
+const mt = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split(""), as = ` 	
+\r=`.split(""), fo = (() => {
   const i = new Array(128);
   for (let e = 0; e < i.length; e += 1)
     i[e] = -1;
-  for (let e = 0; e < Ns.length; e += 1)
-    i[Ns[e].charCodeAt(0)] = -2;
-  for (let e = 0; e < rt.length; e += 1)
-    i[rt[e].charCodeAt(0)] = e;
+  for (let e = 0; e < as.length; e += 1)
+    i[as[e].charCodeAt(0)] = -2;
+  for (let e = 0; e < mt.length; e += 1)
+    i[mt[e].charCodeAt(0)] = e;
   return i;
 })();
-function Us(i, e, t) {
+function cs(i, e, t) {
   if (i !== null)
     for (e.queue = e.queue << 8 | i, e.queuedBits += 8; e.queuedBits >= 6; ) {
-      const s = e.queue >> e.queuedBits - 6 & 63;
-      t(rt[s]), e.queuedBits -= 6;
+      const n = e.queue >> e.queuedBits - 6 & 63;
+      t(mt[n]), e.queuedBits -= 6;
     }
   else if (e.queuedBits > 0)
     for (e.queue = e.queue << 6 - e.queuedBits, e.queuedBits = 6; e.queuedBits >= 6; ) {
-      const s = e.queue >> e.queuedBits - 6 & 63;
-      t(rt[s]), e.queuedBits -= 6;
+      const n = e.queue >> e.queuedBits - 6 & 63;
+      t(mt[n]), e.queuedBits -= 6;
     }
 }
-function Tn(i, e, t) {
-  const s = Li[i];
-  if (s > -1)
-    for (e.queue = e.queue << 6 | s, e.queuedBits += 6; e.queuedBits >= 8; )
+function ei(i, e, t) {
+  const n = fo[i];
+  if (n > -1)
+    for (e.queue = e.queue << 6 | n, e.queuedBits += 6; e.queuedBits >= 8; )
       t(e.queue >> e.queuedBits - 8 & 255), e.queuedBits -= 8;
   else {
-    if (s === -2)
+    if (n === -2)
       return;
     throw new Error(`Invalid Base64-URL character "${String.fromCharCode(i)}"`);
   }
 }
-function Fs(i) {
+function ls(i) {
   const e = [], t = (o) => {
     e.push(String.fromCodePoint(o));
-  }, s = {
+  }, n = {
     utf8seq: 0,
     codepoint: 0
-  }, n = { queue: 0, queuedBits: 0 }, r = (o) => {
-    Di(o, s, t);
+  }, s = { queue: 0, queuedBits: 0 }, r = (o) => {
+    mo(o, n, t);
   };
   for (let o = 0; o < i.length; o += 1)
-    Tn(i.charCodeAt(o), n, r);
+    ei(i.charCodeAt(o), s, r);
   return e.join("");
 }
-function $i(i, e) {
+function po(i, e) {
   if (i <= 127) {
     e(i);
     return;
@@ -3547,25 +3585,25 @@ function $i(i, e) {
   }
   throw new Error(`Unrecognized Unicode codepoint: ${i.toString(16)}`);
 }
-function ji(i, e) {
+function go(i, e) {
   for (let t = 0; t < i.length; t += 1) {
-    let s = i.charCodeAt(t);
-    if (s > 55295 && s <= 56319) {
-      const n = (s - 55296) * 1024 & 65535;
-      s = (i.charCodeAt(t + 1) - 56320 & 65535 | n) + 65536, t += 1;
+    let n = i.charCodeAt(t);
+    if (n > 55295 && n <= 56319) {
+      const s = (n - 55296) * 1024 & 65535;
+      n = (i.charCodeAt(t + 1) - 56320 & 65535 | s) + 65536, t += 1;
     }
-    $i(s, e);
+    po(n, e);
   }
 }
-function Di(i, e, t) {
+function mo(i, e, t) {
   if (e.utf8seq === 0) {
     if (i <= 127) {
       t(i);
       return;
     }
-    for (let s = 1; s < 6; s += 1)
-      if (!(i >> 7 - s & 1)) {
-        e.utf8seq = s;
+    for (let n = 1; n < 6; n += 1)
+      if (!(i >> 7 - n & 1)) {
+        e.utf8seq = n;
         break;
       }
     if (e.utf8seq === 2)
@@ -3583,38 +3621,38 @@ function Di(i, e, t) {
     e.codepoint = e.codepoint << 6 | i & 63, e.utf8seq -= 1, e.utf8seq === 0 && t(e.codepoint);
   }
 }
-function Ni(i) {
-  const e = [], t = { queue: 0, queuedBits: 0 }, s = (n) => {
-    e.push(n);
+function yo(i) {
+  const e = [], t = { queue: 0, queuedBits: 0 }, n = (s) => {
+    e.push(s);
   };
-  for (let n = 0; n < i.length; n += 1)
-    Tn(i.charCodeAt(n), t, s);
+  for (let s = 0; s < i.length; s += 1)
+    ei(i.charCodeAt(s), t, n);
   return new Uint8Array(e);
 }
-function Ui(i) {
+function vo(i) {
   const e = [];
-  return ji(i, (t) => e.push(t)), new Uint8Array(e);
+  return go(i, (t) => e.push(t)), new Uint8Array(e);
 }
-function Fi(i) {
-  const e = [], t = { queue: 0, queuedBits: 0 }, s = (n) => {
-    e.push(n);
+function bo(i) {
+  const e = [], t = { queue: 0, queuedBits: 0 }, n = (s) => {
+    e.push(s);
   };
-  return i.forEach((n) => Us(n, t, s)), Us(null, t, s), e.join("");
+  return i.forEach((s) => cs(s, t, n)), cs(null, t, n), e.join("");
 }
-function Mi(i) {
+function wo(i) {
   return Math.round(Date.now() / 1e3) + i;
 }
-function Bi() {
+function _o() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(i) {
     const e = Math.random() * 16 | 0;
     return (i == "x" ? e : e & 3 | 8).toString(16);
   });
 }
-const H = () => typeof window < "u" && typeof document < "u", me = {
+const J = () => typeof window < "u" && typeof document < "u", we = {
   tested: !1,
   writable: !1
-}, In = () => {
-  if (!H())
+}, ti = () => {
+  if (!J())
     return !1;
   try {
     if (typeof globalThis.localStorage != "object")
@@ -3622,35 +3660,35 @@ const H = () => typeof window < "u" && typeof document < "u", me = {
   } catch {
     return !1;
   }
-  if (me.tested)
-    return me.writable;
+  if (we.tested)
+    return we.writable;
   const i = `lswt-${Math.random()}${Math.random()}`;
   try {
-    globalThis.localStorage.setItem(i, i), globalThis.localStorage.removeItem(i), me.tested = !0, me.writable = !0;
+    globalThis.localStorage.setItem(i, i), globalThis.localStorage.removeItem(i), we.tested = !0, we.writable = !0;
   } catch {
-    me.tested = !0, me.writable = !1;
+    we.tested = !0, we.writable = !1;
   }
-  return me.writable;
+  return we.writable;
 };
-function qi(i) {
+function So(i) {
   const e = {}, t = new URL(i);
   if (t.hash && t.hash[0] === "#")
     try {
-      new URLSearchParams(t.hash.substring(1)).forEach((n, r) => {
-        e[r] = n;
+      new URLSearchParams(t.hash.substring(1)).forEach((s, r) => {
+        e[r] = s;
       });
     } catch {
     }
-  return t.searchParams.forEach((s, n) => {
-    e[n] = s;
+  return t.searchParams.forEach((n, s) => {
+    e[s] = n;
   }), e;
 }
-const An = (i) => {
+const ni = (i) => {
   let e;
-  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ne).then(({ default: s }) => s(...t)) : e = fetch, (...t) => e(...t);
-}, zi = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Oe = async (i, e, t) => {
+  return i ? e = i : typeof fetch > "u" ? e = (...t) => Promise.resolve().then(() => Ke).then(({ default: n }) => n(...t)) : e = fetch, (...t) => e(...t);
+}, ko = (i) => typeof i == "object" && i !== null && "status" in i && "ok" in i && "json" in i && typeof i.json == "function", Fe = async (i, e, t) => {
   await i.setItem(e, JSON.stringify(t));
-}, ye = async (i, e) => {
+}, _e = async (i, e) => {
   const t = await i.getItem(e);
   if (!t)
     return null;
@@ -3659,94 +3697,94 @@ const An = (i) => {
   } catch {
     return t;
   }
-}, re = async (i, e) => {
+}, ce = async (i, e) => {
   await i.removeItem(e);
 };
-class vt {
+class Dt {
   constructor() {
-    this.promise = new vt.promiseConstructor((e, t) => {
+    this.promise = new Dt.promiseConstructor((e, t) => {
       this.resolve = e, this.reject = t;
     });
   }
 }
-vt.promiseConstructor = Promise;
-function It(i) {
+Dt.promiseConstructor = Promise;
+function Kt(i) {
   const e = i.split(".");
   if (e.length !== 3)
-    throw new zt("Invalid JWT structure");
-  for (let s = 0; s < e.length; s++)
-    if (!Ii.test(e[s]))
-      throw new zt("JWT not in base64url format");
+    throw new cn("Invalid JWT structure");
+  for (let n = 0; n < e.length; n++)
+    if (!oo.test(e[n]))
+      throw new cn("JWT not in base64url format");
   return {
     // using base64url lib
-    header: JSON.parse(Fs(e[0])),
-    payload: JSON.parse(Fs(e[1])),
-    signature: Ni(e[2]),
+    header: JSON.parse(ls(e[0])),
+    payload: JSON.parse(ls(e[1])),
+    signature: yo(e[2]),
     raw: {
       header: e[0],
       payload: e[1]
     }
   };
 }
-async function Ki(i) {
+async function Eo(i) {
   return await new Promise((e) => {
     setTimeout(() => e(null), i);
   });
 }
-function Hi(i, e) {
-  return new Promise((s, n) => {
+function Co(i, e) {
+  return new Promise((n, s) => {
     (async () => {
       for (let r = 0; r < 1 / 0; r++)
         try {
           const o = await i(r);
           if (!e(r, null, o)) {
-            s(o);
+            n(o);
             return;
           }
         } catch (o) {
           if (!e(r, o)) {
-            n(o);
+            s(o);
             return;
           }
         }
     })();
   });
 }
-function Vi(i) {
+function xo(i) {
   return ("0" + i.toString(16)).substr(-2);
 }
-function Wi() {
+function To() {
   const e = new Uint32Array(56);
   if (typeof crypto > "u") {
-    const t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", s = t.length;
-    let n = "";
+    const t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", n = t.length;
+    let s = "";
     for (let r = 0; r < 56; r++)
-      n += t.charAt(Math.floor(Math.random() * s));
-    return n;
+      s += t.charAt(Math.floor(Math.random() * n));
+    return s;
   }
-  return crypto.getRandomValues(e), Array.from(e, Vi).join("");
+  return crypto.getRandomValues(e), Array.from(e, xo).join("");
 }
-async function Gi(i) {
-  const t = new TextEncoder().encode(i), s = await crypto.subtle.digest("SHA-256", t), n = new Uint8Array(s);
-  return Array.from(n).map((r) => String.fromCharCode(r)).join("");
+async function Io(i) {
+  const t = new TextEncoder().encode(i), n = await crypto.subtle.digest("SHA-256", t), s = new Uint8Array(n);
+  return Array.from(s).map((r) => String.fromCharCode(r)).join("");
 }
-async function Ji(i) {
+async function Ao(i) {
   if (!(typeof crypto < "u" && typeof crypto.subtle < "u" && typeof TextEncoder < "u"))
     return console.warn("WebCrypto API is not supported. Code challenge method will default to use plain instead of sha256."), i;
-  const t = await Gi(i);
+  const t = await Io(i);
   return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-async function Te(i, e, t = !1) {
-  const s = Wi();
-  let n = s;
-  t && (n += "/PASSWORD_RECOVERY"), await Oe(i, `${e}-code-verifier`, n);
-  const r = await Ji(s);
-  return [r, s === r ? "plain" : "s256"];
+async function Le(i, e, t = !1) {
+  const n = To();
+  let s = n;
+  t && (s += "/PASSWORD_RECOVERY"), await Fe(i, `${e}-code-verifier`, s);
+  const r = await Ao(n);
+  return [r, n === r ? "plain" : "s256"];
 }
-const Yi = /^2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-9]|3[0-1])$/i;
-function Xi(i) {
-  const e = i.headers.get(Bt);
-  if (!e || !e.match(Yi))
+const Po = /^2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-9]|3[0-1])$/i;
+function Oo(i) {
+  const e = i.headers.get(on);
+  if (!e || !e.match(Po))
     return null;
   try {
     return /* @__PURE__ */ new Date(`${e}T00:00:00.0Z`);
@@ -3754,14 +3792,14 @@ function Xi(i) {
     return null;
   }
 }
-function Qi(i) {
+function Ro(i) {
   if (!i)
     throw new Error("Missing exp claim");
   const e = Math.floor(Date.now() / 1e3);
   if (i <= e)
     throw new Error("JWT has expired");
 }
-function Zi(i) {
+function Lo(i) {
   switch (i) {
     case "RS256":
       return {
@@ -3778,20 +3816,20 @@ function Zi(i) {
       throw new Error("Invalid alg claim");
   }
 }
-const eo = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-function Ie(i) {
-  if (!eo.test(i))
+const Do = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function De(i) {
+  if (!Do.test(i))
     throw new Error("@supabase/auth-js: Expected parameter to be UUID but is not");
 }
-function At() {
+function Ht() {
   const i = {};
   return new Proxy(i, {
     get: (e, t) => {
       if (t === "__isUserNotAvailableProxy")
         return !0;
       if (typeof t == "symbol") {
-        const s = t.toString();
-        if (s === "Symbol(Symbol.toPrimitive)" || s === "Symbol(Symbol.toStringTag)" || s === "Symbol(util.inspect.custom)")
+        const n = t.toString();
+        if (n === "Symbol(Symbol.toPrimitive)" || n === "Symbol(Symbol.toStringTag)" || n === "Symbol(util.inspect.custom)")
           return;
       }
       throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Accessing the "${t}" property of the session object is not supported. Please use getUser() instead.`);
@@ -3804,97 +3842,97 @@ function At() {
     }
   });
 }
-function Ms(i) {
+function us(i) {
   return JSON.parse(JSON.stringify(i));
 }
-var to = function(i, e) {
+var jo = function(i, e) {
   var t = {};
-  for (var s in i) Object.prototype.hasOwnProperty.call(i, s) && e.indexOf(s) < 0 && (t[s] = i[s]);
+  for (var n in i) Object.prototype.hasOwnProperty.call(i, n) && e.indexOf(n) < 0 && (t[n] = i[n]);
   if (i != null && typeof Object.getOwnPropertySymbols == "function")
-    for (var n = 0, s = Object.getOwnPropertySymbols(i); n < s.length; n++)
-      e.indexOf(s[n]) < 0 && Object.prototype.propertyIsEnumerable.call(i, s[n]) && (t[s[n]] = i[s[n]]);
+    for (var s = 0, n = Object.getOwnPropertySymbols(i); s < n.length; s++)
+      e.indexOf(n[s]) < 0 && Object.prototype.propertyIsEnumerable.call(i, n[s]) && (t[n[s]] = i[n[s]]);
   return t;
 };
-const ve = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), so = [502, 503, 504];
-async function Bs(i) {
+const ke = (i) => i.msg || i.message || i.error_description || i.error || JSON.stringify(i), $o = [502, 503, 504];
+async function ds(i) {
   var e;
-  if (!zi(i))
-    throw new qt(ve(i), 0);
-  if (so.includes(i.status))
-    throw new qt(ve(i), i.status);
+  if (!ko(i))
+    throw new an(ke(i), 0);
+  if ($o.includes(i.status))
+    throw new an(ke(i), i.status);
   let t;
   try {
     t = await i.json();
   } catch (r) {
-    throw new Cn(ve(r), r);
+    throw new Zs(ke(r), r);
   }
-  let s;
-  const n = Xi(i);
-  if (n && n.getTime() >= En["2024-01-01"].timestamp && typeof t == "object" && t && typeof t.code == "string" ? s = t.code : typeof t == "object" && t && typeof t.error_code == "string" && (s = t.error_code), s) {
-    if (s === "weak_password")
-      throw new Ds(ve(t), i.status, ((e = t.weak_password) === null || e === void 0 ? void 0 : e.reasons) || []);
-    if (s === "session_not_found")
-      throw new ie();
+  let n;
+  const s = Oo(i);
+  if (s && s.getTime() >= Qs["2024-01-01"].timestamp && typeof t == "object" && t && typeof t.code == "string" ? n = t.code : typeof t == "object" && t && typeof t.error_code == "string" && (n = t.error_code), n) {
+    if (n === "weak_password")
+      throw new os(ke(t), i.status, ((e = t.weak_password) === null || e === void 0 ? void 0 : e.reasons) || []);
+    if (n === "session_not_found")
+      throw new ue();
   } else if (typeof t == "object" && t && typeof t.weak_password == "object" && t.weak_password && Array.isArray(t.weak_password.reasons) && t.weak_password.reasons.length && t.weak_password.reasons.reduce((r, o) => r && typeof o == "string", !0))
-    throw new Ds(ve(t), i.status, t.weak_password.reasons);
-  throw new Pi(ve(t), i.status || 500, s);
+    throw new os(ke(t), i.status, t.weak_password.reasons);
+  throw new co(ke(t), i.status || 500, n);
 }
-const no = (i, e, t, s) => {
-  const n = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
-  return i === "GET" ? n : (n.headers = Object.assign({ "Content-Type": "application/json;charset=UTF-8" }, e == null ? void 0 : e.headers), n.body = JSON.stringify(s), Object.assign(Object.assign({}, n), t));
+const No = (i, e, t, n) => {
+  const s = { method: i, headers: (e == null ? void 0 : e.headers) || {} };
+  return i === "GET" ? s : (s.headers = Object.assign({ "Content-Type": "application/json;charset=UTF-8" }, e == null ? void 0 : e.headers), s.body = JSON.stringify(n), Object.assign(Object.assign({}, s), t));
 };
-async function S(i, e, t, s) {
-  var n;
-  const r = Object.assign({}, s == null ? void 0 : s.headers);
-  r[Bt] || (r[Bt] = En["2024-01-01"].name), s != null && s.jwt && (r.Authorization = `Bearer ${s.jwt}`);
-  const o = (n = s == null ? void 0 : s.query) !== null && n !== void 0 ? n : {};
-  s != null && s.redirectTo && (o.redirect_to = s.redirectTo);
-  const a = Object.keys(o).length ? "?" + new URLSearchParams(o).toString() : "", c = await ro(i, e, t + a, {
+async function T(i, e, t, n) {
+  var s;
+  const r = Object.assign({}, n == null ? void 0 : n.headers);
+  r[on] || (r[on] = Qs["2024-01-01"].name), n != null && n.jwt && (r.Authorization = `Bearer ${n.jwt}`);
+  const o = (s = n == null ? void 0 : n.query) !== null && s !== void 0 ? s : {};
+  n != null && n.redirectTo && (o.redirect_to = n.redirectTo);
+  const a = Object.keys(o).length ? "?" + new URLSearchParams(o).toString() : "", c = await Uo(i, e, t + a, {
     headers: r,
-    noResolveJson: s == null ? void 0 : s.noResolveJson
-  }, {}, s == null ? void 0 : s.body);
-  return s != null && s.xform ? s == null ? void 0 : s.xform(c) : { data: Object.assign({}, c), error: null };
+    noResolveJson: n == null ? void 0 : n.noResolveJson
+  }, {}, n == null ? void 0 : n.body);
+  return n != null && n.xform ? n == null ? void 0 : n.xform(c) : { data: Object.assign({}, c), error: null };
 }
-async function ro(i, e, t, s, n, r) {
-  const o = no(e, s, n, r);
+async function Uo(i, e, t, n, s, r) {
+  const o = No(e, n, s, r);
   let a;
   try {
     a = await i(t, Object.assign({}, o));
   } catch (c) {
-    throw console.error(c), new qt(ve(c), 0);
+    throw console.error(c), new an(ke(c), 0);
   }
-  if (a.ok || await Bs(a), s != null && s.noResolveJson)
+  if (a.ok || await ds(a), n != null && n.noResolveJson)
     return a;
   try {
     return await a.json();
   } catch (c) {
-    await Bs(c);
+    await ds(c);
   }
 }
-function Y(i) {
+function te(i) {
   var e;
   let t = null;
-  co(i) && (t = Object.assign({}, i), i.expires_at || (t.expires_at = Mi(i.expires_in)));
-  const s = (e = i.user) !== null && e !== void 0 ? e : i;
-  return { data: { session: t, user: s }, error: null };
+  zo(i) && (t = Object.assign({}, i), i.expires_at || (t.expires_at = wo(i.expires_in)));
+  const n = (e = i.user) !== null && e !== void 0 ? e : i;
+  return { data: { session: t, user: n }, error: null };
 }
-function qs(i) {
-  const e = Y(i);
-  return !e.error && i.weak_password && typeof i.weak_password == "object" && Array.isArray(i.weak_password.reasons) && i.weak_password.reasons.length && i.weak_password.message && typeof i.weak_password.message == "string" && i.weak_password.reasons.reduce((t, s) => t && typeof s == "string", !0) && (e.data.weak_password = i.weak_password), e;
+function hs(i) {
+  const e = te(i);
+  return !e.error && i.weak_password && typeof i.weak_password == "object" && Array.isArray(i.weak_password.reasons) && i.weak_password.reasons.length && i.weak_password.message && typeof i.weak_password.message == "string" && i.weak_password.reasons.reduce((t, n) => t && typeof n == "string", !0) && (e.data.weak_password = i.weak_password), e;
 }
-function ue(i) {
+function ge(i) {
   var e;
   return { data: { user: (e = i.user) !== null && e !== void 0 ? e : i }, error: null };
 }
-function io(i) {
+function Fo(i) {
   return { data: i, error: null };
 }
-function oo(i) {
-  const { action_link: e, email_otp: t, hashed_token: s, redirect_to: n, verification_type: r } = i, o = to(i, ["action_link", "email_otp", "hashed_token", "redirect_to", "verification_type"]), a = {
+function Mo(i) {
+  const { action_link: e, email_otp: t, hashed_token: n, redirect_to: s, verification_type: r } = i, o = jo(i, ["action_link", "email_otp", "hashed_token", "redirect_to", "verification_type"]), a = {
     action_link: e,
     email_otp: t,
-    hashed_token: s,
-    redirect_to: n,
+    hashed_token: n,
+    redirect_to: s,
     verification_type: r
   }, c = Object.assign({}, o);
   return {
@@ -3905,24 +3943,24 @@ function oo(i) {
     error: null
   };
 }
-function ao(i) {
+function Bo(i) {
   return i;
 }
-function co(i) {
+function zo(i) {
   return i.access_token && i.refresh_token && i.expires_in;
 }
-const Pt = ["global", "local", "others"];
-var lo = function(i, e) {
+const Wt = ["global", "local", "others"];
+var qo = function(i, e) {
   var t = {};
-  for (var s in i) Object.prototype.hasOwnProperty.call(i, s) && e.indexOf(s) < 0 && (t[s] = i[s]);
+  for (var n in i) Object.prototype.hasOwnProperty.call(i, n) && e.indexOf(n) < 0 && (t[n] = i[n]);
   if (i != null && typeof Object.getOwnPropertySymbols == "function")
-    for (var n = 0, s = Object.getOwnPropertySymbols(i); n < s.length; n++)
-      e.indexOf(s[n]) < 0 && Object.prototype.propertyIsEnumerable.call(i, s[n]) && (t[s[n]] = i[s[n]]);
+    for (var s = 0, n = Object.getOwnPropertySymbols(i); s < n.length; s++)
+      e.indexOf(n[s]) < 0 && Object.prototype.propertyIsEnumerable.call(i, n[s]) && (t[n[s]] = i[n[s]]);
   return t;
 };
-class uo {
-  constructor({ url: e = "", headers: t = {}, fetch: s }) {
-    this.url = e, this.headers = t, this.fetch = An(s), this.mfa = {
+class Ko {
+  constructor({ url: e = "", headers: t = {}, fetch: n }) {
+    this.url = e, this.headers = t, this.fetch = ni(n), this.mfa = {
       listFactors: this._listFactors.bind(this),
       deleteFactor: this._deleteFactor.bind(this)
     };
@@ -3932,19 +3970,19 @@ class uo {
    * @param jwt A valid, logged-in JWT.
    * @param scope The logout sope.
    */
-  async signOut(e, t = Pt[0]) {
-    if (Pt.indexOf(t) < 0)
-      throw new Error(`@supabase/auth-js: Parameter scope must be one of ${Pt.join(", ")}`);
+  async signOut(e, t = Wt[0]) {
+    if (Wt.indexOf(t) < 0)
+      throw new Error(`@supabase/auth-js: Parameter scope must be one of ${Wt.join(", ")}`);
     try {
-      return await S(this.fetch, "POST", `${this.url}/logout?scope=${t}`, {
+      return await T(this.fetch, "POST", `${this.url}/logout?scope=${t}`, {
         headers: this.headers,
         jwt: e,
         noResolveJson: !0
       }), { data: null, error: null };
-    } catch (s) {
-      if (w(s))
-        return { data: null, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: null, error: n };
+      throw n;
     }
   }
   /**
@@ -3954,16 +3992,16 @@ class uo {
    */
   async inviteUserByEmail(e, t = {}) {
     try {
-      return await S(this.fetch, "POST", `${this.url}/invite`, {
+      return await T(this.fetch, "POST", `${this.url}/invite`, {
         body: { email: e, data: t.data },
         headers: this.headers,
         redirectTo: t.redirectTo,
-        xform: ue
+        xform: ge
       });
-    } catch (s) {
-      if (w(s))
-        return { data: { user: null }, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: { user: null }, error: n };
+      throw n;
     }
   }
   /**
@@ -3975,15 +4013,15 @@ class uo {
    */
   async generateLink(e) {
     try {
-      const { options: t } = e, s = lo(e, ["options"]), n = Object.assign(Object.assign({}, s), t);
-      return "newEmail" in s && (n.new_email = s == null ? void 0 : s.newEmail, delete n.newEmail), await S(this.fetch, "POST", `${this.url}/admin/generate_link`, {
-        body: n,
+      const { options: t } = e, n = qo(e, ["options"]), s = Object.assign(Object.assign({}, n), t);
+      return "newEmail" in n && (s.new_email = n == null ? void 0 : n.newEmail, delete s.newEmail), await T(this.fetch, "POST", `${this.url}/admin/generate_link`, {
+        body: s,
         headers: this.headers,
-        xform: oo,
+        xform: Mo,
         redirectTo: t == null ? void 0 : t.redirectTo
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return {
           data: {
             properties: null,
@@ -4001,13 +4039,13 @@ class uo {
    */
   async createUser(e) {
     try {
-      return await S(this.fetch, "POST", `${this.url}/admin/users`, {
+      return await T(this.fetch, "POST", `${this.url}/admin/users`, {
         body: e,
         headers: this.headers,
-        xform: ue
+        xform: ge
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null }, error: t };
       throw t;
     }
@@ -4019,26 +4057,26 @@ class uo {
    * @param params An object which supports `page` and `perPage` as numbers, to alter the paginated results.
    */
   async listUsers(e) {
-    var t, s, n, r, o, a, c;
+    var t, n, s, r, o, a, c;
     try {
-      const l = { nextPage: null, lastPage: 0, total: 0 }, u = await S(this.fetch, "GET", `${this.url}/admin/users`, {
+      const l = { nextPage: null, lastPage: 0, total: 0 }, u = await T(this.fetch, "GET", `${this.url}/admin/users`, {
         headers: this.headers,
         noResolveJson: !0,
         query: {
-          page: (s = (t = e == null ? void 0 : e.page) === null || t === void 0 ? void 0 : t.toString()) !== null && s !== void 0 ? s : "",
-          per_page: (r = (n = e == null ? void 0 : e.perPage) === null || n === void 0 ? void 0 : n.toString()) !== null && r !== void 0 ? r : ""
+          page: (n = (t = e == null ? void 0 : e.page) === null || t === void 0 ? void 0 : t.toString()) !== null && n !== void 0 ? n : "",
+          per_page: (r = (s = e == null ? void 0 : e.perPage) === null || s === void 0 ? void 0 : s.toString()) !== null && r !== void 0 ? r : ""
         },
-        xform: ao
+        xform: Bo
       });
       if (u.error)
         throw u.error;
-      const d = await u.json(), h = (o = u.headers.get("x-total-count")) !== null && o !== void 0 ? o : 0, f = (c = (a = u.headers.get("link")) === null || a === void 0 ? void 0 : a.split(",")) !== null && c !== void 0 ? c : [];
-      return f.length > 0 && (f.forEach((g) => {
-        const y = parseInt(g.split(";")[0].split("=")[1].substring(0, 1)), m = JSON.parse(g.split(";")[1].split("=")[1]);
-        l[`${m}Page`] = y;
-      }), l.total = parseInt(h)), { data: Object.assign(Object.assign({}, d), l), error: null };
+      const d = await u.json(), f = (o = u.headers.get("x-total-count")) !== null && o !== void 0 ? o : 0, p = (c = (a = u.headers.get("link")) === null || a === void 0 ? void 0 : a.split(",")) !== null && c !== void 0 ? c : [];
+      return p.length > 0 && (p.forEach((g) => {
+        const v = parseInt(g.split(";")[0].split("=")[1].substring(0, 1)), m = JSON.parse(g.split(";")[1].split("=")[1]);
+        l[`${m}Page`] = v;
+      }), l.total = parseInt(f)), { data: Object.assign(Object.assign({}, d), l), error: null };
     } catch (l) {
-      if (w(l))
+      if (C(l))
         return { data: { users: [] }, error: l };
       throw l;
     }
@@ -4051,14 +4089,14 @@ class uo {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async getUserById(e) {
-    Ie(e);
+    De(e);
     try {
-      return await S(this.fetch, "GET", `${this.url}/admin/users/${e}`, {
+      return await T(this.fetch, "GET", `${this.url}/admin/users/${e}`, {
         headers: this.headers,
-        xform: ue
+        xform: ge
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null }, error: t };
       throw t;
     }
@@ -4071,17 +4109,17 @@ class uo {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async updateUserById(e, t) {
-    Ie(e);
+    De(e);
     try {
-      return await S(this.fetch, "PUT", `${this.url}/admin/users/${e}`, {
+      return await T(this.fetch, "PUT", `${this.url}/admin/users/${e}`, {
         body: t,
         headers: this.headers,
-        xform: ue
+        xform: ge
       });
-    } catch (s) {
-      if (w(s))
-        return { data: { user: null }, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: { user: null }, error: n };
+      throw n;
     }
   }
   /**
@@ -4094,49 +4132,49 @@ class uo {
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
   async deleteUser(e, t = !1) {
-    Ie(e);
+    De(e);
     try {
-      return await S(this.fetch, "DELETE", `${this.url}/admin/users/${e}`, {
+      return await T(this.fetch, "DELETE", `${this.url}/admin/users/${e}`, {
         headers: this.headers,
         body: {
           should_soft_delete: t
         },
-        xform: ue
+        xform: ge
       });
-    } catch (s) {
-      if (w(s))
-        return { data: { user: null }, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: { user: null }, error: n };
+      throw n;
     }
   }
   async _listFactors(e) {
-    Ie(e.userId);
+    De(e.userId);
     try {
-      const { data: t, error: s } = await S(this.fetch, "GET", `${this.url}/admin/users/${e.userId}/factors`, {
+      const { data: t, error: n } = await T(this.fetch, "GET", `${this.url}/admin/users/${e.userId}/factors`, {
         headers: this.headers,
-        xform: (n) => ({ data: { factors: n }, error: null })
+        xform: (s) => ({ data: { factors: s }, error: null })
       });
-      return { data: t, error: s };
+      return { data: t, error: n };
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
   }
   async _deleteFactor(e) {
-    Ie(e.userId), Ie(e.id);
+    De(e.userId), De(e.id);
     try {
-      return { data: await S(this.fetch, "DELETE", `${this.url}/admin/users/${e.userId}/factors/${e.id}`, {
+      return { data: await T(this.fetch, "DELETE", `${this.url}/admin/users/${e.userId}/factors/${e.id}`, {
         headers: this.headers
       }), error: null };
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
   }
 }
-function zs(i = {}) {
+function fs(i = {}) {
   return {
     getItem: (e) => i[e] || null,
     setItem: (e, t) => {
@@ -4147,7 +4185,7 @@ function zs(i = {}) {
     }
   };
 }
-function ho() {
+function Ho() {
   if (typeof globalThis != "object")
     try {
       Object.defineProperty(Object.prototype, "__magic__", {
@@ -4160,42 +4198,42 @@ function ho() {
       typeof self < "u" && (self.globalThis = self);
     }
 }
-const Ae = {
+const je = {
   /**
    * @experimental
    */
-  debug: !!(globalThis && In() && globalThis.localStorage && globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug") === "true")
+  debug: !!(globalThis && ti() && globalThis.localStorage && globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug") === "true")
 };
-class Pn extends Error {
+class si extends Error {
   constructor(e) {
     super(e), this.isAcquireTimeout = !0;
   }
 }
-class fo extends Pn {
+class Wo extends si {
 }
-async function po(i, e, t) {
-  Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: acquire lock", i, e);
-  const s = new globalThis.AbortController();
+async function Vo(i, e, t) {
+  je.debug && console.log("@supabase/gotrue-js: navigatorLock: acquire lock", i, e);
+  const n = new globalThis.AbortController();
   return e > 0 && setTimeout(() => {
-    s.abort(), Ae.debug && console.log("@supabase/gotrue-js: navigatorLock acquire timed out", i);
+    n.abort(), je.debug && console.log("@supabase/gotrue-js: navigatorLock acquire timed out", i);
   }, e), await Promise.resolve().then(() => globalThis.navigator.locks.request(i, e === 0 ? {
     mode: "exclusive",
     ifAvailable: !0
   } : {
     mode: "exclusive",
-    signal: s.signal
-  }, async (n) => {
-    if (n) {
-      Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: acquired", i, n.name);
+    signal: n.signal
+  }, async (s) => {
+    if (s) {
+      je.debug && console.log("@supabase/gotrue-js: navigatorLock: acquired", i, s.name);
       try {
         return await t();
       } finally {
-        Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: released", i, n.name);
+        je.debug && console.log("@supabase/gotrue-js: navigatorLock: released", i, s.name);
       }
     } else {
       if (e === 0)
-        throw Ae.debug && console.log("@supabase/gotrue-js: navigatorLock: not immediately available", i), new fo(`Acquiring an exclusive Navigator LockManager lock "${i}" immediately failed`);
-      if (Ae.debug)
+        throw je.debug && console.log("@supabase/gotrue-js: navigatorLock: not immediately available", i), new Wo(`Acquiring an exclusive Navigator LockManager lock "${i}" immediately failed`);
+      if (je.debug)
         try {
           const r = await globalThis.navigator.locks.query();
           console.log("@supabase/gotrue-js: Navigator LockManager state", JSON.stringify(r, null, "  "));
@@ -4206,35 +4244,35 @@ async function po(i, e, t) {
     }
   }));
 }
-ho();
-const go = {
-  url: Ei,
-  storageKey: Ci,
+Ho();
+const Go = {
+  url: so,
+  storageKey: io,
   autoRefreshToken: !0,
   persistSession: !0,
   detectSessionInUrl: !0,
-  headers: Ti,
+  headers: ro,
   flowType: "implicit",
   debug: !1,
   hasCustomAuthorizationHeader: !1
 };
-async function Ks(i, e, t) {
+async function ps(i, e, t) {
   return await t();
 }
-const Pe = {};
-class He {
+const $e = {};
+class st {
   /**
    * Create a new client for use in the browser.
    */
   constructor(e) {
-    var t, s;
-    this.userStorage = null, this.memoryStorage = null, this.stateChangeEmitters = /* @__PURE__ */ new Map(), this.autoRefreshTicker = null, this.visibilityChangedCallback = null, this.refreshingDeferred = null, this.initializePromise = null, this.detectSessionInUrl = !0, this.hasCustomAuthorizationHeader = !1, this.suppressGetSessionWarning = !1, this.lockAcquired = !1, this.pendingInLock = [], this.broadcastChannel = null, this.logger = console.log, this.instanceID = He.nextInstanceID, He.nextInstanceID += 1, this.instanceID > 0 && H() && console.warn("Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.");
-    const n = Object.assign(Object.assign({}, go), e);
-    if (this.logDebugMessages = !!n.debug, typeof n.debug == "function" && (this.logger = n.debug), this.persistSession = n.persistSession, this.storageKey = n.storageKey, this.autoRefreshToken = n.autoRefreshToken, this.admin = new uo({
-      url: n.url,
-      headers: n.headers,
-      fetch: n.fetch
-    }), this.url = n.url, this.headers = n.headers, this.fetch = An(n.fetch), this.lock = n.lock || Ks, this.detectSessionInUrl = n.detectSessionInUrl, this.flowType = n.flowType, this.hasCustomAuthorizationHeader = n.hasCustomAuthorizationHeader, n.lock ? this.lock = n.lock : H() && (!((t = globalThis == null ? void 0 : globalThis.navigator) === null || t === void 0) && t.locks) ? this.lock = po : this.lock = Ks, this.jwks || (this.jwks = { keys: [] }, this.jwks_cached_at = Number.MIN_SAFE_INTEGER), this.mfa = {
+    var t, n;
+    this.userStorage = null, this.memoryStorage = null, this.stateChangeEmitters = /* @__PURE__ */ new Map(), this.autoRefreshTicker = null, this.visibilityChangedCallback = null, this.refreshingDeferred = null, this.initializePromise = null, this.detectSessionInUrl = !0, this.hasCustomAuthorizationHeader = !1, this.suppressGetSessionWarning = !1, this.lockAcquired = !1, this.pendingInLock = [], this.broadcastChannel = null, this.logger = console.log, this.instanceID = st.nextInstanceID, st.nextInstanceID += 1, this.instanceID > 0 && J() && console.warn("Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.");
+    const s = Object.assign(Object.assign({}, Go), e);
+    if (this.logDebugMessages = !!s.debug, typeof s.debug == "function" && (this.logger = s.debug), this.persistSession = s.persistSession, this.storageKey = s.storageKey, this.autoRefreshToken = s.autoRefreshToken, this.admin = new Ko({
+      url: s.url,
+      headers: s.headers,
+      fetch: s.fetch
+    }), this.url = s.url, this.headers = s.headers, this.fetch = ni(s.fetch), this.lock = s.lock || ps, this.detectSessionInUrl = s.detectSessionInUrl, this.flowType = s.flowType, this.hasCustomAuthorizationHeader = s.hasCustomAuthorizationHeader, s.lock ? this.lock = s.lock : J() && (!((t = globalThis == null ? void 0 : globalThis.navigator) === null || t === void 0) && t.locks) ? this.lock = Vo : this.lock = ps, this.jwks || (this.jwks = { keys: [] }, this.jwks_cached_at = Number.MIN_SAFE_INTEGER), this.mfa = {
       verify: this._verify.bind(this),
       enroll: this._enroll.bind(this),
       unenroll: this._unenroll.bind(this),
@@ -4242,13 +4280,13 @@ class He {
       listFactors: this._listFactors.bind(this),
       challengeAndVerify: this._challengeAndVerify.bind(this),
       getAuthenticatorAssuranceLevel: this._getAuthenticatorAssuranceLevel.bind(this)
-    }, this.persistSession ? (n.storage ? this.storage = n.storage : In() ? this.storage = globalThis.localStorage : (this.memoryStorage = {}, this.storage = zs(this.memoryStorage)), n.userStorage && (this.userStorage = n.userStorage)) : (this.memoryStorage = {}, this.storage = zs(this.memoryStorage)), H() && globalThis.BroadcastChannel && this.persistSession && this.storageKey) {
+    }, this.persistSession ? (s.storage ? this.storage = s.storage : ti() ? this.storage = globalThis.localStorage : (this.memoryStorage = {}, this.storage = fs(this.memoryStorage)), s.userStorage && (this.userStorage = s.userStorage)) : (this.memoryStorage = {}, this.storage = fs(this.memoryStorage)), J() && globalThis.BroadcastChannel && this.persistSession && this.storageKey) {
       try {
         this.broadcastChannel = new globalThis.BroadcastChannel(this.storageKey);
       } catch (r) {
         console.error("Failed to create a new BroadcastChannel, multi-tab state changes will not be available", r);
       }
-      (s = this.broadcastChannel) === null || s === void 0 || s.addEventListener("message", async (r) => {
+      (n = this.broadcastChannel) === null || n === void 0 || n.addEventListener("message", async (r) => {
         this._debug("received broadcast notification from other tab or client", r), await this._notifyAllSubscribers(r.data.event, r.data.session, !1);
       });
     }
@@ -4259,20 +4297,20 @@ class He {
    */
   get jwks() {
     var e, t;
-    return (t = (e = Pe[this.storageKey]) === null || e === void 0 ? void 0 : e.jwks) !== null && t !== void 0 ? t : { keys: [] };
+    return (t = (e = $e[this.storageKey]) === null || e === void 0 ? void 0 : e.jwks) !== null && t !== void 0 ? t : { keys: [] };
   }
   set jwks(e) {
-    Pe[this.storageKey] = Object.assign(Object.assign({}, Pe[this.storageKey]), { jwks: e });
+    $e[this.storageKey] = Object.assign(Object.assign({}, $e[this.storageKey]), { jwks: e });
   }
   get jwks_cached_at() {
     var e, t;
-    return (t = (e = Pe[this.storageKey]) === null || e === void 0 ? void 0 : e.cachedAt) !== null && t !== void 0 ? t : Number.MIN_SAFE_INTEGER;
+    return (t = (e = $e[this.storageKey]) === null || e === void 0 ? void 0 : e.cachedAt) !== null && t !== void 0 ? t : Number.MIN_SAFE_INTEGER;
   }
   set jwks_cached_at(e) {
-    Pe[this.storageKey] = Object.assign(Object.assign({}, Pe[this.storageKey]), { cachedAt: e });
+    $e[this.storageKey] = Object.assign(Object.assign({}, $e[this.storageKey]), { cachedAt: e });
   }
   _debug(...e) {
-    return this.logDebugMessages && this.logger(`GoTrueClient@${this.instanceID} (${kn}) ${(/* @__PURE__ */ new Date()).toISOString()}`, ...e), this;
+    return this.logDebugMessages && this.logger(`GoTrueClient@${this.instanceID} (${Xs}) ${(/* @__PURE__ */ new Date()).toISOString()}`, ...e), this;
   }
   /**
    * Initializes the client session either from the url or from storage.
@@ -4291,27 +4329,27 @@ class He {
   async _initialize() {
     var e;
     try {
-      const t = qi(window.location.href);
-      let s = "none";
-      if (this._isImplicitGrantCallback(t) ? s = "implicit" : await this._isPKCECallback(t) && (s = "pkce"), H() && this.detectSessionInUrl && s !== "none") {
-        const { data: n, error: r } = await this._getSessionFromURL(t, s);
+      const t = So(window.location.href);
+      let n = "none";
+      if (this._isImplicitGrantCallback(t) ? n = "implicit" : await this._isPKCECallback(t) && (n = "pkce"), J() && this.detectSessionInUrl && n !== "none") {
+        const { data: s, error: r } = await this._getSessionFromURL(t, n);
         if (r) {
-          if (this._debug("#_initialize()", "error detecting session from URL", r), Ri(r)) {
+          if (this._debug("#_initialize()", "error detecting session from URL", r), ho(r)) {
             const c = (e = r.details) === null || e === void 0 ? void 0 : e.code;
             if (c === "identity_already_exists" || c === "identity_not_found" || c === "single_identity_not_deletable")
               return { error: r };
           }
           return await this._removeSession(), { error: r };
         }
-        const { session: o, redirectType: a } = n;
+        const { session: o, redirectType: a } = s;
         return this._debug("#_initialize()", "detected session in URL", o, "redirect type", a), await this._saveSession(o), setTimeout(async () => {
           a === "recovery" ? await this._notifyAllSubscribers("PASSWORD_RECOVERY", o) : await this._notifyAllSubscribers("SIGNED_IN", o);
         }, 0), { error: null };
       }
       return await this._recoverAndRefresh(), { error: null };
     } catch (t) {
-      return w(t) ? { error: t } : {
-        error: new Cn("Unexpected error during initialization", t)
+      return C(t) ? { error: t } : {
+        error: new Zs("Unexpected error during initialization", t)
       };
     } finally {
       await this._handleVisibilityChange(), this._debug("#_initialize()", "end");
@@ -4323,22 +4361,22 @@ class He {
    * @returns A session where the is_anonymous claim in the access token JWT set to true
    */
   async signInAnonymously(e) {
-    var t, s, n;
+    var t, n, s;
     try {
-      const r = await S(this.fetch, "POST", `${this.url}/signup`, {
+      const r = await T(this.fetch, "POST", `${this.url}/signup`, {
         headers: this.headers,
         body: {
-          data: (s = (t = e == null ? void 0 : e.options) === null || t === void 0 ? void 0 : t.data) !== null && s !== void 0 ? s : {},
-          gotrue_meta_security: { captcha_token: (n = e == null ? void 0 : e.options) === null || n === void 0 ? void 0 : n.captchaToken }
+          data: (n = (t = e == null ? void 0 : e.options) === null || t === void 0 ? void 0 : t.data) !== null && n !== void 0 ? n : {},
+          gotrue_meta_security: { captcha_token: (s = e == null ? void 0 : e.options) === null || s === void 0 ? void 0 : s.captchaToken }
         },
-        xform: Y
+        xform: te
       }), { data: o, error: a } = r;
       if (a || !o)
         return { data: { user: null, session: null }, error: a };
       const c = o.session, l = o.user;
       return o.session && (await this._saveSession(o.session), await this._notifyAllSubscribers("SIGNED_IN", c)), { data: { user: l, session: c }, error: null };
     } catch (r) {
-      if (w(r))
+      if (C(r))
         return { data: { user: null, session: null }, error: r };
       throw r;
     }
@@ -4354,47 +4392,47 @@ class He {
    * @returns A user if the server has "autoconfirm" OFF
    */
   async signUp(e) {
-    var t, s, n;
+    var t, n, s;
     try {
       let r;
       if ("email" in e) {
-        const { email: u, password: d, options: h } = e;
-        let f = null, g = null;
-        this.flowType === "pkce" && ([f, g] = await Te(this.storage, this.storageKey)), r = await S(this.fetch, "POST", `${this.url}/signup`, {
+        const { email: u, password: d, options: f } = e;
+        let p = null, g = null;
+        this.flowType === "pkce" && ([p, g] = await Le(this.storage, this.storageKey)), r = await T(this.fetch, "POST", `${this.url}/signup`, {
           headers: this.headers,
-          redirectTo: h == null ? void 0 : h.emailRedirectTo,
+          redirectTo: f == null ? void 0 : f.emailRedirectTo,
           body: {
             email: u,
             password: d,
-            data: (t = h == null ? void 0 : h.data) !== null && t !== void 0 ? t : {},
-            gotrue_meta_security: { captcha_token: h == null ? void 0 : h.captchaToken },
-            code_challenge: f,
+            data: (t = f == null ? void 0 : f.data) !== null && t !== void 0 ? t : {},
+            gotrue_meta_security: { captcha_token: f == null ? void 0 : f.captchaToken },
+            code_challenge: p,
             code_challenge_method: g
           },
-          xform: Y
+          xform: te
         });
       } else if ("phone" in e) {
-        const { phone: u, password: d, options: h } = e;
-        r = await S(this.fetch, "POST", `${this.url}/signup`, {
+        const { phone: u, password: d, options: f } = e;
+        r = await T(this.fetch, "POST", `${this.url}/signup`, {
           headers: this.headers,
           body: {
             phone: u,
             password: d,
-            data: (s = h == null ? void 0 : h.data) !== null && s !== void 0 ? s : {},
-            channel: (n = h == null ? void 0 : h.channel) !== null && n !== void 0 ? n : "sms",
-            gotrue_meta_security: { captcha_token: h == null ? void 0 : h.captchaToken }
+            data: (n = f == null ? void 0 : f.data) !== null && n !== void 0 ? n : {},
+            channel: (s = f == null ? void 0 : f.channel) !== null && s !== void 0 ? s : "sms",
+            gotrue_meta_security: { captcha_token: f == null ? void 0 : f.captchaToken }
           },
-          xform: Y
+          xform: te
         });
       } else
-        throw new Ze("You must provide either an email or phone number and a password");
+        throw new ut("You must provide either an email or phone number and a password");
       const { data: o, error: a } = r;
       if (a || !o)
         return { data: { user: null, session: null }, error: a };
       const c = o.session, l = o.user;
       return o.session && (await this._saveSession(o.session), await this._notifyAllSubscribers("SIGNED_IN", c)), { data: { user: l, session: c }, error: null };
     } catch (r) {
-      if (w(r))
+      if (C(r))
         return { data: { user: null, session: null }, error: r };
       throw r;
     }
@@ -4412,35 +4450,35 @@ class He {
       let t;
       if ("email" in e) {
         const { email: r, password: o, options: a } = e;
-        t = await S(this.fetch, "POST", `${this.url}/token?grant_type=password`, {
+        t = await T(this.fetch, "POST", `${this.url}/token?grant_type=password`, {
           headers: this.headers,
           body: {
             email: r,
             password: o,
             gotrue_meta_security: { captcha_token: a == null ? void 0 : a.captchaToken }
           },
-          xform: qs
+          xform: hs
         });
       } else if ("phone" in e) {
         const { phone: r, password: o, options: a } = e;
-        t = await S(this.fetch, "POST", `${this.url}/token?grant_type=password`, {
+        t = await T(this.fetch, "POST", `${this.url}/token?grant_type=password`, {
           headers: this.headers,
           body: {
             phone: r,
             password: o,
             gotrue_meta_security: { captcha_token: a == null ? void 0 : a.captchaToken }
           },
-          xform: qs
+          xform: hs
         });
       } else
-        throw new Ze("You must provide either an email or phone number and a password");
-      const { data: s, error: n } = t;
-      return n ? { data: { user: null, session: null }, error: n } : !s || !s.session || !s.user ? { data: { user: null, session: null }, error: new Qe() } : (s.session && (await this._saveSession(s.session), await this._notifyAllSubscribers("SIGNED_IN", s.session)), {
-        data: Object.assign({ user: s.user, session: s.session }, s.weak_password ? { weakPassword: s.weak_password } : null),
-        error: n
+        throw new ut("You must provide either an email or phone number and a password");
+      const { data: n, error: s } = t;
+      return s ? { data: { user: null, session: null }, error: s } : !n || !n.session || !n.user ? { data: { user: null, session: null }, error: new lt() } : (n.session && (await this._saveSession(n.session), await this._notifyAllSubscribers("SIGNED_IN", n.session)), {
+        data: Object.assign({ user: n.user, session: n.session }, n.weak_password ? { weakPassword: n.weak_password } : null),
+        error: s
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null, session: null }, error: t };
       throw t;
     }
@@ -4450,11 +4488,11 @@ class He {
    * This method supports the PKCE flow.
    */
   async signInWithOAuth(e) {
-    var t, s, n, r;
+    var t, n, s, r;
     return await this._handleProviderSignIn(e.provider, {
       redirectTo: (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo,
-      scopes: (s = e.options) === null || s === void 0 ? void 0 : s.scopes,
-      queryParams: (n = e.options) === null || n === void 0 ? void 0 : n.queryParams,
+      scopes: (n = e.options) === null || n === void 0 ? void 0 : n.scopes,
+      queryParams: (s = e.options) === null || s === void 0 ? void 0 : s.queryParams,
       skipBrowserRedirect: (r = e.options) === null || r === void 0 ? void 0 : r.skipBrowserRedirect
     });
   }
@@ -4475,111 +4513,111 @@ class He {
     throw new Error(`@supabase/auth-js: Unsupported chain "${t}"`);
   }
   async signInWithSolana(e) {
-    var t, s, n, r, o, a, c, l, u, d, h, f;
-    let g, y;
+    var t, n, s, r, o, a, c, l, u, d, f, p;
+    let g, v;
     if ("message" in e)
-      g = e.message, y = e.signature;
+      g = e.message, v = e.signature;
     else {
-      const { chain: m, wallet: b, statement: C, options: v } = e;
+      const { chain: m, wallet: S, statement: k, options: y } = e;
       let _;
-      if (H())
-        if (typeof b == "object")
-          _ = b;
+      if (J())
+        if (typeof S == "object")
+          _ = S;
         else {
-          const k = window;
-          if ("solana" in k && typeof k.solana == "object" && ("signIn" in k.solana && typeof k.solana.signIn == "function" || "signMessage" in k.solana && typeof k.solana.signMessage == "function"))
-            _ = k.solana;
+          const b = window;
+          if ("solana" in b && typeof b.solana == "object" && ("signIn" in b.solana && typeof b.solana.signIn == "function" || "signMessage" in b.solana && typeof b.solana.signMessage == "function"))
+            _ = b.solana;
           else
             throw new Error("@supabase/auth-js: No compatible Solana wallet interface on the window object (window.solana) detected. Make sure the user already has a wallet installed and connected for this app. Prefer passing the wallet interface object directly to signInWithWeb3({ chain: 'solana', wallet: resolvedUserWallet }) instead.");
         }
       else {
-        if (typeof b != "object" || !(v != null && v.url))
+        if (typeof S != "object" || !(y != null && y.url))
           throw new Error("@supabase/auth-js: Both wallet and url must be specified in non-browser environments.");
-        _ = b;
+        _ = S;
       }
-      const P = new URL((t = v == null ? void 0 : v.url) !== null && t !== void 0 ? t : window.location.href);
+      const A = new URL((t = y == null ? void 0 : y.url) !== null && t !== void 0 ? t : window.location.href);
       if ("signIn" in _ && _.signIn) {
-        const k = await _.signIn(Object.assign(Object.assign(Object.assign({ issuedAt: (/* @__PURE__ */ new Date()).toISOString() }, v == null ? void 0 : v.signInWithSolana), {
+        const b = await _.signIn(Object.assign(Object.assign(Object.assign({ issuedAt: (/* @__PURE__ */ new Date()).toISOString() }, y == null ? void 0 : y.signInWithSolana), {
           // non-overridable properties
           version: "1",
-          domain: P.host,
-          uri: P.href
-        }), C ? { statement: C } : null));
-        let E;
-        if (Array.isArray(k) && k[0] && typeof k[0] == "object")
-          E = k[0];
-        else if (k && typeof k == "object" && "signedMessage" in k && "signature" in k)
-          E = k;
+          domain: A.host,
+          uri: A.href
+        }), k ? { statement: k } : null));
+        let x;
+        if (Array.isArray(b) && b[0] && typeof b[0] == "object")
+          x = b[0];
+        else if (b && typeof b == "object" && "signedMessage" in b && "signature" in b)
+          x = b;
         else
           throw new Error("@supabase/auth-js: Wallet method signIn() returned unrecognized value");
-        if ("signedMessage" in E && "signature" in E && (typeof E.signedMessage == "string" || E.signedMessage instanceof Uint8Array) && E.signature instanceof Uint8Array)
-          g = typeof E.signedMessage == "string" ? E.signedMessage : new TextDecoder().decode(E.signedMessage), y = E.signature;
+        if ("signedMessage" in x && "signature" in x && (typeof x.signedMessage == "string" || x.signedMessage instanceof Uint8Array) && x.signature instanceof Uint8Array)
+          g = typeof x.signedMessage == "string" ? x.signedMessage : new TextDecoder().decode(x.signedMessage), v = x.signature;
         else
           throw new Error("@supabase/auth-js: Wallet method signIn() API returned object without signedMessage and signature fields");
       } else {
         if (!("signMessage" in _) || typeof _.signMessage != "function" || !("publicKey" in _) || typeof _ != "object" || !_.publicKey || !("toBase58" in _.publicKey) || typeof _.publicKey.toBase58 != "function")
           throw new Error("@supabase/auth-js: Wallet does not have a compatible signMessage() and publicKey.toBase58() API");
         g = [
-          `${P.host} wants you to sign in with your Solana account:`,
+          `${A.host} wants you to sign in with your Solana account:`,
           _.publicKey.toBase58(),
-          ...C ? ["", C, ""] : [""],
+          ...k ? ["", k, ""] : [""],
           "Version: 1",
-          `URI: ${P.href}`,
-          `Issued At: ${(n = (s = v == null ? void 0 : v.signInWithSolana) === null || s === void 0 ? void 0 : s.issuedAt) !== null && n !== void 0 ? n : (/* @__PURE__ */ new Date()).toISOString()}`,
-          ...!((r = v == null ? void 0 : v.signInWithSolana) === null || r === void 0) && r.notBefore ? [`Not Before: ${v.signInWithSolana.notBefore}`] : [],
-          ...!((o = v == null ? void 0 : v.signInWithSolana) === null || o === void 0) && o.expirationTime ? [`Expiration Time: ${v.signInWithSolana.expirationTime}`] : [],
-          ...!((a = v == null ? void 0 : v.signInWithSolana) === null || a === void 0) && a.chainId ? [`Chain ID: ${v.signInWithSolana.chainId}`] : [],
-          ...!((c = v == null ? void 0 : v.signInWithSolana) === null || c === void 0) && c.nonce ? [`Nonce: ${v.signInWithSolana.nonce}`] : [],
-          ...!((l = v == null ? void 0 : v.signInWithSolana) === null || l === void 0) && l.requestId ? [`Request ID: ${v.signInWithSolana.requestId}`] : [],
-          ...!((d = (u = v == null ? void 0 : v.signInWithSolana) === null || u === void 0 ? void 0 : u.resources) === null || d === void 0) && d.length ? [
+          `URI: ${A.href}`,
+          `Issued At: ${(s = (n = y == null ? void 0 : y.signInWithSolana) === null || n === void 0 ? void 0 : n.issuedAt) !== null && s !== void 0 ? s : (/* @__PURE__ */ new Date()).toISOString()}`,
+          ...!((r = y == null ? void 0 : y.signInWithSolana) === null || r === void 0) && r.notBefore ? [`Not Before: ${y.signInWithSolana.notBefore}`] : [],
+          ...!((o = y == null ? void 0 : y.signInWithSolana) === null || o === void 0) && o.expirationTime ? [`Expiration Time: ${y.signInWithSolana.expirationTime}`] : [],
+          ...!((a = y == null ? void 0 : y.signInWithSolana) === null || a === void 0) && a.chainId ? [`Chain ID: ${y.signInWithSolana.chainId}`] : [],
+          ...!((c = y == null ? void 0 : y.signInWithSolana) === null || c === void 0) && c.nonce ? [`Nonce: ${y.signInWithSolana.nonce}`] : [],
+          ...!((l = y == null ? void 0 : y.signInWithSolana) === null || l === void 0) && l.requestId ? [`Request ID: ${y.signInWithSolana.requestId}`] : [],
+          ...!((d = (u = y == null ? void 0 : y.signInWithSolana) === null || u === void 0 ? void 0 : u.resources) === null || d === void 0) && d.length ? [
             "Resources",
-            ...v.signInWithSolana.resources.map((E) => `- ${E}`)
+            ...y.signInWithSolana.resources.map((x) => `- ${x}`)
           ] : []
         ].join(`
 `);
-        const k = await _.signMessage(new TextEncoder().encode(g), "utf8");
-        if (!k || !(k instanceof Uint8Array))
+        const b = await _.signMessage(new TextEncoder().encode(g), "utf8");
+        if (!b || !(b instanceof Uint8Array))
           throw new Error("@supabase/auth-js: Wallet signMessage() API returned an recognized value");
-        y = k;
+        v = b;
       }
     }
     try {
-      const { data: m, error: b } = await S(this.fetch, "POST", `${this.url}/token?grant_type=web3`, {
+      const { data: m, error: S } = await T(this.fetch, "POST", `${this.url}/token?grant_type=web3`, {
         headers: this.headers,
-        body: Object.assign({ chain: "solana", message: g, signature: Fi(y) }, !((h = e.options) === null || h === void 0) && h.captchaToken ? { gotrue_meta_security: { captcha_token: (f = e.options) === null || f === void 0 ? void 0 : f.captchaToken } } : null),
-        xform: Y
+        body: Object.assign({ chain: "solana", message: g, signature: bo(v) }, !((f = e.options) === null || f === void 0) && f.captchaToken ? { gotrue_meta_security: { captcha_token: (p = e.options) === null || p === void 0 ? void 0 : p.captchaToken } } : null),
+        xform: te
       });
-      if (b)
-        throw b;
+      if (S)
+        throw S;
       return !m || !m.session || !m.user ? {
         data: { user: null, session: null },
-        error: new Qe()
-      } : (m.session && (await this._saveSession(m.session), await this._notifyAllSubscribers("SIGNED_IN", m.session)), { data: Object.assign({}, m), error: b });
+        error: new lt()
+      } : (m.session && (await this._saveSession(m.session), await this._notifyAllSubscribers("SIGNED_IN", m.session)), { data: Object.assign({}, m), error: S });
     } catch (m) {
-      if (w(m))
+      if (C(m))
         return { data: { user: null, session: null }, error: m };
       throw m;
     }
   }
   async _exchangeCodeForSession(e) {
-    const t = await ye(this.storage, `${this.storageKey}-code-verifier`), [s, n] = (t ?? "").split("/");
+    const t = await _e(this.storage, `${this.storageKey}-code-verifier`), [n, s] = (t ?? "").split("/");
     try {
-      const { data: r, error: o } = await S(this.fetch, "POST", `${this.url}/token?grant_type=pkce`, {
+      const { data: r, error: o } = await T(this.fetch, "POST", `${this.url}/token?grant_type=pkce`, {
         headers: this.headers,
         body: {
           auth_code: e,
-          code_verifier: s
+          code_verifier: n
         },
-        xform: Y
+        xform: te
       });
-      if (await re(this.storage, `${this.storageKey}-code-verifier`), o)
+      if (await ce(this.storage, `${this.storageKey}-code-verifier`), o)
         throw o;
       return !r || !r.session || !r.user ? {
         data: { user: null, session: null, redirectType: null },
-        error: new Qe()
-      } : (r.session && (await this._saveSession(r.session), await this._notifyAllSubscribers("SIGNED_IN", r.session)), { data: Object.assign(Object.assign({}, r), { redirectType: n ?? null }), error: o });
+        error: new lt()
+      } : (r.session && (await this._saveSession(r.session), await this._notifyAllSubscribers("SIGNED_IN", r.session)), { data: Object.assign(Object.assign({}, r), { redirectType: s ?? null }), error: o });
     } catch (r) {
-      if (w(r))
+      if (C(r))
         return { data: { user: null, session: null, redirectType: null }, error: r };
       throw r;
     }
@@ -4590,23 +4628,23 @@ class He {
    */
   async signInWithIdToken(e) {
     try {
-      const { options: t, provider: s, token: n, access_token: r, nonce: o } = e, a = await S(this.fetch, "POST", `${this.url}/token?grant_type=id_token`, {
+      const { options: t, provider: n, token: s, access_token: r, nonce: o } = e, a = await T(this.fetch, "POST", `${this.url}/token?grant_type=id_token`, {
         headers: this.headers,
         body: {
-          provider: s,
-          id_token: n,
+          provider: n,
+          id_token: s,
           access_token: r,
           nonce: o,
           gotrue_meta_security: { captcha_token: t == null ? void 0 : t.captchaToken }
         },
-        xform: Y
+        xform: te
       }), { data: c, error: l } = a;
       return l ? { data: { user: null, session: null }, error: l } : !c || !c.session || !c.user ? {
         data: { user: null, session: null },
-        error: new Qe()
+        error: new lt()
       } : (c.session && (await this._saveSession(c.session), await this._notifyAllSubscribers("SIGNED_IN", c.session)), { data: c, error: l });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null, session: null }, error: t };
       throw t;
     }
@@ -4629,18 +4667,18 @@ class He {
    * This method supports PKCE when an email is passed.
    */
   async signInWithOtp(e) {
-    var t, s, n, r, o;
+    var t, n, s, r, o;
     try {
       if ("email" in e) {
         const { email: a, options: c } = e;
         let l = null, u = null;
-        this.flowType === "pkce" && ([l, u] = await Te(this.storage, this.storageKey));
-        const { error: d } = await S(this.fetch, "POST", `${this.url}/otp`, {
+        this.flowType === "pkce" && ([l, u] = await Le(this.storage, this.storageKey));
+        const { error: d } = await T(this.fetch, "POST", `${this.url}/otp`, {
           headers: this.headers,
           body: {
             email: a,
             data: (t = c == null ? void 0 : c.data) !== null && t !== void 0 ? t : {},
-            create_user: (s = c == null ? void 0 : c.shouldCreateUser) !== null && s !== void 0 ? s : !0,
+            create_user: (n = c == null ? void 0 : c.shouldCreateUser) !== null && n !== void 0 ? n : !0,
             gotrue_meta_security: { captcha_token: c == null ? void 0 : c.captchaToken },
             code_challenge: l,
             code_challenge_method: u
@@ -4650,11 +4688,11 @@ class He {
         return { data: { user: null, session: null }, error: d };
       }
       if ("phone" in e) {
-        const { phone: a, options: c } = e, { data: l, error: u } = await S(this.fetch, "POST", `${this.url}/otp`, {
+        const { phone: a, options: c } = e, { data: l, error: u } = await T(this.fetch, "POST", `${this.url}/otp`, {
           headers: this.headers,
           body: {
             phone: a,
-            data: (n = c == null ? void 0 : c.data) !== null && n !== void 0 ? n : {},
+            data: (s = c == null ? void 0 : c.data) !== null && s !== void 0 ? s : {},
             create_user: (r = c == null ? void 0 : c.shouldCreateUser) !== null && r !== void 0 ? r : !0,
             gotrue_meta_security: { captcha_token: c == null ? void 0 : c.captchaToken },
             channel: (o = c == null ? void 0 : c.channel) !== null && o !== void 0 ? o : "sms"
@@ -4662,9 +4700,9 @@ class He {
         });
         return { data: { user: null, session: null, messageId: l == null ? void 0 : l.message_id }, error: u };
       }
-      throw new Ze("You must provide either an email or phone number.");
+      throw new ut("You must provide either an email or phone number.");
     } catch (a) {
-      if (w(a))
+      if (C(a))
         return { data: { user: null, session: null }, error: a };
       throw a;
     }
@@ -4673,15 +4711,15 @@ class He {
    * Log in a user given a User supplied OTP or TokenHash received through mobile or email.
    */
   async verifyOtp(e) {
-    var t, s;
+    var t, n;
     try {
-      let n, r;
-      "options" in e && (n = (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo, r = (s = e.options) === null || s === void 0 ? void 0 : s.captchaToken);
-      const { data: o, error: a } = await S(this.fetch, "POST", `${this.url}/verify`, {
+      let s, r;
+      "options" in e && (s = (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo, r = (n = e.options) === null || n === void 0 ? void 0 : n.captchaToken);
+      const { data: o, error: a } = await T(this.fetch, "POST", `${this.url}/verify`, {
         headers: this.headers,
         body: Object.assign(Object.assign({}, e), { gotrue_meta_security: { captcha_token: r } }),
-        redirectTo: n,
-        xform: Y
+        redirectTo: s,
+        xform: te
       });
       if (a)
         throw a;
@@ -4689,10 +4727,10 @@ class He {
         throw new Error("An error occurred on token verification.");
       const c = o.session, l = o.user;
       return c != null && c.access_token && (await this._saveSession(c), await this._notifyAllSubscribers(e.type == "recovery" ? "PASSWORD_RECOVERY" : "SIGNED_IN", c)), { data: { user: l, session: c }, error: null };
-    } catch (n) {
-      if (w(n))
-        return { data: { user: null, session: null }, error: n };
-      throw n;
+    } catch (s) {
+      if (C(s))
+        return { data: { user: null, session: null }, error: s };
+      throw s;
     }
   }
   /**
@@ -4710,16 +4748,16 @@ class He {
    * organization's SSO Identity Provider UUID directly instead.
    */
   async signInWithSSO(e) {
-    var t, s, n;
+    var t, n, s;
     try {
       let r = null, o = null;
-      return this.flowType === "pkce" && ([r, o] = await Te(this.storage, this.storageKey)), await S(this.fetch, "POST", `${this.url}/sso`, {
-        body: Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, "providerId" in e ? { provider_id: e.providerId } : null), "domain" in e ? { domain: e.domain } : null), { redirect_to: (s = (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo) !== null && s !== void 0 ? s : void 0 }), !((n = e == null ? void 0 : e.options) === null || n === void 0) && n.captchaToken ? { gotrue_meta_security: { captcha_token: e.options.captchaToken } } : null), { skip_http_redirect: !0, code_challenge: r, code_challenge_method: o }),
+      return this.flowType === "pkce" && ([r, o] = await Le(this.storage, this.storageKey)), await T(this.fetch, "POST", `${this.url}/sso`, {
+        body: Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, "providerId" in e ? { provider_id: e.providerId } : null), "domain" in e ? { domain: e.domain } : null), { redirect_to: (n = (t = e.options) === null || t === void 0 ? void 0 : t.redirectTo) !== null && n !== void 0 ? n : void 0 }), !((s = e == null ? void 0 : e.options) === null || s === void 0) && s.captchaToken ? { gotrue_meta_security: { captcha_token: e.options.captchaToken } } : null), { skip_http_redirect: !0, code_challenge: r, code_challenge_method: o }),
         headers: this.headers,
-        xform: io
+        xform: Fo
       });
     } catch (r) {
-      if (w(r))
+      if (C(r))
         return { data: null, error: r };
       throw r;
     }
@@ -4734,19 +4772,19 @@ class He {
   async _reauthenticate() {
     try {
       return await this._useSession(async (e) => {
-        const { data: { session: t }, error: s } = e;
-        if (s)
-          throw s;
+        const { data: { session: t }, error: n } = e;
+        if (n)
+          throw n;
         if (!t)
-          throw new ie();
-        const { error: n } = await S(this.fetch, "GET", `${this.url}/reauthenticate`, {
+          throw new ue();
+        const { error: s } = await T(this.fetch, "GET", `${this.url}/reauthenticate`, {
           headers: this.headers,
           jwt: t.access_token
         });
-        return { data: { user: null, session: null }, error: n };
+        return { data: { user: null, session: null }, error: s };
       });
     } catch (e) {
-      if (w(e))
+      if (C(e))
         return { data: { user: null, session: null }, error: e };
       throw e;
     }
@@ -4758,30 +4796,30 @@ class He {
     try {
       const t = `${this.url}/resend`;
       if ("email" in e) {
-        const { email: s, type: n, options: r } = e, { error: o } = await S(this.fetch, "POST", t, {
+        const { email: n, type: s, options: r } = e, { error: o } = await T(this.fetch, "POST", t, {
           headers: this.headers,
           body: {
-            email: s,
-            type: n,
+            email: n,
+            type: s,
             gotrue_meta_security: { captcha_token: r == null ? void 0 : r.captchaToken }
           },
           redirectTo: r == null ? void 0 : r.emailRedirectTo
         });
         return { data: { user: null, session: null }, error: o };
       } else if ("phone" in e) {
-        const { phone: s, type: n, options: r } = e, { data: o, error: a } = await S(this.fetch, "POST", t, {
+        const { phone: n, type: s, options: r } = e, { data: o, error: a } = await T(this.fetch, "POST", t, {
           headers: this.headers,
           body: {
-            phone: s,
-            type: n,
+            phone: n,
+            type: s,
             gotrue_meta_security: { captcha_token: r == null ? void 0 : r.captchaToken }
           }
         });
         return { data: { user: null, session: null, messageId: o == null ? void 0 : o.message_id }, error: a };
       }
-      throw new Ze("You must provide either an email or phone number and a type");
+      throw new ut("You must provide either an email or phone number and a type");
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null, session: null }, error: t };
       throw t;
     }
@@ -4807,29 +4845,29 @@ class He {
     this._debug("#_acquireLock", "begin", e);
     try {
       if (this.lockAcquired) {
-        const s = this.pendingInLock.length ? this.pendingInLock[this.pendingInLock.length - 1] : Promise.resolve(), n = (async () => (await s, await t()))();
+        const n = this.pendingInLock.length ? this.pendingInLock[this.pendingInLock.length - 1] : Promise.resolve(), s = (async () => (await n, await t()))();
         return this.pendingInLock.push((async () => {
           try {
-            await n;
+            await s;
           } catch {
           }
-        })()), n;
+        })()), s;
       }
       return await this.lock(`lock:${this.storageKey}`, e, async () => {
         this._debug("#_acquireLock", "lock acquired for storage key", this.storageKey);
         try {
           this.lockAcquired = !0;
-          const s = t();
+          const n = t();
           for (this.pendingInLock.push((async () => {
             try {
-              await s;
+              await n;
             } catch {
             }
-          })()), await s; this.pendingInLock.length; ) {
-            const n = [...this.pendingInLock];
-            await Promise.all(n), this.pendingInLock.splice(0, n.length);
+          })()), await n; this.pendingInLock.length; ) {
+            const s = [...this.pendingInLock];
+            await Promise.all(s), this.pendingInLock.splice(0, s.length);
           }
-          return await s;
+          return await n;
         } finally {
           this._debug("#_acquireLock", "lock released for storage key", this.storageKey), this.lockAcquired = !1;
         }
@@ -4862,14 +4900,14 @@ class He {
     this._debug("#__loadSession()", "begin"), this.lockAcquired || this._debug("#__loadSession()", "used outside of an acquired lock!", new Error().stack);
     try {
       let e = null;
-      const t = await ye(this.storage, this.storageKey);
+      const t = await _e(this.storage, this.storageKey);
       if (this._debug("#getSession()", "session from storage", t), t !== null && (this._isValidSession(t) ? e = t : (this._debug("#getSession()", "session from storage is not valid"), await this._removeSession())), !e)
         return { data: { session: null }, error: null };
-      const s = e.expires_at ? e.expires_at * 1e3 - Date.now() < Ct : !1;
-      if (this._debug("#__loadSession()", `session has${s ? "" : " not"} expired`, "expires_at", e.expires_at), !s) {
+      const n = e.expires_at ? e.expires_at * 1e3 - Date.now() < zt : !1;
+      if (this._debug("#__loadSession()", `session has${n ? "" : " not"} expired`, "expires_at", e.expires_at), !n) {
         if (this.userStorage) {
-          const o = await ye(this.userStorage, this.storageKey + "-user");
-          o != null && o.user ? e.user = o.user : e.user = At();
+          const o = await _e(this.userStorage, this.storageKey + "-user");
+          o != null && o.user ? e.user = o.user : e.user = Ht();
         }
         if (this.storage.isServer && e.user) {
           let o = this.suppressGetSessionWarning;
@@ -4879,8 +4917,8 @@ class He {
         }
         return { data: { session: e }, error: null };
       }
-      const { session: n, error: r } = await this._callRefreshToken(e.refresh_token);
-      return r ? { data: { session: null }, error: r } : { data: { session: n }, error: null };
+      const { session: s, error: r } = await this._callRefreshToken(e.refresh_token);
+      return r ? { data: { session: null }, error: r } : { data: { session: s }, error: null };
     } finally {
       this._debug("#__loadSession()", "end");
     }
@@ -4897,24 +4935,24 @@ class He {
   }
   async _getUser(e) {
     try {
-      return e ? await S(this.fetch, "GET", `${this.url}/user`, {
+      return e ? await T(this.fetch, "GET", `${this.url}/user`, {
         headers: this.headers,
         jwt: e,
-        xform: ue
+        xform: ge
       }) : await this._useSession(async (t) => {
-        var s, n, r;
+        var n, s, r;
         const { data: o, error: a } = t;
         if (a)
           throw a;
-        return !(!((s = o.session) === null || s === void 0) && s.access_token) && !this.hasCustomAuthorizationHeader ? { data: { user: null }, error: new ie() } : await S(this.fetch, "GET", `${this.url}/user`, {
+        return !(!((n = o.session) === null || n === void 0) && n.access_token) && !this.hasCustomAuthorizationHeader ? { data: { user: null }, error: new ue() } : await T(this.fetch, "GET", `${this.url}/user`, {
           headers: this.headers,
-          jwt: (r = (n = o.session) === null || n === void 0 ? void 0 : n.access_token) !== null && r !== void 0 ? r : void 0,
-          xform: ue
+          jwt: (r = (s = o.session) === null || s === void 0 ? void 0 : s.access_token) !== null && r !== void 0 ? r : void 0,
+          xform: ge
         });
       });
     } catch (t) {
-      if (w(t))
-        return Oi(t) && (await this._removeSession(), await re(this.storage, `${this.storageKey}-code-verifier`)), { data: { user: null }, error: t };
+      if (C(t))
+        return uo(t) && (await this._removeSession(), await ce(this.storage, `${this.storageKey}-code-verifier`)), { data: { user: null }, error: t };
       throw t;
     }
   }
@@ -4926,30 +4964,30 @@ class He {
   }
   async _updateUser(e, t = {}) {
     try {
-      return await this._useSession(async (s) => {
-        const { data: n, error: r } = s;
+      return await this._useSession(async (n) => {
+        const { data: s, error: r } = n;
         if (r)
           throw r;
-        if (!n.session)
-          throw new ie();
-        const o = n.session;
+        if (!s.session)
+          throw new ue();
+        const o = s.session;
         let a = null, c = null;
-        this.flowType === "pkce" && e.email != null && ([a, c] = await Te(this.storage, this.storageKey));
-        const { data: l, error: u } = await S(this.fetch, "PUT", `${this.url}/user`, {
+        this.flowType === "pkce" && e.email != null && ([a, c] = await Le(this.storage, this.storageKey));
+        const { data: l, error: u } = await T(this.fetch, "PUT", `${this.url}/user`, {
           headers: this.headers,
           redirectTo: t == null ? void 0 : t.emailRedirectTo,
           body: Object.assign(Object.assign({}, e), { code_challenge: a, code_challenge_method: c }),
           jwt: o.access_token,
-          xform: ue
+          xform: ge
         });
         if (u)
           throw u;
         return o.user = l.user, await this._saveSession(o), await this._notifyAllSubscribers("USER_UPDATED", o), { data: { user: o.user }, error: null };
       });
-    } catch (s) {
-      if (w(s))
-        return { data: { user: null }, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: { user: null }, error: n };
+      throw n;
     }
   }
   /**
@@ -4963,11 +5001,11 @@ class He {
   async _setSession(e) {
     try {
       if (!e.access_token || !e.refresh_token)
-        throw new ie();
+        throw new ue();
       const t = Date.now() / 1e3;
-      let s = t, n = !0, r = null;
-      const { payload: o } = It(e.access_token);
-      if (o.exp && (s = o.exp, n = s <= t), n) {
+      let n = t, s = !0, r = null;
+      const { payload: o } = Kt(e.access_token);
+      if (o.exp && (n = o.exp, s = n <= t), s) {
         const { session: a, error: c } = await this._callRefreshToken(e.refresh_token);
         if (c)
           return { data: { user: null, session: null }, error: c };
@@ -4983,13 +5021,13 @@ class He {
           refresh_token: e.refresh_token,
           user: a.user,
           token_type: "bearer",
-          expires_in: s - t,
-          expires_at: s
+          expires_in: n - t,
+          expires_at: n
         }, await this._saveSession(r), await this._notifyAllSubscribers("SIGNED_IN", r);
       }
       return { data: { user: r.user, session: r }, error: null };
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { session: null, user: null }, error: t };
       throw t;
     }
@@ -5006,20 +5044,20 @@ class He {
   async _refreshSession(e) {
     try {
       return await this._useSession(async (t) => {
-        var s;
+        var n;
         if (!e) {
           const { data: o, error: a } = t;
           if (a)
             throw a;
-          e = (s = o.session) !== null && s !== void 0 ? s : void 0;
+          e = (n = o.session) !== null && n !== void 0 ? n : void 0;
         }
         if (!(e != null && e.refresh_token))
-          throw new ie();
-        const { session: n, error: r } = await this._callRefreshToken(e.refresh_token);
-        return r ? { data: { user: null, session: null }, error: r } : n ? { data: { user: n.user, session: n }, error: null } : { data: { user: null, session: null }, error: null };
+          throw new ue();
+        const { session: s, error: r } = await this._callRefreshToken(e.refresh_token);
+        return r ? { data: { user: null, session: null }, error: r } : s ? { data: { user: s.user, session: s }, error: null } : { data: { user: null, session: null }, error: null };
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: { user: null, session: null }, error: t };
       throw t;
     }
@@ -5029,61 +5067,61 @@ class He {
    */
   async _getSessionFromURL(e, t) {
     try {
-      if (!H())
-        throw new et("No browser detected.");
+      if (!J())
+        throw new dt("No browser detected.");
       if (e.error || e.error_description || e.error_code)
-        throw new et(e.error_description || "Error in URL with unspecified error_description", {
+        throw new dt(e.error_description || "Error in URL with unspecified error_description", {
           error: e.error || "unspecified_error",
           code: e.error_code || "unspecified_code"
         });
       switch (t) {
         case "implicit":
           if (this.flowType === "pkce")
-            throw new js("Not a valid PKCE flow url.");
+            throw new rs("Not a valid PKCE flow url.");
           break;
         case "pkce":
           if (this.flowType === "implicit")
-            throw new et("Not a valid implicit grant flow url.");
+            throw new dt("Not a valid implicit grant flow url.");
           break;
         default:
       }
       if (t === "pkce") {
         if (this._debug("#_initialize()", "begin", "is PKCE flow", !0), !e.code)
-          throw new js("No code detected.");
-        const { data: C, error: v } = await this._exchangeCodeForSession(e.code);
-        if (v)
-          throw v;
+          throw new rs("No code detected.");
+        const { data: k, error: y } = await this._exchangeCodeForSession(e.code);
+        if (y)
+          throw y;
         const _ = new URL(window.location.href);
-        return _.searchParams.delete("code"), window.history.replaceState(window.history.state, "", _.toString()), { data: { session: C.session, redirectType: null }, error: null };
+        return _.searchParams.delete("code"), window.history.replaceState(window.history.state, "", _.toString()), { data: { session: k.session, redirectType: null }, error: null };
       }
-      const { provider_token: s, provider_refresh_token: n, access_token: r, refresh_token: o, expires_in: a, expires_at: c, token_type: l } = e;
+      const { provider_token: n, provider_refresh_token: s, access_token: r, refresh_token: o, expires_in: a, expires_at: c, token_type: l } = e;
       if (!r || !a || !o || !l)
-        throw new et("No session defined in URL");
+        throw new dt("No session defined in URL");
       const u = Math.round(Date.now() / 1e3), d = parseInt(a);
-      let h = u + d;
-      c && (h = parseInt(c));
-      const f = h - u;
-      f * 1e3 <= xe && console.warn(`@supabase/gotrue-js: Session as retrieved from URL expires in ${f}s, should have been closer to ${d}s`);
-      const g = h - d;
-      u - g >= 120 ? console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued over 120s ago, URL could be stale", g, h, u) : u - g < 0 && console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued in the future? Check the device clock for skew", g, h, u);
-      const { data: y, error: m } = await this._getUser(r);
+      let f = u + d;
+      c && (f = parseInt(c));
+      const p = f - u;
+      p * 1e3 <= Ue && console.warn(`@supabase/gotrue-js: Session as retrieved from URL expires in ${p}s, should have been closer to ${d}s`);
+      const g = f - d;
+      u - g >= 120 ? console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued over 120s ago, URL could be stale", g, f, u) : u - g < 0 && console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued in the future? Check the device clock for skew", g, f, u);
+      const { data: v, error: m } = await this._getUser(r);
       if (m)
         throw m;
-      const b = {
-        provider_token: s,
-        provider_refresh_token: n,
+      const S = {
+        provider_token: n,
+        provider_refresh_token: s,
         access_token: r,
         expires_in: d,
-        expires_at: h,
+        expires_at: f,
         refresh_token: o,
         token_type: l,
-        user: y.user
+        user: v.user
       };
-      return window.location.hash = "", this._debug("#_getSessionFromURL()", "clearing window.location.hash"), { data: { session: b, redirectType: e.type }, error: null };
-    } catch (s) {
-      if (w(s))
-        return { data: { session: null, redirectType: null }, error: s };
-      throw s;
+      return window.location.hash = "", this._debug("#_getSessionFromURL()", "clearing window.location.hash"), { data: { session: S, redirectType: e.type }, error: null };
+    } catch (n) {
+      if (C(n))
+        return { data: { session: null, redirectType: null }, error: n };
+      throw n;
     }
   }
   /**
@@ -5096,7 +5134,7 @@ class He {
    * Checks if the current URL and backing storage contain parameters given by a PKCE flow
    */
   async _isPKCECallback(e) {
-    const t = await ye(this.storage, `${this.storageKey}-code-verifier`);
+    const t = await _e(this.storage, `${this.storageKey}-code-verifier`);
     return !!(e.code && t);
   }
   /**
@@ -5112,17 +5150,17 @@ class He {
   }
   async _signOut({ scope: e } = { scope: "global" }) {
     return await this._useSession(async (t) => {
-      var s;
-      const { data: n, error: r } = t;
+      var n;
+      const { data: s, error: r } = t;
       if (r)
         return { error: r };
-      const o = (s = n.session) === null || s === void 0 ? void 0 : s.access_token;
+      const o = (n = s.session) === null || n === void 0 ? void 0 : n.access_token;
       if (o) {
         const { error: a } = await this.admin.signOut(o, e);
-        if (a && !(xi(a) && (a.status === 404 || a.status === 401 || a.status === 403)))
+        if (a && !(lo(a) && (a.status === 404 || a.status === 401 || a.status === 403)))
           return { error: a };
       }
-      return e !== "others" && (await this._removeSession(), await re(this.storage, `${this.storageKey}-code-verifier`)), { error: null };
+      return e !== "others" && (await this._removeSession(), await ce(this.storage, `${this.storageKey}-code-verifier`)), { error: null };
     });
   }
   /**
@@ -5130,27 +5168,27 @@ class He {
    * @param callback A callback function to be invoked when an auth event happens.
    */
   onAuthStateChange(e) {
-    const t = Bi(), s = {
+    const t = _o(), n = {
       id: t,
       callback: e,
       unsubscribe: () => {
         this._debug("#unsubscribe()", "state change callback with id removed", t), this.stateChangeEmitters.delete(t);
       }
     };
-    return this._debug("#onAuthStateChange()", "registered callback with id", t), this.stateChangeEmitters.set(t, s), (async () => (await this.initializePromise, await this._acquireLock(-1, async () => {
+    return this._debug("#onAuthStateChange()", "registered callback with id", t), this.stateChangeEmitters.set(t, n), (async () => (await this.initializePromise, await this._acquireLock(-1, async () => {
       this._emitInitialSession(t);
-    })))(), { data: { subscription: s } };
+    })))(), { data: { subscription: n } };
   }
   async _emitInitialSession(e) {
     return await this._useSession(async (t) => {
-      var s, n;
+      var n, s;
       try {
         const { data: { session: r }, error: o } = t;
         if (o)
           throw o;
-        await ((s = this.stateChangeEmitters.get(e)) === null || s === void 0 ? void 0 : s.callback("INITIAL_SESSION", r)), this._debug("INITIAL_SESSION", "callback id", e, "session", r);
+        await ((n = this.stateChangeEmitters.get(e)) === null || n === void 0 ? void 0 : n.callback("INITIAL_SESSION", r)), this._debug("INITIAL_SESSION", "callback id", e, "session", r);
       } catch (r) {
-        await ((n = this.stateChangeEmitters.get(e)) === null || n === void 0 ? void 0 : n.callback("INITIAL_SESSION", null)), this._debug("INITIAL_SESSION", "callback id", e, "error", r), console.error(r);
+        await ((s = this.stateChangeEmitters.get(e)) === null || s === void 0 ? void 0 : s.callback("INITIAL_SESSION", null)), this._debug("INITIAL_SESSION", "callback id", e, "error", r), console.error(r);
       }
     });
   }
@@ -5162,26 +5200,26 @@ class He {
    * @param options.captchaToken Verification token received when the user completes the captcha on the site.
    */
   async resetPasswordForEmail(e, t = {}) {
-    let s = null, n = null;
-    this.flowType === "pkce" && ([s, n] = await Te(
+    let n = null, s = null;
+    this.flowType === "pkce" && ([n, s] = await Le(
       this.storage,
       this.storageKey,
       !0
       // isPasswordRecovery
     ));
     try {
-      return await S(this.fetch, "POST", `${this.url}/recover`, {
+      return await T(this.fetch, "POST", `${this.url}/recover`, {
         body: {
           email: e,
-          code_challenge: s,
-          code_challenge_method: n,
+          code_challenge: n,
+          code_challenge_method: s,
           gotrue_meta_security: { captcha_token: t.captchaToken }
         },
         headers: this.headers,
         redirectTo: t.redirectTo
       });
     } catch (r) {
-      if (w(r))
+      if (C(r))
         return { data: null, error: r };
       throw r;
     }
@@ -5192,12 +5230,12 @@ class He {
   async getUserIdentities() {
     var e;
     try {
-      const { data: t, error: s } = await this.getUser();
-      if (s)
-        throw s;
+      const { data: t, error: n } = await this.getUser();
+      if (n)
+        throw n;
       return { data: { identities: (e = t.user.identities) !== null && e !== void 0 ? e : [] }, error: null };
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
@@ -5209,29 +5247,29 @@ class He {
   async linkIdentity(e) {
     var t;
     try {
-      const { data: s, error: n } = await this._useSession(async (r) => {
+      const { data: n, error: s } = await this._useSession(async (r) => {
         var o, a, c, l, u;
-        const { data: d, error: h } = r;
-        if (h)
-          throw h;
-        const f = await this._getUrlForProvider(`${this.url}/user/identities/authorize`, e.provider, {
+        const { data: d, error: f } = r;
+        if (f)
+          throw f;
+        const p = await this._getUrlForProvider(`${this.url}/user/identities/authorize`, e.provider, {
           redirectTo: (o = e.options) === null || o === void 0 ? void 0 : o.redirectTo,
           scopes: (a = e.options) === null || a === void 0 ? void 0 : a.scopes,
           queryParams: (c = e.options) === null || c === void 0 ? void 0 : c.queryParams,
           skipBrowserRedirect: !0
         });
-        return await S(this.fetch, "GET", f, {
+        return await T(this.fetch, "GET", p, {
           headers: this.headers,
           jwt: (u = (l = d.session) === null || l === void 0 ? void 0 : l.access_token) !== null && u !== void 0 ? u : void 0
         });
       });
-      if (n)
-        throw n;
-      return H() && !(!((t = e.options) === null || t === void 0) && t.skipBrowserRedirect) && window.location.assign(s == null ? void 0 : s.url), { data: { provider: e.provider, url: s == null ? void 0 : s.url }, error: null };
-    } catch (s) {
-      if (w(s))
-        return { data: { provider: e.provider, url: null }, error: s };
-      throw s;
+      if (s)
+        throw s;
+      return J() && !(!((t = e.options) === null || t === void 0) && t.skipBrowserRedirect) && window.location.assign(n == null ? void 0 : n.url), { data: { provider: e.provider, url: n == null ? void 0 : n.url }, error: null };
+    } catch (n) {
+      if (C(n))
+        return { data: { provider: e.provider, url: null }, error: n };
+      throw n;
     }
   }
   /**
@@ -5240,17 +5278,17 @@ class He {
   async unlinkIdentity(e) {
     try {
       return await this._useSession(async (t) => {
-        var s, n;
+        var n, s;
         const { data: r, error: o } = t;
         if (o)
           throw o;
-        return await S(this.fetch, "DELETE", `${this.url}/user/identities/${e.identity_id}`, {
+        return await T(this.fetch, "DELETE", `${this.url}/user/identities/${e.identity_id}`, {
           headers: this.headers,
-          jwt: (n = (s = r.session) === null || s === void 0 ? void 0 : s.access_token) !== null && n !== void 0 ? n : void 0
+          jwt: (s = (n = r.session) === null || n === void 0 ? void 0 : n.access_token) !== null && s !== void 0 ? s : void 0
         });
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
@@ -5263,20 +5301,20 @@ class He {
     const t = `#_refreshAccessToken(${e.substring(0, 5)}...)`;
     this._debug(t, "begin");
     try {
-      const s = Date.now();
-      return await Hi(async (n) => (n > 0 && await Ki(200 * Math.pow(2, n - 1)), this._debug(t, "refreshing attempt", n), await S(this.fetch, "POST", `${this.url}/token?grant_type=refresh_token`, {
+      const n = Date.now();
+      return await Co(async (s) => (s > 0 && await Eo(200 * Math.pow(2, s - 1)), this._debug(t, "refreshing attempt", s), await T(this.fetch, "POST", `${this.url}/token?grant_type=refresh_token`, {
         body: { refresh_token: e },
         headers: this.headers,
-        xform: Y
-      })), (n, r) => {
-        const o = 200 * Math.pow(2, n);
-        return r && Tt(r) && // retryable only if the request can be sent before the backoff overflows the tick duration
-        Date.now() + o - s < xe;
+        xform: te
+      })), (s, r) => {
+        const o = 200 * Math.pow(2, s);
+        return r && qt(r) && // retryable only if the request can be sent before the backoff overflows the tick duration
+        Date.now() + o - n < Ue;
       });
-    } catch (s) {
-      if (this._debug(t, "error", s), w(s))
-        return { data: { session: null, user: null }, error: s };
-      throw s;
+    } catch (n) {
+      if (this._debug(t, "error", n), C(n))
+        return { data: { session: null, user: null }, error: n };
+      throw n;
     } finally {
       this._debug(t, "end");
     }
@@ -5285,12 +5323,12 @@ class He {
     return typeof e == "object" && e !== null && "access_token" in e && "refresh_token" in e && "expires_at" in e;
   }
   async _handleProviderSignIn(e, t) {
-    const s = await this._getUrlForProvider(`${this.url}/authorize`, e, {
+    const n = await this._getUrlForProvider(`${this.url}/authorize`, e, {
       redirectTo: t.redirectTo,
       scopes: t.scopes,
       queryParams: t.queryParams
     });
-    return this._debug("#_handleProviderSignIn()", "provider", e, "options", t, "url", s), H() && !t.skipBrowserRedirect && window.location.assign(s), { data: { provider: e, url: s }, error: null };
+    return this._debug("#_handleProviderSignIn()", "provider", e, "options", t, "url", n), J() && !t.skipBrowserRedirect && window.location.assign(n), { data: { provider: e, url: n }, error: null };
   }
   /**
    * Recovers the session from LocalStorage and refreshes the token
@@ -5298,76 +5336,76 @@ class He {
    */
   async _recoverAndRefresh() {
     var e, t;
-    const s = "#_recoverAndRefresh()";
-    this._debug(s, "begin");
+    const n = "#_recoverAndRefresh()";
+    this._debug(n, "begin");
     try {
-      const n = await ye(this.storage, this.storageKey);
-      if (n && this.userStorage) {
-        let o = await ye(this.userStorage, this.storageKey + "-user");
-        !this.storage.isServer && Object.is(this.storage, this.userStorage) && !o && (o = { user: n.user }, await Oe(this.userStorage, this.storageKey + "-user", o)), n.user = (e = o == null ? void 0 : o.user) !== null && e !== void 0 ? e : At();
-      } else if (n && !n.user && !n.user) {
-        const o = await ye(this.storage, this.storageKey + "-user");
-        o && (o != null && o.user) ? (n.user = o.user, await re(this.storage, this.storageKey + "-user"), await Oe(this.storage, this.storageKey, n)) : n.user = At();
+      const s = await _e(this.storage, this.storageKey);
+      if (s && this.userStorage) {
+        let o = await _e(this.userStorage, this.storageKey + "-user");
+        !this.storage.isServer && Object.is(this.storage, this.userStorage) && !o && (o = { user: s.user }, await Fe(this.userStorage, this.storageKey + "-user", o)), s.user = (e = o == null ? void 0 : o.user) !== null && e !== void 0 ? e : Ht();
+      } else if (s && !s.user && !s.user) {
+        const o = await _e(this.storage, this.storageKey + "-user");
+        o && (o != null && o.user) ? (s.user = o.user, await ce(this.storage, this.storageKey + "-user"), await Fe(this.storage, this.storageKey, s)) : s.user = Ht();
       }
-      if (this._debug(s, "session from storage", n), !this._isValidSession(n)) {
-        this._debug(s, "session is not valid"), n !== null && await this._removeSession();
+      if (this._debug(n, "session from storage", s), !this._isValidSession(s)) {
+        this._debug(n, "session is not valid"), s !== null && await this._removeSession();
         return;
       }
-      const r = ((t = n.expires_at) !== null && t !== void 0 ? t : 1 / 0) * 1e3 - Date.now() < Ct;
-      if (this._debug(s, `session has${r ? "" : " not"} expired with margin of ${Ct}s`), r) {
-        if (this.autoRefreshToken && n.refresh_token) {
-          const { error: o } = await this._callRefreshToken(n.refresh_token);
-          o && (console.error(o), Tt(o) || (this._debug(s, "refresh failed with a non-retryable error, removing the session", o), await this._removeSession()));
+      const r = ((t = s.expires_at) !== null && t !== void 0 ? t : 1 / 0) * 1e3 - Date.now() < zt;
+      if (this._debug(n, `session has${r ? "" : " not"} expired with margin of ${zt}s`), r) {
+        if (this.autoRefreshToken && s.refresh_token) {
+          const { error: o } = await this._callRefreshToken(s.refresh_token);
+          o && (console.error(o), qt(o) || (this._debug(n, "refresh failed with a non-retryable error, removing the session", o), await this._removeSession()));
         }
-      } else if (n.user && n.user.__isUserNotAvailableProxy === !0)
+      } else if (s.user && s.user.__isUserNotAvailableProxy === !0)
         try {
-          const { data: o, error: a } = await this._getUser(n.access_token);
-          !a && (o != null && o.user) ? (n.user = o.user, await this._saveSession(n), await this._notifyAllSubscribers("SIGNED_IN", n)) : this._debug(s, "could not get user data, skipping SIGNED_IN notification");
+          const { data: o, error: a } = await this._getUser(s.access_token);
+          !a && (o != null && o.user) ? (s.user = o.user, await this._saveSession(s), await this._notifyAllSubscribers("SIGNED_IN", s)) : this._debug(n, "could not get user data, skipping SIGNED_IN notification");
         } catch (o) {
-          console.error("Error getting user data:", o), this._debug(s, "error getting user data, skipping SIGNED_IN notification", o);
+          console.error("Error getting user data:", o), this._debug(n, "error getting user data, skipping SIGNED_IN notification", o);
         }
       else
-        await this._notifyAllSubscribers("SIGNED_IN", n);
-    } catch (n) {
-      this._debug(s, "error", n), console.error(n);
+        await this._notifyAllSubscribers("SIGNED_IN", s);
+    } catch (s) {
+      this._debug(n, "error", s), console.error(s);
       return;
     } finally {
-      this._debug(s, "end");
+      this._debug(n, "end");
     }
   }
   async _callRefreshToken(e) {
-    var t, s;
+    var t, n;
     if (!e)
-      throw new ie();
+      throw new ue();
     if (this.refreshingDeferred)
       return this.refreshingDeferred.promise;
-    const n = `#_callRefreshToken(${e.substring(0, 5)}...)`;
-    this._debug(n, "begin");
+    const s = `#_callRefreshToken(${e.substring(0, 5)}...)`;
+    this._debug(s, "begin");
     try {
-      this.refreshingDeferred = new vt();
+      this.refreshingDeferred = new Dt();
       const { data: r, error: o } = await this._refreshAccessToken(e);
       if (o)
         throw o;
       if (!r.session)
-        throw new ie();
+        throw new ue();
       await this._saveSession(r.session), await this._notifyAllSubscribers("TOKEN_REFRESHED", r.session);
       const a = { session: r.session, error: null };
       return this.refreshingDeferred.resolve(a), a;
     } catch (r) {
-      if (this._debug(n, "error", r), w(r)) {
+      if (this._debug(s, "error", r), C(r)) {
         const o = { session: null, error: r };
-        return Tt(r) || await this._removeSession(), (t = this.refreshingDeferred) === null || t === void 0 || t.resolve(o), o;
+        return qt(r) || await this._removeSession(), (t = this.refreshingDeferred) === null || t === void 0 || t.resolve(o), o;
       }
-      throw (s = this.refreshingDeferred) === null || s === void 0 || s.reject(r), r;
+      throw (n = this.refreshingDeferred) === null || n === void 0 || n.reject(r), r;
     } finally {
-      this.refreshingDeferred = null, this._debug(n, "end");
+      this.refreshingDeferred = null, this._debug(s, "end");
     }
   }
-  async _notifyAllSubscribers(e, t, s = !0) {
-    const n = `#_notifyAllSubscribers(${e})`;
-    this._debug(n, "begin", t, `broadcast = ${s}`);
+  async _notifyAllSubscribers(e, t, n = !0) {
+    const s = `#_notifyAllSubscribers(${e})`;
+    this._debug(s, "begin", t, `broadcast = ${n}`);
     try {
-      this.broadcastChannel && s && this.broadcastChannel.postMessage({ event: e, session: t });
+      this.broadcastChannel && n && this.broadcastChannel.postMessage({ event: e, session: t });
       const r = [], o = Array.from(this.stateChangeEmitters.values()).map(async (a) => {
         try {
           await a.callback(e, t);
@@ -5381,7 +5419,7 @@ class He {
         throw r[0];
       }
     } finally {
-      this._debug(n, "end");
+      this._debug(s, "end");
     }
   }
   /**
@@ -5390,22 +5428,22 @@ class He {
    */
   async _saveSession(e) {
     this._debug("#_saveSession()", e), this.suppressGetSessionWarning = !0;
-    const t = Object.assign({}, e), s = t.user && t.user.__isUserNotAvailableProxy === !0;
+    const t = Object.assign({}, e), n = t.user && t.user.__isUserNotAvailableProxy === !0;
     if (this.userStorage) {
-      !s && t.user && await Oe(this.userStorage, this.storageKey + "-user", {
+      !n && t.user && await Fe(this.userStorage, this.storageKey + "-user", {
         user: t.user
       });
-      const n = Object.assign({}, t);
-      delete n.user;
-      const r = Ms(n);
-      await Oe(this.storage, this.storageKey, r);
+      const s = Object.assign({}, t);
+      delete s.user;
+      const r = us(s);
+      await Fe(this.storage, this.storageKey, r);
     } else {
-      const n = Ms(t);
-      await Oe(this.storage, this.storageKey, n);
+      const s = us(t);
+      await Fe(this.storage, this.storageKey, s);
     }
   }
   async _removeSession() {
-    this._debug("#_removeSession()"), await re(this.storage, this.storageKey), await re(this.storage, this.storageKey + "-code-verifier"), await re(this.storage, this.storageKey + "-user"), this.userStorage && await re(this.userStorage, this.storageKey + "-user"), await this._notifyAllSubscribers("SIGNED_OUT", null);
+    this._debug("#_removeSession()"), await ce(this.storage, this.storageKey), await ce(this.storage, this.storageKey + "-code-verifier"), await ce(this.storage, this.storageKey + "-user"), this.userStorage && await ce(this.userStorage, this.storageKey + "-user"), await this._notifyAllSubscribers("SIGNED_OUT", null);
   }
   /**
    * Removes any registered visibilitychange callback.
@@ -5418,7 +5456,7 @@ class He {
     const e = this.visibilityChangedCallback;
     this.visibilityChangedCallback = null;
     try {
-      e && H() && (window != null && window.removeEventListener) && window.removeEventListener("visibilitychange", e);
+      e && J() && (window != null && window.removeEventListener) && window.removeEventListener("visibilitychange", e);
     } catch (t) {
       console.error("removing visibilitychange callback failed", t);
     }
@@ -5429,7 +5467,7 @@ class He {
    */
   async _startAutoRefresh() {
     await this._stopAutoRefresh(), this._debug("#_startAutoRefresh()");
-    const e = setInterval(() => this._autoRefreshTokenTick(), xe);
+    const e = setInterval(() => this._autoRefreshTokenTick(), Ue);
     this.autoRefreshTicker = e, e && typeof e == "object" && typeof e.unref == "function" ? e.unref() : typeof Deno < "u" && typeof Deno.unrefTimer == "function" && Deno.unrefTimer(e), setTimeout(async () => {
       await this.initializePromise, await this._autoRefreshTokenTick();
     }, 0);
@@ -5490,13 +5528,13 @@ class He {
           const e = Date.now();
           try {
             return await this._useSession(async (t) => {
-              const { data: { session: s } } = t;
-              if (!s || !s.refresh_token || !s.expires_at) {
+              const { data: { session: n } } = t;
+              if (!n || !n.refresh_token || !n.expires_at) {
                 this._debug("#_autoRefreshTokenTick()", "no session");
                 return;
               }
-              const n = Math.floor((s.expires_at * 1e3 - e) / xe);
-              this._debug("#_autoRefreshTokenTick()", `access token expires in ${n} ticks, a tick lasts ${xe}ms, refresh threshold is ${Mt} ticks`), n <= Mt && await this._callRefreshToken(s.refresh_token);
+              const s = Math.floor((n.expires_at * 1e3 - e) / Ue);
+              this._debug("#_autoRefreshTokenTick()", `access token expires in ${s} ticks, a tick lasts ${Ue}ms, refresh threshold is ${rn} ticks`), s <= rn && await this._callRefreshToken(n.refresh_token);
             });
           } catch (t) {
             console.error("Auto refresh tick failed with error. This is likely a transient error.", t);
@@ -5506,7 +5544,7 @@ class He {
         }
       });
     } catch (e) {
-      if (e.isAcquireTimeout || e instanceof Pn)
+      if (e.isAcquireTimeout || e instanceof si)
         this._debug("auto refresh token tick lock not available");
       else
         throw e;
@@ -5518,7 +5556,7 @@ class He {
    * platforms it assumes always foreground.
    */
   async _handleVisibilityChange() {
-    if (this._debug("#_handleVisibilityChange()"), !H() || !(window != null && window.addEventListener))
+    if (this._debug("#_handleVisibilityChange()"), !J() || !(window != null && window.addEventListener))
       return this.autoRefreshToken && this.startAutoRefresh(), !1;
     try {
       this.visibilityChangedCallback = async () => await this._onVisibilityChanged(!1), window == null || window.addEventListener("visibilitychange", this.visibilityChangedCallback), await this._onVisibilityChanged(!0);
@@ -5545,33 +5583,33 @@ class He {
    * @param options.scopes A space-separated list of scopes granted to the OAuth application.
    * @param options.queryParams An object of key-value pairs containing query parameters granted to the OAuth application.
    */
-  async _getUrlForProvider(e, t, s) {
-    const n = [`provider=${encodeURIComponent(t)}`];
-    if (s != null && s.redirectTo && n.push(`redirect_to=${encodeURIComponent(s.redirectTo)}`), s != null && s.scopes && n.push(`scopes=${encodeURIComponent(s.scopes)}`), this.flowType === "pkce") {
-      const [r, o] = await Te(this.storage, this.storageKey), a = new URLSearchParams({
+  async _getUrlForProvider(e, t, n) {
+    const s = [`provider=${encodeURIComponent(t)}`];
+    if (n != null && n.redirectTo && s.push(`redirect_to=${encodeURIComponent(n.redirectTo)}`), n != null && n.scopes && s.push(`scopes=${encodeURIComponent(n.scopes)}`), this.flowType === "pkce") {
+      const [r, o] = await Le(this.storage, this.storageKey), a = new URLSearchParams({
         code_challenge: `${encodeURIComponent(r)}`,
         code_challenge_method: `${encodeURIComponent(o)}`
       });
-      n.push(a.toString());
+      s.push(a.toString());
     }
-    if (s != null && s.queryParams) {
-      const r = new URLSearchParams(s.queryParams);
-      n.push(r.toString());
+    if (n != null && n.queryParams) {
+      const r = new URLSearchParams(n.queryParams);
+      s.push(r.toString());
     }
-    return s != null && s.skipBrowserRedirect && n.push(`skip_http_redirect=${s.skipBrowserRedirect}`), `${e}?${n.join("&")}`;
+    return n != null && n.skipBrowserRedirect && s.push(`skip_http_redirect=${n.skipBrowserRedirect}`), `${e}?${s.join("&")}`;
   }
   async _unenroll(e) {
     try {
       return await this._useSession(async (t) => {
-        var s;
-        const { data: n, error: r } = t;
-        return r ? { data: null, error: r } : await S(this.fetch, "DELETE", `${this.url}/factors/${e.factorId}`, {
+        var n;
+        const { data: s, error: r } = t;
+        return r ? { data: null, error: r } : await T(this.fetch, "DELETE", `${this.url}/factors/${e.factorId}`, {
           headers: this.headers,
-          jwt: (s = n == null ? void 0 : n.session) === null || s === void 0 ? void 0 : s.access_token
+          jwt: (n = s == null ? void 0 : s.session) === null || n === void 0 ? void 0 : n.access_token
         });
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
@@ -5579,19 +5617,19 @@ class He {
   async _enroll(e) {
     try {
       return await this._useSession(async (t) => {
-        var s, n;
+        var n, s;
         const { data: r, error: o } = t;
         if (o)
           return { data: null, error: o };
-        const a = Object.assign({ friendly_name: e.friendlyName, factor_type: e.factorType }, e.factorType === "phone" ? { phone: e.phone } : { issuer: e.issuer }), { data: c, error: l } = await S(this.fetch, "POST", `${this.url}/factors`, {
+        const a = Object.assign({ friendly_name: e.friendlyName, factor_type: e.factorType }, e.factorType === "phone" ? { phone: e.phone } : { issuer: e.issuer }), { data: c, error: l } = await T(this.fetch, "POST", `${this.url}/factors`, {
           body: a,
           headers: this.headers,
-          jwt: (s = r == null ? void 0 : r.session) === null || s === void 0 ? void 0 : s.access_token
+          jwt: (n = r == null ? void 0 : r.session) === null || n === void 0 ? void 0 : n.access_token
         });
-        return l ? { data: null, error: l } : (e.factorType === "totp" && (!((n = c == null ? void 0 : c.totp) === null || n === void 0) && n.qr_code) && (c.totp.qr_code = `data:image/svg+xml;utf-8,${c.totp.qr_code}`), { data: c, error: null });
+        return l ? { data: null, error: l } : (e.factorType === "totp" && (!((s = c == null ? void 0 : c.totp) === null || s === void 0) && s.qr_code) && (c.totp.qr_code = `data:image/svg+xml;utf-8,${c.totp.qr_code}`), { data: c, error: null });
       });
     } catch (t) {
-      if (w(t))
+      if (C(t))
         return { data: null, error: t };
       throw t;
     }
@@ -5603,19 +5641,19 @@ class He {
     return this._acquireLock(-1, async () => {
       try {
         return await this._useSession(async (t) => {
-          var s;
-          const { data: n, error: r } = t;
+          var n;
+          const { data: s, error: r } = t;
           if (r)
             return { data: null, error: r };
-          const { data: o, error: a } = await S(this.fetch, "POST", `${this.url}/factors/${e.factorId}/verify`, {
+          const { data: o, error: a } = await T(this.fetch, "POST", `${this.url}/factors/${e.factorId}/verify`, {
             body: { code: e.code, challenge_id: e.challengeId },
             headers: this.headers,
-            jwt: (s = n == null ? void 0 : n.session) === null || s === void 0 ? void 0 : s.access_token
+            jwt: (n = s == null ? void 0 : s.session) === null || n === void 0 ? void 0 : n.access_token
           });
           return a ? { data: null, error: a } : (await this._saveSession(Object.assign({ expires_at: Math.round(Date.now() / 1e3) + o.expires_in }, o)), await this._notifyAllSubscribers("MFA_CHALLENGE_VERIFIED", o), { data: o, error: a });
         });
       } catch (t) {
-        if (w(t))
+        if (C(t))
           return { data: null, error: t };
         throw t;
       }
@@ -5628,16 +5666,16 @@ class He {
     return this._acquireLock(-1, async () => {
       try {
         return await this._useSession(async (t) => {
-          var s;
-          const { data: n, error: r } = t;
-          return r ? { data: null, error: r } : await S(this.fetch, "POST", `${this.url}/factors/${e.factorId}/challenge`, {
+          var n;
+          const { data: s, error: r } = t;
+          return r ? { data: null, error: r } : await T(this.fetch, "POST", `${this.url}/factors/${e.factorId}/challenge`, {
             body: { channel: e.channel },
             headers: this.headers,
-            jwt: (s = n == null ? void 0 : n.session) === null || s === void 0 ? void 0 : s.access_token
+            jwt: (n = s == null ? void 0 : s.session) === null || n === void 0 ? void 0 : n.access_token
           });
         });
       } catch (t) {
-        if (w(t))
+        if (C(t))
           return { data: null, error: t };
         throw t;
       }
@@ -5647,10 +5685,10 @@ class He {
    * {@see GoTrueMFAApi#challengeAndVerify}
    */
   async _challengeAndVerify(e) {
-    const { data: t, error: s } = await this._challenge({
+    const { data: t, error: n } = await this._challenge({
       factorId: e.factorId
     });
-    return s ? { data: null, error: s } : await this._verify({
+    return n ? { data: null, error: n } : await this._verify({
       factorId: e.factorId,
       challengeId: t.id,
       code: e.code
@@ -5663,11 +5701,11 @@ class He {
     const { data: { user: e }, error: t } = await this.getUser();
     if (t)
       return { data: null, error: t };
-    const s = (e == null ? void 0 : e.factors) || [], n = s.filter((o) => o.factor_type === "totp" && o.status === "verified"), r = s.filter((o) => o.factor_type === "phone" && o.status === "verified");
+    const n = (e == null ? void 0 : e.factors) || [], s = n.filter((o) => o.factor_type === "totp" && o.status === "verified"), r = n.filter((o) => o.factor_type === "phone" && o.status === "verified");
     return {
       data: {
-        all: s,
-        totp: n,
+        all: n,
+        totp: s,
         phone: r
       },
       error: null
@@ -5678,37 +5716,37 @@ class He {
    */
   async _getAuthenticatorAssuranceLevel() {
     return this._acquireLock(-1, async () => await this._useSession(async (e) => {
-      var t, s;
-      const { data: { session: n }, error: r } = e;
+      var t, n;
+      const { data: { session: s }, error: r } = e;
       if (r)
         return { data: null, error: r };
-      if (!n)
+      if (!s)
         return {
           data: { currentLevel: null, nextLevel: null, currentAuthenticationMethods: [] },
           error: null
         };
-      const { payload: o } = It(n.access_token);
+      const { payload: o } = Kt(s.access_token);
       let a = null;
       o.aal && (a = o.aal);
       let c = a;
-      ((s = (t = n.user.factors) === null || t === void 0 ? void 0 : t.filter((d) => d.status === "verified")) !== null && s !== void 0 ? s : []).length > 0 && (c = "aal2");
+      ((n = (t = s.user.factors) === null || t === void 0 ? void 0 : t.filter((d) => d.status === "verified")) !== null && n !== void 0 ? n : []).length > 0 && (c = "aal2");
       const u = o.amr || [];
       return { data: { currentLevel: a, nextLevel: c, currentAuthenticationMethods: u }, error: null };
     }));
   }
   async fetchJwk(e, t = { keys: [] }) {
-    let s = t.keys.find((a) => a.kid === e);
-    if (s)
-      return s;
-    const n = Date.now();
-    if (s = this.jwks.keys.find((a) => a.kid === e), s && this.jwks_cached_at + Ai > n)
-      return s;
-    const { data: r, error: o } = await S(this.fetch, "GET", `${this.url}/.well-known/jwks.json`, {
+    let n = t.keys.find((a) => a.kid === e);
+    if (n)
+      return n;
+    const s = Date.now();
+    if (n = this.jwks.keys.find((a) => a.kid === e), n && this.jwks_cached_at + ao > s)
+      return n;
+    const { data: r, error: o } = await T(this.fetch, "GET", `${this.url}/.well-known/jwks.json`, {
       headers: this.headers
     });
     if (o)
       throw o;
-    return !r.keys || r.keys.length === 0 || (this.jwks = r, this.jwks_cached_at = n, s = r.keys.find((a) => a.kid === e), !s) ? null : s;
+    return !r.keys || r.keys.length === 0 || (this.jwks = r, this.jwks_cached_at = s, n = r.keys.find((a) => a.kid === e), !n) ? null : n;
   }
   /**
    * Extracts the JWT claims present in the access token by first verifying the
@@ -5728,58 +5766,58 @@ class He {
    */
   async getClaims(e, t = {}) {
     try {
-      let s = e;
-      if (!s) {
-        const { data: f, error: g } = await this.getSession();
-        if (g || !f.session)
+      let n = e;
+      if (!n) {
+        const { data: p, error: g } = await this.getSession();
+        if (g || !p.session)
           return { data: null, error: g };
-        s = f.session.access_token;
+        n = p.session.access_token;
       }
-      const { header: n, payload: r, signature: o, raw: { header: a, payload: c } } = It(s);
-      t != null && t.allowExpired || Qi(r.exp);
-      const l = !n.alg || n.alg.startsWith("HS") || !n.kid || !("crypto" in globalThis && "subtle" in globalThis.crypto) ? null : await this.fetchJwk(n.kid, t != null && t.keys ? { keys: t.keys } : t == null ? void 0 : t.jwks);
+      const { header: s, payload: r, signature: o, raw: { header: a, payload: c } } = Kt(n);
+      t != null && t.allowExpired || Ro(r.exp);
+      const l = !s.alg || s.alg.startsWith("HS") || !s.kid || !("crypto" in globalThis && "subtle" in globalThis.crypto) ? null : await this.fetchJwk(s.kid, t != null && t.keys ? { keys: t.keys } : t == null ? void 0 : t.jwks);
       if (!l) {
-        const { error: f } = await this.getUser(s);
-        if (f)
-          throw f;
+        const { error: p } = await this.getUser(n);
+        if (p)
+          throw p;
         return {
           data: {
             claims: r,
-            header: n,
+            header: s,
             signature: o
           },
           error: null
         };
       }
-      const u = Zi(n.alg), d = await crypto.subtle.importKey("jwk", l, u, !0, [
+      const u = Lo(s.alg), d = await crypto.subtle.importKey("jwk", l, u, !0, [
         "verify"
       ]);
-      if (!await crypto.subtle.verify(u, d, o, Ui(`${a}.${c}`)))
-        throw new zt("Invalid JWT signature");
+      if (!await crypto.subtle.verify(u, d, o, vo(`${a}.${c}`)))
+        throw new cn("Invalid JWT signature");
       return {
         data: {
           claims: r,
-          header: n,
+          header: s,
           signature: o
         },
         error: null
       };
-    } catch (s) {
-      if (w(s))
-        return { data: null, error: s };
-      throw s;
+    } catch (n) {
+      if (C(n))
+        return { data: null, error: n };
+      throw n;
     }
   }
 }
-He.nextInstanceID = 0;
-const mo = He;
-class yo extends mo {
+st.nextInstanceID = 0;
+const Jo = st;
+class Yo extends Jo {
   constructor(e) {
     super(e);
   }
 }
-var vo = function(i, e, t, s) {
-  function n(r) {
+var Xo = function(i, e, t, n) {
+  function s(r) {
     return r instanceof t ? r : new t(function(o) {
       o(r);
     });
@@ -5787,25 +5825,25 @@ var vo = function(i, e, t, s) {
   return new (t || (t = Promise))(function(r, o) {
     function a(u) {
       try {
-        l(s.next(u));
+        l(n.next(u));
       } catch (d) {
         o(d);
       }
     }
     function c(u) {
       try {
-        l(s.throw(u));
+        l(n.throw(u));
       } catch (d) {
         o(d);
       }
     }
     function l(u) {
-      u.done ? r(u.value) : n(u.value).then(a, c);
+      u.done ? r(u.value) : s(u.value).then(a, c);
     }
-    l((s = s.apply(i, e || [])).next());
+    l((n = n.apply(i, e || [])).next());
   });
 };
-class bo {
+class Qo {
   /**
    * Create a new client for use in the browser.
    * @param supabaseUrl The unique Supabase URL which is supplied when you create a new project in your project dashboard.
@@ -5819,35 +5857,35 @@ class bo {
    * @param options.global.fetch A custom fetch implementation.
    * @param options.global.headers Any additional headers to send with each network request.
    */
-  constructor(e, t, s) {
-    var n, r, o;
+  constructor(e, t, n) {
+    var s, r, o;
     if (this.supabaseUrl = e, this.supabaseKey = t, !e)
       throw new Error("supabaseUrl is required.");
     if (!t)
       throw new Error("supabaseKey is required.");
-    const a = Si(e), c = new URL(a);
+    const a = to(e), c = new URL(a);
     this.realtimeUrl = new URL("realtime/v1", c), this.realtimeUrl.protocol = this.realtimeUrl.protocol.replace("http", "ws"), this.authUrl = new URL("auth/v1", c), this.storageUrl = new URL("storage/v1", c), this.functionsUrl = new URL("functions/v1", c);
     const l = `sb-${c.hostname.split(".")[0]}-auth-token`, u = {
-      db: pi,
-      realtime: mi,
-      auth: Object.assign(Object.assign({}, gi), { storageKey: l }),
-      global: fi
-    }, d = ki(s ?? {}, u);
-    this.storageKey = (n = d.auth.storageKey) !== null && n !== void 0 ? n : "", this.headers = (r = d.global.headers) !== null && r !== void 0 ? r : {}, d.accessToken ? (this.accessToken = d.accessToken, this.auth = new Proxy({}, {
-      get: (h, f) => {
-        throw new Error(`@supabase/supabase-js: Supabase Client is configured with the accessToken option, accessing supabase.auth.${String(f)} is not possible`);
+      db: Vr,
+      realtime: Jr,
+      auth: Object.assign(Object.assign({}, Gr), { storageKey: l }),
+      global: Wr
+    }, d = no(n ?? {}, u);
+    this.storageKey = (s = d.auth.storageKey) !== null && s !== void 0 ? s : "", this.headers = (r = d.global.headers) !== null && r !== void 0 ? r : {}, d.accessToken ? (this.accessToken = d.accessToken, this.auth = new Proxy({}, {
+      get: (f, p) => {
+        throw new Error(`@supabase/supabase-js: Supabase Client is configured with the accessToken option, accessing supabase.auth.${String(p)} is not possible`);
       }
-    })) : this.auth = this._initSupabaseAuthClient((o = d.auth) !== null && o !== void 0 ? o : {}, this.headers, d.global.fetch), this.fetch = wi(t, this._getAccessToken.bind(this), d.global.fetch), this.realtime = this._initRealtimeClient(Object.assign({ headers: this.headers, accessToken: this._getAccessToken.bind(this) }, d.realtime)), this.rest = new Dr(new URL("rest/v1", c).href, {
+    })) : this.auth = this._initSupabaseAuthClient((o = d.auth) !== null && o !== void 0 ? o : {}, this.headers, d.global.fetch), this.fetch = Zr(t, this._getAccessToken.bind(this), d.global.fetch), this.realtime = this._initRealtimeClient(Object.assign({ headers: this.headers, accessToken: this._getAccessToken.bind(this) }, d.realtime)), this.rest = new gr(new URL("rest/v1", c).href, {
       headers: this.headers,
       schema: d.db.schema,
       fetch: this.fetch
-    }), this.storage = new ui(this.storageUrl.href, this.headers, this.fetch, s == null ? void 0 : s.storage), d.accessToken || this._listenForAuthEvents();
+    }), this.storage = new qr(this.storageUrl.href, this.headers, this.fetch, n == null ? void 0 : n.storage), d.accessToken || this._listenForAuthEvents();
   }
   /**
    * Supabase Functions allows you to deploy and invoke edge functions.
    */
   get functions() {
-    return new dr(this.functionsUrl.href, {
+    return new Ki(this.functionsUrl.href, {
       headers: this.headers,
       customFetch: this.fetch
     });
@@ -5895,8 +5933,8 @@ class bo {
    * `"estimated"`: Uses exact count for low numbers and planned count for high
    * numbers.
    */
-  rpc(e, t = {}, s = {}) {
-    return this.rest.rpc(e, t, s);
+  rpc(e, t = {}, n = {}) {
+    return this.rest.rpc(e, t, n);
   }
   /**
    * Creates a Realtime channel with Broadcast, Presence, and Postgres Changes.
@@ -5931,26 +5969,26 @@ class bo {
   }
   _getAccessToken() {
     var e, t;
-    return vo(this, void 0, void 0, function* () {
+    return Xo(this, void 0, void 0, function* () {
       if (this.accessToken)
         return yield this.accessToken();
-      const { data: s } = yield this.auth.getSession();
-      return (t = (e = s.session) === null || e === void 0 ? void 0 : e.access_token) !== null && t !== void 0 ? t : null;
+      const { data: n } = yield this.auth.getSession();
+      return (t = (e = n.session) === null || e === void 0 ? void 0 : e.access_token) !== null && t !== void 0 ? t : null;
     });
   }
-  _initSupabaseAuthClient({ autoRefreshToken: e, persistSession: t, detectSessionInUrl: s, storage: n, storageKey: r, flowType: o, lock: a, debug: c }, l, u) {
+  _initSupabaseAuthClient({ autoRefreshToken: e, persistSession: t, detectSessionInUrl: n, storage: s, storageKey: r, flowType: o, lock: a, debug: c }, l, u) {
     const d = {
       Authorization: `Bearer ${this.supabaseKey}`,
       apikey: `${this.supabaseKey}`
     };
-    return new yo({
+    return new Yo({
       url: this.authUrl.href,
       headers: Object.assign(Object.assign({}, d), l),
       storageKey: r,
       autoRefreshToken: e,
       persistSession: t,
-      detectSessionInUrl: s,
-      storage: n,
+      detectSessionInUrl: n,
+      storage: s,
       flowType: o,
       lock: a,
       debug: c,
@@ -5961,32 +5999,41 @@ class bo {
     });
   }
   _initRealtimeClient(e) {
-    return new Xr(this.realtimeUrl.href, Object.assign(Object.assign({}, e), { params: Object.assign({ apikey: this.supabaseKey }, e == null ? void 0 : e.params) }));
+    return new Pr(this.realtimeUrl.href, Object.assign(Object.assign({}, e), { params: Object.assign({ apikey: this.supabaseKey }, e == null ? void 0 : e.params) }));
   }
   _listenForAuthEvents() {
-    return this.auth.onAuthStateChange((t, s) => {
-      this._handleTokenChanged(t, "CLIENT", s == null ? void 0 : s.access_token);
+    return this.auth.onAuthStateChange((t, n) => {
+      this._handleTokenChanged(t, "CLIENT", n == null ? void 0 : n.access_token);
     });
   }
-  _handleTokenChanged(e, t, s) {
-    (e === "TOKEN_REFRESHED" || e === "SIGNED_IN") && this.changedAccessToken !== s ? this.changedAccessToken = s : e === "SIGNED_OUT" && (this.realtime.setAuth(), t == "STORAGE" && this.auth.signOut(), this.changedAccessToken = void 0);
+  _handleTokenChanged(e, t, n) {
+    (e === "TOKEN_REFRESHED" || e === "SIGNED_IN") && this.changedAccessToken !== n ? this.changedAccessToken = n : e === "SIGNED_OUT" && (this.realtime.setAuth(), t == "STORAGE" && this.auth.signOut(), this.changedAccessToken = void 0);
   }
 }
-const wo = (i, e, t) => new bo(i, e, t);
-function _o() {
+const Zo = (i, e, t) => new Qo(i, e, t);
+function ea() {
   if (typeof window < "u" || typeof process > "u" || process.version === void 0 || process.version === null)
     return !1;
   const i = process.version.match(/^v(\d+)\./);
   return i ? parseInt(i[1], 10) <= 18 : !1;
 }
-_o() && console.warn("⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
-const ae = class ae {
+ea() && console.warn("⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217");
+const he = class he {
   constructor(e, t) {
-    p(this, "client");
-    p(this, "url");
-    const s = e || "https://yoflhmaayrceswiwvxba.supabase.co", n = t || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
-    this.url = s, this.client = wo(s, n, {
-      global: { fetch: ae.fetchKeepingEventsAlive }
+    h(this, "client");
+    h(this, "url");
+    const n = e || "https://yoflhmaayrceswiwvxba.supabase.co", s = t || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
+    this.url = n, this.client = Zo(n, s, {
+      // The SDK never signs anyone in. Without these the client keeps
+      // its own session handling switched on: it reads and may write
+      // an `sb-...-auth-token` in the site's localStorage, and looks
+      // for a login in the page's URL, which is the site's own.
+      auth: {
+        persistSession: !1,
+        autoRefreshToken: !1,
+        detectSessionInUrl: !1
+      },
+      global: { fetch: he.fetchKeepingEventsAlive }
     });
   }
   /**
@@ -5996,47 +6043,47 @@ const ae = class ae {
    * `create-event` calls: browsers cap keepalive bodies at 64 kB.
    */
   static fetchKeepingEventsAlive(e, t) {
-    const s = typeof e == "string" ? e : e instanceof URL ? e.href : e.url;
+    const n = typeof e == "string" ? e : e instanceof URL ? e.href : e.url, s = n.includes("/functions/v1/cart-checkout-session") && typeof (t == null ? void 0 : t.body) == "string" && t.body.length < 4e3 && /"granted":\s*false/.test(t.body);
     return fetch(
       e,
-      s.includes("/functions/v1/create-event") ? { ...t, keepalive: !0 } : t
+      n.includes("/functions/v1/create-event") || s ? { ...t, keepalive: !0 } : t
     );
   }
   async getCheckoutCampaign(e) {
-    const t = `${this.url}|${e}`, s = ae.campaigns.get(t);
-    if (s)
-      return s;
-    const n = this.fetchCheckoutCampaign(e);
-    ae.campaigns.set(t, n);
-    const r = await n;
-    return r || ae.campaigns.delete(t), r;
+    const t = `${this.url}|${e}`, n = he.campaigns.get(t);
+    if (n)
+      return n;
+    const s = this.fetchCheckoutCampaign(e);
+    he.campaigns.set(t, s);
+    const r = await s;
+    return r || he.campaigns.delete(t), r;
   }
   /** For tests: forget every campaign read so far. */
   static clearCampaignCache() {
-    ae.campaigns.clear();
+    he.campaigns.clear();
   }
   async fetchCheckoutCampaign(e) {
     try {
-      const { data: t, error: s } = await this.client.from("organizations_checkout_campaigns").select("*").eq("id", e).single();
-      return s ? (console.error("Error fetching checkout campaign:", s), null) : t;
+      const { data: t, error: n } = await this.client.from("organizations_checkout_campaigns").select("*").eq("id", e).single();
+      return n ? (console.error("Error fetching checkout campaign:", n), null) : t;
     } catch (t) {
       return console.error("Error fetching checkout campaign:", t), null;
     }
   }
   async submitCartSession(e) {
     try {
-      const t = localStorage.getItem("ei_test"), s = {};
-      t === "true" && (s.is_test = !0);
-      const { data: n, error: r } = await this.client.functions.invoke(
+      const t = localStorage.getItem("ei_test"), n = {};
+      t === "true" && (n.is_test = !0);
+      const { data: s, error: r } = await this.client.functions.invoke(
         "cart-checkout-session",
         {
-          body: { ...e, config: s }
+          body: { ...e, config: n }
         }
       );
       return r ? (console.error(
         "Error calling cart-checkout-session function:",
         r
-      ), null) : n;
+      ), null) : s;
     } catch (t) {
       return console.error(
         "Error calling cart-checkout-session function:",
@@ -6110,7 +6157,7 @@ const ae = class ae {
    * `?s=` links of funnels that have no cart at all. Throws when the call
    * itself fails, so the two can be told apart.
    */
-  async getCartRestore(e, t, s, n) {
+  async getCartRestore(e, t, n, s) {
     var l;
     const { data: r, error: o } = await this.client.functions.invoke(
       "get-checkout-session-restore",
@@ -6118,8 +6165,8 @@ const ae = class ae {
         body: {
           id_short_encoded: e,
           restore_token: t ?? void 0,
-          organization_id: s,
-          checkout_campaign_id: n
+          organization_id: n,
+          checkout_campaign_id: s
         }
       }
     );
@@ -6142,8 +6189,8 @@ const ae = class ae {
   }
   async getPipelineCampaign(e) {
     try {
-      const { data: t, error: s } = await this.client.from("organizations_pipelines_campaigns").select("*").eq("id", e).single();
-      return s ? (console.error("Error fetching pipeline campaign:", s), null) : t;
+      const { data: t, error: n } = await this.client.from("organizations_pipelines_campaigns").select("*").eq("id", e).single();
+      return n ? (console.error("Error fetching pipeline campaign:", n), null) : t;
     } catch (t) {
       return console.error("Error fetching pipeline campaign:", t), null;
     }
@@ -6173,18 +6220,18 @@ const ae = class ae {
  * checks the campaign does not cost its own request. Failed reads are
  * not kept.
  */
-p(ae, "campaigns", /* @__PURE__ */ new Map());
-let _e = ae;
-const N = class N {
+h(he, "campaigns", /* @__PURE__ */ new Map());
+let Te = he;
+const B = class B {
   constructor(e) {
     this.channelId = e;
   }
   getToken() {
-    var s;
+    var n;
     if (typeof document > "u")
       return null;
-    const t = `; ${document.cookie}`.split(`; ${N.TOKEN_COOKIE}=`);
-    return t.length === 2 && ((s = t.pop()) == null ? void 0 : s.split(";").shift()) || null;
+    const t = `; ${document.cookie}`.split(`; ${B.TOKEN_COOKIE}=`);
+    return t.length === 2 && ((n = t.pop()) == null ? void 0 : n.split(";").shift()) || null;
   }
   /**
    * BookVisit issues a fresh token shortly after its app boots, so on a
@@ -6192,36 +6239,36 @@ const N = class N {
    */
   waitForToken(e) {
     return new Promise((t) => {
-      const s = () => {
+      const n = () => {
         if (e.aborted) {
           t(null);
           return;
         }
-        const n = this.getToken();
-        if (n) {
-          t(n);
+        const s = this.getToken();
+        if (s) {
+          t(s);
           return;
         }
-        setTimeout(s, N.TOKEN_POLL_MS);
+        setTimeout(n, B.TOKEN_POLL_MS);
       };
-      s();
+      n();
     });
   }
   async getBasket(e) {
     return this.request(
-      `${N.BASKET_PATH}?IncludePaymentHistory=false&ChannelId=${encodeURIComponent(this.channelId)}`,
+      `${B.BASKET_PATH}?IncludePaymentHistory=false&ChannelId=${encodeURIComponent(this.channelId)}`,
       { method: "GET" },
       e
     );
   }
   static basketHasRooms(e) {
-    var s, n;
-    const t = (n = (s = e == null ? void 0 : e.booking) == null ? void 0 : s.bookingData) == null ? void 0 : n.rooms;
+    var n, s;
+    const t = (s = (n = e == null ? void 0 : e.booking) == null ? void 0 : n.bookingData) == null ? void 0 : s.rooms;
     return Array.isArray(t) && t.length > 0;
   }
   async search(e, t) {
-    const s = await this.request(
-      N.SEARCH_PATH,
+    const n = await this.request(
+      B.SEARCH_PATH,
       {
         method: "POST",
         body: JSON.stringify({
@@ -6229,48 +6276,48 @@ const N = class N {
           endDate: e.endDate,
           roomConfigs: e.roomConfigs,
           filter: {
-            ...N.SEARCH_FILTER,
+            ...B.SEARCH_FILTER,
             ...e.promoCode ? { promoCode: e.promoCode } : {}
           },
           channelId: this.channelId
         })
       },
       t
-    ), n = this.text(s == null ? void 0 : s.resultId);
-    return !s || !n ? null : { resultId: n, hits: this.parseSearchHits(s) };
+    ), s = this.text(n == null ? void 0 : n.resultId);
+    return !n || !s ? null : { resultId: s, hits: this.parseSearchHits(n) };
   }
   /**
    * Add one searched room to the basket. The first room of a basket is
    * added with `useExistingBasket: false`, which creates the basket.
    */
-  async addRoom(e, t, s, n) {
+  async addRoom(e, t, n, s) {
     const r = await this.request(
-      N.ADD_ROOM_PATH,
+      B.ADD_ROOM_PATH,
       {
         method: "PATCH",
         body: JSON.stringify({
           hitkey: e,
           nrOfUnits: 1,
           resultId: t,
-          useExistingBasket: s,
+          useExistingBasket: n,
           channelId: this.channelId
         })
       },
-      n
+      s
     );
     return (r == null ? void 0 : r.success) !== !0 ? (r && console.error("BookVisit could not add room:", r.errorString), !1) : !0;
   }
-  async request(e, t, s) {
-    const n = this.getToken();
-    if (!n)
+  async request(e, t, n) {
+    const s = this.getToken();
+    if (!s)
       return console.warn("BookVisit JWT token not found in cookies"), null;
     try {
-      const r = await fetch(`${N.API_BASE}${e}`, {
+      const r = await fetch(`${B.API_BASE}${e}`, {
         ...t,
         credentials: "include",
-        signal: s,
+        signal: n,
         headers: {
-          authorization: `Bearer ${n}`,
+          authorization: `Bearer ${s}`,
           ...t.body ? { "content-type": "application/json" } : {}
         }
       });
@@ -6278,7 +6325,7 @@ const N = class N {
         `BookVisit API error: ${r.status} ${r.statusText}`
       ), null);
     } catch (r) {
-      return s != null && s.aborted || console.error(`BookVisit request to ${e} failed:`, r), null;
+      return n != null && n.aborted || console.error(`BookVisit request to ${e} failed:`, r), null;
     }
   }
   /**
@@ -6288,20 +6335,20 @@ const N = class N {
    */
   parseSearchHits(e) {
     const t = /* @__PURE__ */ new Map();
-    for (const n of Array.isArray(e == null ? void 0 : e.ratePlanContent) ? e.ratePlanContent : []) {
-      const r = this.text((n == null ? void 0 : n.ratePlanId) ?? (n == null ? void 0 : n.id)), o = this.text(n == null ? void 0 : n.name);
+    for (const s of Array.isArray(e == null ? void 0 : e.ratePlanContent) ? e.ratePlanContent : []) {
+      const r = this.text((s == null ? void 0 : s.ratePlanId) ?? (s == null ? void 0 : s.id)), o = this.text(s == null ? void 0 : s.name);
       r && o && t.set(r, o);
     }
-    const s = [];
-    for (const n of Array.isArray(e == null ? void 0 : e.roomsResult) ? e.roomsResult : []) {
-      const r = this.text(n == null ? void 0 : n.roomId);
-      if (!(!r || n != null && n.isPackage))
-        for (const o of Array.isArray(n.rateAlternatives) ? n.rateAlternatives : []) {
+    const n = [];
+    for (const s of Array.isArray(e == null ? void 0 : e.roomsResult) ? e.roomsResult : []) {
+      const r = this.text(s == null ? void 0 : s.roomId);
+      if (!(!r || s != null && s.isPackage))
+        for (const o of Array.isArray(s.rateAlternatives) ? s.rateAlternatives : []) {
           if (o != null && o.packageId) continue;
           const a = this.text((o == null ? void 0 : o.rateplanId) ?? (o == null ? void 0 : o.ratePlanId)), c = (a ? t.get(a) : void 0) ?? this.text(o == null ? void 0 : o.displayName), l = this.text(o == null ? void 0 : o.currency) ?? this.text(e == null ? void 0 : e.currencyCode);
           for (const u of Array.isArray(o.ratesPerRoomConfig) ? o.ratesPerRoomConfig : []) {
             const d = this.text(u == null ? void 0 : u.hitKey);
-            !d || (u == null ? void 0 : u.isLocked) === !0 || s.push({
+            !d || (u == null ? void 0 : u.isLocked) === !0 || n.push({
               hitKey: d,
               roomId: r,
               ratePlanId: a,
@@ -6313,7 +6360,7 @@ const N = class N {
           }
         }
     }
-    return s;
+    return n;
   }
   amount(e) {
     const t = (e == null ? void 0 : e.priceInclVAT) ?? (e == null ? void 0 : e.displayPrice);
@@ -6329,7 +6376,7 @@ const N = class N {
     return typeof e == "string" && e.trim() ? e.trim() : typeof e == "number" && isFinite(e) ? String(e) : null;
   }
 };
-p(N, "API_BASE", "https://restapi.bookvisit.com"), p(N, "BASKET_PATH", "/baskets/basket-v1"), p(N, "SEARCH_PATH", "/accommodation/search-v1"), p(N, "ADD_ROOM_PATH", "/baskets/rooms/add-v1"), p(N, "TOKEN_COOKIE", "bv_jwt"), p(N, "TOKEN_POLL_MS", 200), p(N, "SEARCH_FILTER", {
+h(B, "API_BASE", "https://restapi.bookvisit.com"), h(B, "BASKET_PATH", "/baskets/basket-v1"), h(B, "SEARCH_PATH", "/accommodation/search-v1"), h(B, "ADD_ROOM_PATH", "/baskets/rooms/add-v1"), h(B, "TOKEN_COOKIE", "bv_jwt"), h(B, "TOKEN_POLL_MS", 200), h(B, "SEARCH_FILTER", {
   roomContent: "Full",
   packageContent: "Full",
   addOnContent: "Full",
@@ -6338,38 +6385,38 @@ p(N, "API_BASE", "https://restapi.bookvisit.com"), p(N, "BASKET_PATH", "/baskets
   includePackages: !1,
   includeSearchResultAlerts: !0
 });
-let Ve = N;
-const A = class A {
+let it = B;
+const O = class O {
   constructor() {
-    p(this, "stopWaiting");
+    h(this, "stopWaiting");
   }
   /** The usable parts of a stored contact, or null when there are none. */
-  static clean(e, t, s) {
-    const n = {}, r = e == null ? void 0 : e.trim();
-    r && A.EMAIL_PATTERN.test(r) && (n.email = r);
+  static clean(e, t, n) {
+    const s = {}, r = e == null ? void 0 : e.trim();
+    r && O.EMAIL_PATTERN.test(r) && (s.email = r);
     const o = t == null ? void 0 : t.replace(/[^\d+]/g, "");
     if (o && o.replace(/\D/g, "").length >= 4) {
-      n.phone = o;
-      const a = s == null ? void 0 : s.replace(/\D/g, "");
-      a && (n.phoneCountryCode = a);
+      s.phone = o;
+      const a = n == null ? void 0 : n.replace(/\D/g, "");
+      a && (s.phoneCountryCode = a);
     }
-    return n.email || n.phone ? n : null;
+    return s.email || s.phone ? s : null;
   }
   fill(e) {
-    A.waiting.forEach((c) => {
+    O.waiting.forEach((c) => {
       var l;
       return (l = c.stopWaiting) == null ? void 0 : l.call(c);
     });
-    const t = this.targets(e), s = (c) => {
-      c.target && A.visitorFields.add(c.target);
+    const t = this.targets(e), n = (c) => {
+      c.target && O.visitorFields.add(c.target);
     };
-    document.addEventListener("pointerdown", s, !0), document.addEventListener("keydown", s, !0);
-    const n = () => t.forEach((c) => this.fillTarget(c, e));
-    n();
-    const r = setInterval(n, A.CHECK_EVERY_MS), o = setTimeout(() => a(), A.WAIT_MS), a = () => {
-      clearInterval(r), clearTimeout(o), document.removeEventListener("pointerdown", s, !0), document.removeEventListener("keydown", s, !0), this.stopWaiting = void 0, A.waiting.delete(this);
+    document.addEventListener("pointerdown", n, !0), document.addEventListener("keydown", n, !0);
+    const s = () => t.forEach((c) => this.fillTarget(c, e));
+    s();
+    const r = setInterval(s, O.CHECK_EVERY_MS), o = setTimeout(() => a(), O.WAIT_MS), a = () => {
+      clearInterval(r), clearTimeout(o), document.removeEventListener("pointerdown", n, !0), document.removeEventListener("keydown", n, !0), this.stopWaiting = void 0, O.waiting.delete(this);
     };
-    this.stopWaiting = a, A.waiting.add(this);
+    this.stopWaiting = a, O.waiting.add(this);
   }
   destroy() {
     var e;
@@ -6381,26 +6428,26 @@ const A = class A {
   }
   fillTarget(e, t) {
     if (e === "email") {
-      const a = this.find(A.EMAIL_FIELD);
+      const a = this.find(O.EMAIL_FIELD);
       a && this.setIfEmpty(a, t.email);
       return;
     }
-    const { countryCode: s, number: n } = A.splitPhone(t), r = this.find(A.NATIONAL_FIELD);
+    const { countryCode: n, number: s } = O.splitPhone(t), r = this.find(O.NATIONAL_FIELD);
     if (r) {
-      const a = this.find(A.COUNTRY_CODE_FIELD);
-      a && s && this.setIfEmpty(a, s), this.setIfEmpty(r, n);
+      const a = this.find(O.COUNTRY_CODE_FIELD);
+      a && n && this.setIfEmpty(a, n), this.setIfEmpty(r, s);
       return;
     }
-    const o = this.find(A.PHONE_FIELD);
-    o && this.setIfEmpty(o, s ? `+${s}${n}` : n);
+    const o = this.find(O.PHONE_FIELD);
+    o && this.setIfEmpty(o, n ? `+${n}${s}` : s);
   }
   /** "+4712345678" with no separate code is kept whole as the number. */
   static splitPhone(e) {
     const t = e.phone;
     if (!e.phoneCountryCode)
       return { countryCode: null, number: t };
-    const s = e.phoneCountryCode, n = t.replace(/\D/g, ""), r = t.startsWith("+") && n.startsWith(s) ? n.slice(s.length) : n;
-    return { countryCode: s, number: r };
+    const n = e.phoneCountryCode, s = t.replace(/\D/g, ""), r = t.startsWith("+") && s.startsWith(n) ? s.slice(n.length) : s;
+    return { countryCode: n, number: r };
   }
   /** Never one of our own contact inputs: those are where values come from. */
   find(e) {
@@ -6413,34 +6460,34 @@ const A = class A {
    * state (React's value tracker) see the change.
    */
   setIfEmpty(e, t) {
-    var n;
-    if (A.visitorFields.has(e))
+    var s;
+    if (O.visitorFields.has(e))
       return;
     if (e.value) {
-      const r = A.filledFields.get(e);
+      const r = O.filledFields.get(e);
       if (r === void 0) {
-        A.visitorFields.add(e);
+        O.visitorFields.add(e);
         return;
       }
       if (r !== e.value || e.value === t) return;
     }
-    A.filledFields.set(e, t);
-    const s = (n = Object.getOwnPropertyDescriptor(
+    O.filledFields.set(e, t);
+    const n = (s = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value"
-    )) == null ? void 0 : n.set;
-    s ? s.call(e, t) : e.value = t, e.dispatchEvent(new Event("input", { bubbles: !0 })), e.dispatchEvent(new Event("change", { bubbles: !0 }));
+    )) == null ? void 0 : s.set;
+    n ? n.call(e, t) : e.value = t, e.dispatchEvent(new Event("input", { bubbles: !0 })), e.dispatchEvent(new Event("change", { bubbles: !0 }));
   }
 };
-p(A, "WAIT_MS", 2e4), p(A, "CHECK_EVERY_MS", 250), p(A, "EMAIL_PATTERN", /^[^\s@]+@[^\s@]+\.[^\s@]+$/), p(A, "EMAIL_FIELD", 'input[type="email"]'), p(A, "COUNTRY_CODE_FIELD", 'input[autocomplete="tel-country-code"]'), p(A, "NATIONAL_FIELD", 'input[autocomplete="tel-national"]'), p(A, "PHONE_FIELD", 'input[type="tel"]'), // Shared by every prefill on the page (search e-mail, cart restore, our
+h(O, "WAIT_MS", 2e4), h(O, "CHECK_EVERY_MS", 250), h(O, "EMAIL_PATTERN", /^[^\s@]+@[^\s@]+\.[^\s@]+$/), h(O, "EMAIL_FIELD", 'input[type="email"]'), h(O, "COUNTRY_CODE_FIELD", 'input[autocomplete="tel-country-code"]'), h(O, "NATIONAL_FIELD", 'input[autocomplete="tel-national"]'), h(O, "PHONE_FIELD", 'input[type="tel"]'), // Shared by every prefill on the page (search e-mail, cart restore, our
 // contact section): a value one of them filled must not look like the
 // visitor's own to the next.
 /** Fields the visitor interacted with, or that held a value of theirs. */
-p(A, "visitorFields", /* @__PURE__ */ new WeakSet()), /** The value we last put in each field we filled. */
-p(A, "filledFields", /* @__PURE__ */ new WeakMap()), /** Prefills still filling. The latest one wins, so two never take turns. */
-p(A, "waiting", /* @__PURE__ */ new Set());
-let U = A;
-class os {
+h(O, "visitorFields", /* @__PURE__ */ new WeakSet()), /** The value we last put in each field we filled. */
+h(O, "filledFields", /* @__PURE__ */ new WeakMap()), /** Prefills still filling. The latest one wins, so two never take turns. */
+h(O, "waiting", /* @__PURE__ */ new Set());
+let H = O;
+class jt {
   /**
    * The visitor's language code from browser settings ("en-US" -> "en",
    * "nb-NO" -> "nb"). Defaults to "en".
@@ -6449,155 +6496,32 @@ class os {
     return typeof navigator > "u" ? "en" : navigator.languages && navigator.languages.length > 0 ? navigator.languages[0].split("-")[0].toLowerCase() : navigator.language ? navigator.language.split("-")[0].toLowerCase() : "en";
   }
 }
-const ce = class ce {
+const fe = class fe {
   static get(e) {
-    return ce.TEXT[ce.locale()][e];
+    return fe.TEXT[fe.locale()][e];
   }
   static locale() {
     const e = typeof document < "u" ? document.documentElement.lang.split("-")[0].toLowerCase() : "";
-    for (const t of [e, os.getUserLocale()]) {
-      const s = ce.LOCALE_ALIASES[t] ?? t;
-      if (ce.TEXT[s])
-        return s;
+    for (const t of [e, jt.getUserLocale()]) {
+      const n = fe.LOCALE_ALIASES[t] ?? t;
+      if (fe.TEXT[n])
+        return n;
     }
     return "en";
   }
 };
-p(ce, "TEXT", {
+h(fe, "TEXT", {
   en: { email: "Email" },
   nb: { email: "E-post" },
   sv: { email: "E-post" },
   da: { email: "E-mail" },
   de: { email: "E-Mail" }
-}), p(ce, "LOCALE_ALIASES", {
+}), h(fe, "LOCALE_ALIASES", {
   no: "nb",
   nn: "nb"
 });
-let Kt = ce;
-const I = class I {
-  constructor(e) {
-    p(this, "options");
-    p(this, "supabaseService");
-    p(this, "prefill", new U());
-    /** Kept while off the page, so a typed value survives a re-render. */
-    p(this, "field");
-    p(this, "observer");
-    p(this, "filledCheckoutField");
-    p(this, "isInitialized", !1);
-    this.options = e, this.supabaseService = new _e(
-      e.supabaseUrl,
-      e.supabaseAnonKey
-    );
-  }
-  async initialize() {
-    return this.isInitialized || (this.isInitialized = !0, typeof window > "u" || typeof MutationObserver > "u") || !await this.isEnabled() || !this.isInitialized || (this.field = this.createField(), this.observer = new MutationObserver(() => this.sync()), this.observer.observe(document.body, { childList: !0, subtree: !0 }), this.sync()), !0;
-  }
-  destroy() {
-    var e, t;
-    (e = this.observer) == null || e.disconnect(), this.observer = void 0, (t = this.field) == null || t.remove(), this.field = void 0, this.filledCheckoutField = void 0, this.prefill.destroy(), this.isInitialized = !1;
-  }
-  /** Whether the options ask for the campaign switch to be checked at all. */
-  static isRequested(e) {
-    var s, n;
-    if (!e.checkoutCampaignId)
-      return !1;
-    const t = (s = e.features) == null ? void 0 : s.searchEmail;
-    return t === void 0 ? ((n = e.features) == null ? void 0 : n.abandonedCart) === !0 : t === !0;
-  }
-  async isEnabled() {
-    var t, s;
-    if (!I.isRequested(this.options))
-      return !1;
-    const e = await this.supabaseService.getCheckoutCampaign(
-      this.options.checkoutCampaignId
-    );
-    return (e == null ? void 0 : e.type) === "bookvisit" && ((s = (t = e.config) == null ? void 0 : t.bookvisit) == null ? void 0 : s.search_email) === !0;
-  }
-  sync() {
-    this.placeField(), this.fillCheckout();
-  }
-  /** Right above the row holding the search button. */
-  placeField() {
-    var r;
-    const e = this.field, t = document.getElementById(I.SEARCH_BOX_ID), s = t == null ? void 0 : t.querySelector(I.SEARCH_BUTTON);
-    if (!e || !t || !s)
-      return;
-    let n = s;
-    for (; n.parentElement && n.parentElement !== t; )
-      n = n.parentElement;
-    if (e.parentElement !== t || e.nextElementSibling !== n) {
-      const o = e.querySelector("input"), a = this.storedEmail() ?? "";
-      o && o.value !== a && ((r = U.clean(o.value, null, null)) != null && r.email) && (o.value = a), t.insertBefore(e, n);
-    }
-  }
-  /** Each checkout email field BookVisit renders is filled once. */
-  fillCheckout() {
-    if (!I.CHECKOUT_PATH.test(window.location.pathname))
-      return;
-    const e = document.querySelector(
-      U.EMAIL_FIELD
-    );
-    if (!e || e === this.filledCheckoutField)
-      return;
-    const t = this.storedEmail();
-    t && (this.filledCheckoutField = e, this.prefill.fill({ email: t }));
-  }
-  /**
-   * Not `type="email"`, so neither our checkout prefill nor BookVisit's
-   * form code mistakes it for the checkout email field.
-   */
-  createField() {
-    this.ensureStyle();
-    const e = Kt.get("email"), t = document.createElement("label");
-    t.setAttribute(I.FIELD_ATTRIBUTE, ""), t.setAttribute(st.NO_CAPTURE_ATTRIBUTE, ""), t.className = I.FIELD_CLASS, t.innerHTML = I.ICON;
-    const s = document.createElement("input");
-    return s.type = "text", s.name = "ei-search-email", s.inputMode = "email", s.autocomplete = "email", s.spellcheck = !1, s.setAttribute("autocapitalize", "off"), s.setAttribute("aria-label", e), s.placeholder = e, s.style.cssText = I.INPUT_STYLE, s.value = this.storedEmail() ?? "", s.addEventListener("input", () => this.storeEmail(s.value)), t.appendChild(s), t;
-  }
-  storedEmail() {
-    var e;
-    try {
-      const t = sessionStorage.getItem(I.STORAGE_KEY);
-      return ((e = U.clean(t, null, null)) == null ? void 0 : e.email) ?? null;
-    } catch {
-      return null;
-    }
-  }
-  /** Only a complete address is kept; clearing the field forgets it. */
-  storeEmail(e) {
-    var s;
-    const t = (s = U.clean(e, null, null)) == null ? void 0 : s.email;
-    try {
-      t ? sessionStorage.setItem(I.STORAGE_KEY, t) : sessionStorage.removeItem(I.STORAGE_KEY);
-    } catch (n) {
-      console.warn("Failed to persist search email:", n);
-    }
-  }
-  ensureStyle() {
-    if (document.getElementById(I.STYLE_ID))
-      return;
-    const e = document.createElement("style");
-    e.id = I.STYLE_ID, e.textContent = I.CSS, document.head.appendChild(e);
-  }
-};
-p(I, "FIELD_ATTRIBUTE", "data-ei-search-email"), p(I, "STORAGE_KEY", "ei_search_email"), p(I, "STYLE_ID", "ei-search-email-style"), p(I, "SEARCH_BOX_ID", "calendarInnerWrapper"), p(I, "SEARCH_BUTTON", '[data-testid="search_button"]'), p(I, "CHECKOUT_PATH", /\/checkout(\/|$)/), /** The guest picker's classes, which BookVisit's stylesheet already has. */
-p(I, "FIELD_CLASS", "sm:w-full bv:flex bv:min-h-[40px] bv:w-full bv:grid-cols-[max-content_1fr] bv:content-center bv:items-center bv:whitespace-nowrap bv:rounded-bv_inputRoundedCorners bv:border-bv_inputBorderWidth bv:border-solid bv:border-bv_formBorderColor bv:bg-bv_formBackground bv:px-[10px] bv:py-[5px] bv:text-left bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:leading-bv_bodyLineHeight bv:text-bv_formColor bv:shadow-bv_inputTextBoxShadow bv:transition-[filter,background] bv:duration-200 bv:bv_small:w-full bv:hover:border-bv_inputBorderWidth! bv:hover:border-bv_inputBorderColor! bv:hover:bg-bv_formBackground! bv:hover:text-bv_formColor! bv:bv_large:mt-[20px]"), p(I, "INPUT_STYLE", [
-  "flex:1 1 auto",
-  "min-width:0",
-  "width:100%",
-  "height:auto",
-  "margin:0",
-  "padding:0 0 0 8px",
-  "border:0",
-  "border-radius:0",
-  "background:transparent",
-  "box-shadow:none",
-  "outline:none",
-  "color:inherit",
-  "font:inherit"
-].join(";")), p(I, "CSS", `[${I.FIELD_ATTRIBUTE}]{cursor:text}[${I.FIELD_ATTRIBUTE}]:focus-within{outline:2px solid currentColor;outline-offset:-2px}[${I.FIELD_ATTRIBUTE}] input::placeholder{color:inherit;opacity:0.7}`), /** Font Awesome's regular envelope, like the guest picker's user icon. */
-p(I, "ICON", '<svg data-prefix="far" data-icon="envelope" class="svg-inline--fa fa-envelope bv:text-[18px] bv:opacity-60" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"></path></svg>');
-let de = I;
-const bt = "assistantAnalyticsPayload", So = "ei_enhanced_insights", as = "ei_analytics", cs = "ei_insights", fe = "ei_analytics_consent", ko = 3500, Eo = 10, Co = 3, To = 50, Io = 100, Ao = 8, Po = 30, xn = Po * 24 * 60 * 60 * 1e3, On = 180 * 24 * 60 * 60, Rn = [
+let ln = fe;
+const $t = "assistantAnalyticsPayload", ta = "ei_enhanced_insights", An = "ei_analytics", Pn = "ei_insights", ye = "ei_analytics_consent", na = 3500, sa = 10, ia = 3, ra = 50, oa = 100, aa = 8, ca = 30, ii = ca * 24 * 60 * 60 * 1e3, ri = 180 * 24 * 60 * 60, oi = [
   "utm_source",
   "utm_medium",
   "utm_campaign",
@@ -6619,7 +6543,7 @@ const bt = "assistantAnalyticsPayload", So = "ei_enhanced_insights", as = "ei_an
   "irclickid",
   "mc_cid",
   "ad_name"
-], xo = [
+], la = [
   "attribution_history",
   "touch_count",
   "first_utm_source",
@@ -6630,15 +6554,15 @@ const bt = "assistantAnalyticsPayload", So = "ei_enhanced_insights", as = "ei_an
   "first_date_visited",
   "enhanced_insights",
   "last_seen_at"
-], Ln = 30 * 60 * 1e3;
-function Oo(i) {
+], ai = 30 * 60 * 1e3;
+function ua(i) {
   let e = 0, t = -1 / 0;
-  const s = i.filter((n) => typeof n.enteredAt == "number").sort((n, r) => n.enteredAt - r.enteredAt);
-  for (const n of s)
-    n.enteredAt - t > Ln && (e += 1), t = Math.max(n.enteredAt, n.enteredAt + Ht(n));
+  const n = i.filter((s) => typeof s.enteredAt == "number").sort((s, r) => s.enteredAt - r.enteredAt);
+  for (const s of n)
+    s.enteredAt - t > ai && (e += 1), t = Math.max(s.enteredAt, s.enteredAt + un(s));
   return e;
 }
-function Ro() {
+function da() {
   try {
     if (typeof navigator > "u") return null;
     const i = String(navigator.userAgent ?? "");
@@ -6649,137 +6573,137 @@ function Ro() {
     return null;
   }
 }
-function Ht(i) {
+function un(i) {
   return typeof i.activeMs == "number" && i.activeMs > 0 ? i.activeMs : typeof i.leftAt == "number" && i.leftAt > i.enteredAt ? i.leftAt - i.enteredAt : 0;
 }
-let G = {}, Re = null, $e = !0, Hs = !1, Vs = !1, xt, je = null, Ws = !1, X;
-const $n = [];
-let Vt = null;
-function Je(i) {
+let Q = {}, Me = null, xe = !1, gs = !1, ms = !1, Vt, ze = null, ys = !1, ne;
+const ci = [];
+let dn = null;
+function at(i) {
   if (typeof document > "u") return [];
   const e = i + "=", t = [];
-  for (const s of ("; " + document.cookie).split("; ")) {
-    if (s.slice(0, e.length) !== e) continue;
-    const n = s.slice(e.length).split(";")[0];
-    if (n)
+  for (const n of ("; " + document.cookie).split("; ")) {
+    if (n.slice(0, e.length) !== e) continue;
+    const s = n.slice(e.length).split(";")[0];
+    if (s)
       try {
-        t.push(decodeURIComponent(n));
+        t.push(decodeURIComponent(s));
       } catch {
       }
   }
   return t;
 }
-function jn() {
-  if (X !== void 0) return X;
-  X = null;
+function li() {
+  if (ne !== void 0) return ne;
+  ne = null;
   try {
-    if (G.cookieDomain)
-      return X = G.cookieDomain.replace(/^\./, ""), X;
+    if (Q.cookieDomain)
+      return ne = Q.cookieDomain.replace(/^\./, ""), ne;
     const i = window.location.hostname;
     if (!i || /^[\d.]+$/.test(i) || i === "localhost")
       return null;
     const e = i.split("."), t = "ei_domain_probe";
-    for (let s = e.length - 2; s >= 0; s--) {
-      const n = e.slice(s).join(".");
-      if (document.cookie = `${t}=1; domain=.${n}; path=/; SameSite=Lax`, document.cookie.indexOf(`${t}=1`) !== -1)
-        return document.cookie = `${t}=; domain=.${n}; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`, X = n, X;
+    for (let n = e.length - 2; n >= 0; n--) {
+      const s = e.slice(n).join(".");
+      if (document.cookie = `${t}=1; domain=.${s}; path=/; SameSite=Lax`, document.cookie.indexOf(`${t}=1`) !== -1)
+        return document.cookie = `${t}=; domain=.${s}; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`, ne = s, ne;
     }
   } catch {
   }
-  return X;
+  return ne;
 }
-function wt(i, e, t) {
+function Nt(i, e, t) {
   try {
-    const s = encodeURIComponent(JSON.stringify(e));
-    if (s.length > ko) return !1;
-    const n = jn(), r = window.location.protocol === "https:" ? "; Secure" : "";
-    return document.cookie = `${i}=${s}` + (n ? `; domain=.${n}` : "") + (t ? `; max-age=${t}` : "") + `; path=/; SameSite=Lax${r}`, !0;
+    const n = encodeURIComponent(JSON.stringify(e));
+    if (n.length > na) return !1;
+    const s = li(), r = window.location.protocol === "https:" ? "; Secure" : "";
+    return document.cookie = `${i}=${n}` + (s ? `; domain=.${s}` : "") + (t ? `; max-age=${t}` : "") + `; path=/; SameSite=Lax${r}`, !0;
   } catch {
     return !1;
   }
 }
-function _t(i) {
+function Ut(i) {
   try {
-    const e = jn(), t = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    const e = li(), t = "; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     document.cookie = `${i}=${t}`, e && (document.cookie = `${i}=; domain=.${e}${t}`);
   } catch {
   }
 }
-function Dn(i) {
+function ui(i) {
   const e = [];
-  for (const t of Je(i))
+  for (const t of at(i))
     try {
-      const s = JSON.parse(t);
-      s && typeof s == "object" && !Array.isArray(s) && e.push(s);
+      const n = JSON.parse(t);
+      n && typeof n == "object" && !Array.isArray(n) && e.push(n);
     } catch {
     }
   return e;
 }
-function Nn() {
+function di() {
   const i = {};
-  for (const e of Dn(cs))
-    for (const [t, s] of Object.entries(e)) {
-      if (!s || typeof s != "object" || Array.isArray(s))
+  for (const e of ui(Pn))
+    for (const [t, n] of Object.entries(e)) {
+      if (!n || typeof n != "object" || Array.isArray(n))
         continue;
-      const n = i[t];
-      n && String(s.last_visit_at ?? "") <= String(n.last_visit_at ?? "") || (i[t] = s);
+      const s = i[t];
+      s && String(n.last_visit_at ?? "") <= String(s.last_visit_at ?? "") || (i[t] = n);
     }
   return i;
 }
-const Lo = ["landing_page", "referrer"], $o = 150;
-function jo(i) {
+const ha = ["landing_page", "referrer"], fa = 150;
+function pa(i) {
   const e = {};
-  for (const t of Rn.concat(["s", "platform", "date_visited"]))
+  for (const t of oi.concat(["s", "platform", "date_visited"]))
     i[t] !== void 0 && (e[t] = i[t]);
-  for (const t of Lo) {
-    const s = i[t];
-    s !== void 0 && (e[t] = typeof s == "string" ? s.slice(0, $o) : s);
+  for (const t of ha) {
+    const n = i[t];
+    n !== void 0 && (e[t] = typeof n == "string" ? n.slice(0, fa) : n);
   }
   return e;
 }
-function Do(i) {
-  const e = Ko() ? xn / 1e3 : void 0, t = (r) => wt(as, r, e);
+function ga(i) {
+  const e = ka() ? ii / 1e3 : void 0, t = (r) => Nt(An, r, e);
   if (t(i)) return;
-  const s = zn(i), n = at(i).map(jo);
-  if (!t(Gt(n, s)))
-    for (let r = n.length - 1; r >= 2; r--) {
-      const o = [n[0], ...n.slice(-(r - 1))];
-      if (t(Gt(o, s))) return;
+  const n = vi(i), s = bt(i).map(pa);
+  if (!t(fn(s, n)))
+    for (let r = s.length - 1; r >= 2; r--) {
+      const o = [s[0], ...s.slice(-(r - 1))];
+      if (t(fn(o, n))) return;
     }
 }
-function No() {
-  _t(as);
+function ma() {
+  Ut(An);
 }
-function Uo() {
-  const i = Dn(as);
+function ya() {
+  const i = ui(An);
   if (i.length === 0) return null;
-  const e = (n) => {
-    const r = at(n), o = r[0], a = o && typeof o.date_visited == "string" ? o.date_visited : "";
+  const e = (s) => {
+    const r = bt(s), o = r[0], a = o && typeof o.date_visited == "string" ? o.date_visited : "";
     return { touches: r.length, at: a };
   };
-  let t = i[0], s = e(t);
-  for (const n of i.slice(1)) {
-    const r = e(n);
-    (r.touches > s.touches || r.touches === s.touches && !!r.at && (!s.at || r.at < s.at)) && (t = n, s = r);
+  let t = i[0], n = e(t);
+  for (const s of i.slice(1)) {
+    const r = e(s);
+    (r.touches > n.touches || r.touches === n.touches && !!r.at && (!n.at || r.at < n.at)) && (t = s, n = r);
   }
   return t;
 }
-function Fo() {
-  const i = Vn();
+function va() {
+  const i = _i();
   if (!i) return null;
-  const { visits: e, time_per_page: t, ...s } = i, n = {};
-  return Object.entries(t ?? {}).sort((r, o) => o[1] - r[1]).slice(0, Eo).forEach(([r, o]) => {
-    n[r] = o;
-  }), { ...s, time_per_page: n };
+  const { visits: e, time_per_page: t, ...n } = i, s = {};
+  return Object.entries(t ?? {}).sort((r, o) => o[1] - r[1]).slice(0, sa).forEach(([r, o]) => {
+    s[r] = o;
+  }), { ...n, time_per_page: s };
 }
-function Mo() {
+function ba() {
   try {
-    if (typeof window > "u" || G.shareInsightsAcrossSubdomains === !1 || !Fe())
+    if (typeof window > "u" || Q.shareInsightsAcrossSubdomains === !1 || !We())
       return;
-    const i = Fo();
+    const i = va();
     if (!i) return;
-    const e = window.location.hostname, t = Nn();
-    let s = Object.entries(t).filter(([r, o]) => r !== e && o && typeof o == "object").sort(
+    const e = window.location.hostname, t = di();
+    let n = Object.entries(t).filter(([r, o]) => r !== e && o && typeof o == "object").sort(
       (r, o) => {
         var a, c;
         return String(((a = r[1]) == null ? void 0 : a.last_visit_at) ?? "").localeCompare(
@@ -6787,28 +6711,28 @@ function Mo() {
         );
       }
     );
-    s = s.slice(
-      Math.max(0, s.length - (Co - 1))
+    n = n.slice(
+      Math.max(0, n.length - (ia - 1))
     );
-    let n = i;
+    let s = i;
     for (; ; ) {
       const r = {};
-      for (const [a, c] of s) r[a] = c;
-      if (r[e] = n, wt(cs, r)) return;
-      if (s.length > 0) {
-        s = s.slice(1);
+      for (const [a, c] of n) r[a] = c;
+      if (r[e] = s, Nt(Pn, r)) return;
+      if (n.length > 0) {
+        n = n.slice(1);
         continue;
       }
-      if (n.time_per_page) {
-        const { time_per_page: a, ...c } = n;
-        n = c;
+      if (s.time_per_page) {
+        const { time_per_page: a, ...c } = s;
+        s = c;
         continue;
       }
-      const o = typeof n.pages == "string" ? n.pages : "";
+      const o = typeof s.pages == "string" ? s.pages : "";
       if (o) {
         const a = o.split(",");
-        n = {
-          ...n,
+        s = {
+          ...s,
           pages: a.slice(Math.ceil(a.length / 2)).join(",")
         };
         continue;
@@ -6818,108 +6742,157 @@ function Mo() {
   } catch {
   }
 }
-function Bo() {
+function wa() {
   if (typeof window > "u") return [];
-  const i = Nn(), e = window.location.hostname;
+  const i = di(), e = window.location.hostname;
   return Object.entries(i).filter(
-    ([t, s]) => t !== e && s && typeof s == "object" && !Array.isArray(s)
+    ([t, n]) => t !== e && n && typeof n == "object" && !Array.isArray(n)
   ).map(([, t]) => t);
 }
-function qo(i, e) {
+function _a(i, e) {
   if (e.length === 0) return i;
-  const t = i ? [i, ...e] : e, s = (h) => typeof h == "number" && isFinite(h) ? h : 0;
-  let n = 0, r = 0, o = 0;
+  const t = i ? [i, ...e] : e, n = (f) => typeof f == "number" && isFinite(f) ? f : 0;
+  let s = 0, r = 0, o = 0;
   const a = [], c = {};
   let l = null, u = null;
-  for (const h of t) {
-    n += s(h.visit_count), r += s(h.session_count), o += s(h.total_time_seconds), typeof h.pages == "string" && h.pages.split(",").forEach((m) => {
+  for (const f of t) {
+    s += n(f.visit_count), r += n(f.session_count), o += n(f.total_time_seconds), typeof f.pages == "string" && f.pages.split(",").forEach((m) => {
       m && a.indexOf(m) === -1 && a.push(m);
     });
-    const f = h.time_per_page;
-    if (f && typeof f == "object" && !Array.isArray(f))
-      for (const [m, b] of Object.entries(
-        f
+    const p = f.time_per_page;
+    if (p && typeof p == "object" && !Array.isArray(p))
+      for (const [m, S] of Object.entries(
+        p
       ))
-        c[m] = (c[m] ?? 0) + s(b);
-    const g = typeof h.first_visit_at == "string" ? h.first_visit_at : null, y = typeof h.last_visit_at == "string" ? h.last_visit_at : null;
-    g && (!l || g < l) && (l = g), y && (!u || y > u) && (u = y);
+        c[m] = (c[m] ?? 0) + n(S);
+    const g = typeof f.first_visit_at == "string" ? f.first_visit_at : null, v = typeof f.last_visit_at == "string" ? f.last_visit_at : null;
+    g && (!l || g < l) && (l = g), v && (!u || v > u) && (u = v);
   }
   const d = {
     time_per_page: c,
-    visit_count: n,
+    visit_count: s,
     unique_pages: a.length,
     total_time_seconds: o,
     pages: a.join(",")
   };
-  return t.every((h) => typeof h.session_count == "number") && (d.session_count = r), l && (d.first_visit_at = l), u && (d.last_visit_at = u), i && Array.isArray(i.visits) && (d.visits = i.visits), d;
+  return t.every((f) => typeof f.session_count == "number") && (d.session_count = r), l && (d.first_visit_at = l), u && (d.last_visit_at = u), i && Array.isArray(i.visits) && (d.visits = i.visits), d;
 }
-function Un() {
+function On(i) {
+  return typeof i.OnetrustActiveGroups == "string" && !!i.OnetrustActiveGroups;
+}
+function hi(i) {
+  var e;
+  try {
+    return typeof ((e = i.OneTrust) == null ? void 0 : e.IsAlertBoxClosed) == "function" && i.OneTrust.IsAlertBoxClosed() ? !0 : /(?:^|; )OptanonAlertBoxClosed=/.test(document.cookie);
+  } catch {
+    return !1;
+  }
+}
+function fi() {
   try {
     const i = window, e = i.Cookiebot;
     if (e && e.consent && typeof e.consent.statistics == "boolean" && e.hasResponse)
       return !!(e.consent.statistics || e.consent.marketing);
-    if (typeof i.OnetrustActiveGroups == "string" && i.OnetrustActiveGroups)
+    if (On(i) && hi(i))
       return /C0002|C0004/.test(i.OnetrustActiveGroups);
   } catch {
   }
   return null;
 }
-function zo() {
+function Sa() {
   try {
     const i = window.dataLayer;
     if (!i || typeof i.length != "number")
-      return Gs();
-    let e, t, s = !1;
-    for (let n = 0; n < i.length; n++) {
-      const r = i[n];
+      return vs();
+    let e, t, n = !1;
+    for (let s = 0; s < i.length; s++) {
+      const r = i[s];
       if (!r || r[0] !== "consent" || r[1] !== "update")
         continue;
       const o = r[2];
-      !o || typeof o != "object" || (o.analytics_storage !== void 0 && (e = o.analytics_storage, s = !0), o.ad_storage !== void 0 && (t = o.ad_storage, s = !0));
+      !o || typeof o != "object" || (o.analytics_storage !== void 0 && (e = o.analytics_storage, n = !0), o.ad_storage !== void 0 && (t = o.ad_storage, n = !0));
     }
-    return s ? e === "granted" || t === "granted" : Gs();
+    return n ? e === "granted" || t === "granted" : vs();
   } catch {
     return null;
   }
 }
-function Gs() {
+function vs() {
   var i, e;
   try {
     const t = (e = (i = window.google_tag_data) == null ? void 0 : i.ics) == null ? void 0 : e.entries;
     if (!t || typeof t != "object") return null;
-    const s = (o) => {
+    const n = (o) => {
       var c;
       const a = (c = t[o]) == null ? void 0 : c.update;
       return a === !0 || a === "granted" ? !0 : a === !1 || a === "denied" ? !1 : null;
-    }, n = s("analytics_storage"), r = s("ad_storage");
-    return n === null && r === null ? null : n === !0 || r === !0;
+    }, s = n("analytics_storage"), r = n("ad_storage");
+    return s === null && r === null ? null : s === !0 || r === !0;
   } catch {
     return null;
   }
 }
-function pe() {
-  const i = Un();
-  return i !== null ? i : zo();
-}
-function Ko() {
-  if (Me()) return !1;
-  const i = pe();
-  return i !== null ? i : Je(fe).indexOf("1") !== -1;
-}
-function Fn() {
-  _t(fe), wt(fe, 1, On);
-}
-function it() {
+function Gt() {
+  var i, e, t, n, s;
   try {
-    if (Me()) return;
-    const i = pe(), e = Je(fe).indexOf("1") !== -1;
-    i === !0 && !e ? Fn() : i === !1 && e && _t(fe), Fe() && Kn();
+    const r = window, o = r.Cookiebot;
+    if (o && o.consent && typeof o.consent.marketing == "boolean" && o.hasResponse)
+      return o.consent.marketing;
+    if (On(r))
+      return hi(r) ? /C0004/.test(r.OnetrustActiveGroups) : null;
+    if (typeof ((i = r.CookieInformation) == null ? void 0 : i.getConsentGivenFor) == "function") {
+      const l = r.CookieInformation.getConsentGivenFor(
+        "cookie_cat_marketing"
+      );
+      if (typeof l == "boolean") return l;
+    }
+    const a = r.dataLayer;
+    if (a && typeof a.length == "number") {
+      let l;
+      for (let u = 0; u < a.length; u++) {
+        const d = a[u];
+        if (!d || d[0] !== "consent" || d[1] !== "update")
+          continue;
+        const f = d[2];
+        f && typeof f == "object" && f.ad_storage !== void 0 && (l = f.ad_storage);
+      }
+      if (l !== void 0) return l === "granted";
+    }
+    const c = (s = (n = (t = (e = r.google_tag_data) == null ? void 0 : e.ics) == null ? void 0 : t.entries) == null ? void 0 : n.ad_storage) == null ? void 0 : s.update;
+    if (c === !0 || c === "granted") return !0;
+    if (c === !1 || c === "denied") return !1;
+  } catch {
+  }
+  return null;
+}
+function ve() {
+  const i = fi();
+  if (i !== null) return i;
+  try {
+    if (On(window)) return null;
+  } catch {
+  }
+  return Sa();
+}
+function ka() {
+  if (Ve()) return !1;
+  const i = ve();
+  return i !== null ? i : at(ye).indexOf("1") !== -1;
+}
+function pi() {
+  Ut(ye), Nt(ye, 1, ri);
+}
+function yt() {
+  try {
+    if (Ve()) return;
+    const i = ve(), e = at(ye).indexOf("1") !== -1;
+    i === !0 && !e ? pi() : i === !1 && e && Ut(ye), We() && bi();
   } catch {
   }
 }
-function Ho() {
-  if (!(Ws || typeof window > "u")) {
-    Ws = !0;
+function Ea() {
+  if (!(ys || typeof window > "u")) {
+    ys = !0;
     try {
       for (const i of [
         "CookiebotOnConsentReady",
@@ -6929,150 +6902,155 @@ function Ho() {
         "CookieInformationConsentGiven",
         "load"
       ])
-        window.addEventListener(i, it);
-      setTimeout(it, 2e3);
+        window.addEventListener(i, yt);
+      setTimeout(yt, 2e3);
     } catch {
     }
   }
 }
-function ls() {
-  const i = je, e = pe();
-  if (je = e, e !== null) {
-    if (e === !1 && Un() === null && !(i === !0 || Je(fe).indexOf("1") !== -1)) {
-      $e = !1;
+function Rn() {
+  const i = ze, e = ve();
+  if (ze = e, e !== null) {
+    if (e === !1 && fi() === null && !(i === !0 || at(ye).indexOf("1") !== -1)) {
+      xe = !1;
       return;
     }
-    ds(e);
+    Dn(e);
   }
 }
-function Mn() {
-  if (Vs) return;
+const Ca = [2, 3, 4, 7, 8, 9, 10];
+function xa(i) {
+  var t;
+  const e = (t = i == null ? void 0 : i.purpose) == null ? void 0 : t.consents;
+  return !e || !e[1] ? !1 : Ca.some((n) => !!e[n]);
+}
+function gi() {
+  if (ms) return;
   const i = window.__tcfapi;
-  typeof i == "function" && (Vs = !0, i("addEventListener", 2, (e, t) => {
-    var s, n;
-    !t || !e || !G.requireConsent || (e.eventStatus === "tcloaded" || e.eventStatus === "useractioncomplete") && ds(
-      !!((n = (s = e.purpose) == null ? void 0 : s.consents) != null && n[1]) && pe() !== !1
+  typeof i == "function" && (ms = !0, i("addEventListener", 2, (e, t) => {
+    !t || !e || !Q.requireConsent || (e.eventStatus === "tcloaded" || e.eventStatus === "useractioncomplete") && Dn(
+      xa(e) && ve() !== !1
     );
   }));
 }
-function Vo() {
-  if (Hs || typeof window > "u") return;
-  Hs = !0;
+function Ta() {
+  if (gs || typeof window > "u") return;
+  gs = !0;
   const i = () => {
-    G.requireConsent && ls();
+    Q.requireConsent && Rn();
   };
   try {
-    window.addEventListener("CookiebotOnConsentReady", i), window.addEventListener("CookiebotOnAccept", i), window.addEventListener("CookiebotOnDecline", i), window.addEventListener("OneTrustGroupsUpdated", i), window.addEventListener("CookieInformationConsentGiven", i), Mn();
+    window.addEventListener("CookiebotOnConsentReady", i), window.addEventListener("CookiebotOnAccept", i), window.addEventListener("CookiebotOnDecline", i), window.addEventListener("OneTrustGroupsUpdated", i), window.addEventListener("CookieInformationConsentGiven", i), gi();
   } catch {
   }
 }
-const Wo = 1e3;
-function Go() {
+const Ia = 1e3;
+function Aa() {
   if (!(typeof window > "u"))
     try {
-      xt && clearInterval(xt), xt = setInterval(() => {
+      Vt && clearInterval(Vt), Vt = setInterval(() => {
         try {
-          if (G.requireConsent && Mn(), pe() === je) return;
-          G.requireConsent ? ls() : (je = pe(), it());
+          if (Q.requireConsent && gi(), ve() === ze) return;
+          Q.requireConsent ? Rn() : (ze = ve(), yt());
         } catch {
         }
-      }, Wo);
+      }, Ia);
     } catch {
     }
 }
-function Fe() {
-  return Me() ? !1 : !G.requireConsent || $e;
+function We() {
+  return Ve() ? !1 : Q.requireConsent === !1 || xe;
 }
-function Me() {
-  return Je(fe).indexOf("0") !== -1;
+function Ve() {
+  return at(ye).indexOf("0") !== -1;
 }
-function us(i) {
-  $n.push(i);
+function Ln(i) {
+  ci.push(i);
 }
-function ds(i) {
-  const e = i !== $e, t = !i && Vt !== !1;
-  if (Vt = i, $e = i, i)
-    Fn(), Kn();
+function Dn(i) {
+  const e = i !== xe, t = !i && dn !== !1;
+  if (dn = i, xe = i, i)
+    pi(), bi();
   else {
-    wt(fe, 0, On), No(), _t(cs);
+    Nt(ye, 0, ri), ma(), Ut(Pn);
     try {
-      sessionStorage.removeItem(bt);
+      sessionStorage.removeItem($t);
     } catch {
     }
   }
   if (e || t)
-    for (const s of $n)
+    for (const n of ci)
       try {
-        s(i);
+        n(i);
       } catch {
       }
 }
-const Jo = /^[A-Za-z0-9]{4,8}$/;
-function ot(i) {
-  const e = i.toLowerCase().split("."), t = e[e.length - 2] ?? "", s = e[e.length - 1] ?? "", n = e.length >= 3 && t.length <= 3 && s.length === 2 ? 3 : 2;
-  return e.slice(-n).join(".");
+const Pa = /^[A-Za-z0-9]{4,8}$/;
+function vt(i) {
+  const e = i.toLowerCase().split("."), t = e[e.length - 2] ?? "", n = e[e.length - 1] ?? "", s = e.length >= 3 && t.length <= 3 && n.length === 2 ? 3 : 2;
+  return e.slice(-s).join(".");
 }
-function Yo(i = typeof document > "u" ? "" : document.referrer, e = typeof window > "u" ? "" : window.location.hostname) {
+function Oa(i = typeof document > "u" ? "" : document.referrer, e = typeof window > "u" ? "" : window.location.hostname) {
   try {
     if (!i) return {};
     const t = new URL(i);
-    if (ot(t.hostname) !== ot(e)) return {};
-    const s = t.searchParams.get("s");
-    return s && Jo.test(s) ? { s } : {};
+    if (vt(t.hostname) !== vt(e)) return {};
+    const n = t.searchParams.get("s");
+    return n && Pa.test(n) ? { s: n } : {};
   } catch {
     return {};
   }
 }
-function Xo() {
+function Ra() {
   const i = {};
   for (const [e, t] of new URL(
     window.location.href
   ).searchParams.entries())
     i[e] = t;
   return {
-    ...Yo(),
+    ...Oa(),
     ...i,
     landing_page: window.location.origin + window.location.pathname,
     date_visited: (/* @__PURE__ */ new Date()).toISOString(),
     referrer: document.referrer
   };
 }
-function Wt(i) {
-  return Rn.filter((e) => i[e] !== void 0).map((e) => e + "=" + String(i[e])).join("&");
+function hn(i) {
+  return oi.filter((e) => i[e] !== void 0).map((e) => e + "=" + String(i[e])).join("&");
 }
-function at(i) {
+function bt(i) {
   if (!i) return [];
   const e = i.attribution_history;
   if (Array.isArray(e))
     return e.filter(
-      (s) => !!s && typeof s == "object" && !Array.isArray(s)
+      (n) => !!n && typeof n == "object" && !Array.isArray(n)
     );
   const t = {};
-  for (const [s, n] of Object.entries(i))
-    xo.indexOf(s) === -1 && (t[s] = n);
+  for (const [n, s] of Object.entries(i))
+    la.indexOf(n) === -1 && (t[n] = s);
   return Object.keys(t).length > 0 ? [t] : [];
 }
-function Qo(...i) {
+function La(...i) {
   const e = /* @__PURE__ */ new Set(), t = [];
-  for (const s of i)
-    for (const n of s) {
-      const r = String(n.date_visited ?? "") + "|" + Wt(n);
-      e.has(r) || (e.add(r), t.push(n));
+  for (const n of i)
+    for (const s of n) {
+      const r = String(s.date_visited ?? "") + "|" + hn(s);
+      e.has(r) || (e.add(r), t.push(s));
     }
   return t.sort(
-    (s, n) => String(s.date_visited ?? "").localeCompare(String(n.date_visited ?? ""))
+    (n, s) => String(n.date_visited ?? "").localeCompare(String(s.date_visited ?? ""))
   );
 }
-function Js(i) {
-  return i.length <= Ao ? i : [i[0], ...i.slice(-7)];
+function bs(i) {
+  return i.length <= aa ? i : [i[0], ...i.slice(-7)];
 }
-function Bn(i) {
+function mi(i) {
   return typeof i == "string" ? Date.parse(i) : NaN;
 }
-function Zo(i, e) {
-  return i.filter((t) => !(Bn(t.date_visited) < e - xn));
+function Da(i, e) {
+  return i.filter((t) => !(mi(t.date_visited) < e - ii));
 }
-const ea = [
+const ja = [
   ["google", /(^|\.)google\.[a-z.]+$|googlequicksearchbox/],
   ["facebook", /(^|\.)(facebook|fb)\.com$/],
   ["instagram", /(^|\.)instagram\.com$/],
@@ -7084,149 +7062,1027 @@ const ea = [
   ["linkedin", /(^|\.)linkedin\.com$/],
   ["pinterest", /(^|\.)pinterest\.[a-z.]+$/],
   ["yahoo", /(^|\.)yahoo\.com$/]
-], ta = /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
-function qn(i) {
+], $a = /^(mail|accounts|login|pay|payments|tagassistant)\.|\.android\.gm$/;
+function yi(i) {
   const e = typeof i.referrer == "string" ? /^[a-z-]+:\/\/(?:www\.)?([^/:?#]+)/i.exec(i.referrer) : null;
   return e ? e[1].toLowerCase() : "";
 }
-function Ys(i) {
-  const e = qn(i);
-  if (!e || ta.test(e)) return "";
-  const t = ea.filter(([, s]) => s.test(e))[0];
+function ws(i) {
+  const e = yi(i);
+  if (!e || $a.test(e)) return "";
+  const t = ja.filter(([, n]) => n.test(e))[0];
   return t ? t[0] : "";
 }
-function sa(i) {
+function Na(i) {
   if (typeof i.s != "string" || !i.s) return !1;
-  const e = qn(i);
-  return !e || ot(e) !== ot(window.location.hostname);
+  const e = yi(i);
+  return !e || vt(e) !== vt(window.location.hostname);
 }
-function zn(...i) {
+function vi(...i) {
   let e = null;
   for (const t of i) {
-    const s = t == null ? void 0 : t.last_seen_at;
-    typeof s == "string" && (!e || s > e) && (e = s);
+    const n = t == null ? void 0 : t.last_seen_at;
+    typeof n == "string" && (!e || n > e) && (e = n);
   }
   return e;
 }
-function na(i, e, t) {
+function Ua(i, e, t) {
   if (i.length === 0) return [e];
-  const s = i[i.length - 1], n = Wt(e), r = Wt(s);
-  if (n && n !== r || sa(e) && e.s !== s.s)
-    return Js([...i, e]);
-  if (n || !t) return i;
-  const o = Ys(e);
-  return !o || !r && !s.s && o === Ys(s) ? i : Js([...i, e]);
+  const n = i[i.length - 1], s = hn(e), r = hn(n);
+  if (s && s !== r || Na(e) && e.s !== n.s)
+    return bs([...i, e]);
+  if (s || !t) return i;
+  const o = ws(e);
+  return !o || !r && !n.s && o === ws(n) ? i : bs([...i, e]);
 }
-function Gt(i, e) {
+function fn(i, e) {
   if (i.length === 0) return {};
-  const t = i[0], n = { ...i[i.length - 1] }, r = (o, a) => {
-    t[a] !== void 0 && (n[o] = t[a]);
+  const t = i[0], s = { ...i[i.length - 1] }, r = (o, a) => {
+    t[a] !== void 0 && (s[o] = t[a]);
   };
-  return r("first_utm_source", "utm_source"), r("first_utm_medium", "utm_medium"), r("first_utm_campaign", "utm_campaign"), r("first_landing_page", "landing_page"), r("first_referrer", "referrer"), r("first_date_visited", "date_visited"), n.touch_count = i.length, n.attribution_history = i, e && (n.last_seen_at = e), n;
+  return r("first_utm_source", "utm_source"), r("first_utm_medium", "utm_medium"), r("first_utm_campaign", "utm_campaign"), r("first_landing_page", "landing_page"), r("first_referrer", "referrer"), r("first_date_visited", "date_visited"), s.touch_count = i.length, s.attribution_history = i, e && (s.last_seen_at = e), s;
 }
-function Kn() {
-  if (!(typeof window > "u" || !Re) && !Me())
+function bi() {
+  if (!(typeof window > "u" || !Me) && !Ve())
     try {
       window.sessionStorage && sessionStorage.setItem(
-        bt,
-        JSON.stringify(Re)
-      ), Do(Re);
+        $t,
+        JSON.stringify(Me)
+      ), ga(Me);
     } catch {
     }
 }
-function ra(i) {
+function Fa(i) {
   if (!(typeof window > "u")) {
-    G = { ...i, requireConsent: (i == null ? void 0 : i.requireConsent) !== !1 }, X = void 0;
+    Q = { ...i, requireConsent: (i == null ? void 0 : i.requireConsent) !== !1 }, ne = void 0, xe = !1;
     try {
-      const e = window.sessionStorage ? sessionStorage.getItem(bt) : null;
+      const e = window.sessionStorage ? sessionStorage.getItem($t) : null;
       let t = null;
-      if (e) {
-        const l = JSON.parse(e);
-        l && typeof l == "object" && !Array.isArray(l) && (t = l);
-      }
-      const s = Uo(), n = Xo(), r = Date.now(), o = Bn(zn(t, s)), a = !isNaN(o) && r - o > Ln, c = na(
-        Zo(
-          Qo(at(t), at(s)),
+      if (e)
+        try {
+          const l = JSON.parse(e);
+          l && typeof l == "object" && !Array.isArray(l) && (t = l);
+        } catch {
+        }
+      const n = ya(), s = Ra(), r = Date.now(), o = mi(vi(t, n)), a = !isNaN(o) && r - o > ai, c = Ua(
+        Da(
+          La(bt(t), bt(n)),
           r
         ),
-        n,
+        s,
         a
       );
-      Re = Gt(c, n.date_visited), Vt = null, G.requireConsent ? (Vo(), je = null, pe() === null ? $e = !1 : ls()) : ($e = !0, je = pe(), it()), Ho(), Go();
+      Me = fn(c, s.date_visited), dn = null, Q.requireConsent ? (Ta(), ze = null, ve() === null ? xe = !1 : Rn()) : (xe = !0, ze = ve(), yt()), Ea(), Aa();
     } catch {
     }
   }
 }
-function Hn(i) {
+function wi(i) {
   let e = i.trim();
   if (!e) return "";
   const t = e.search(/[?#]/);
   return t >= 0 && (e = e.slice(0, t)), e.startsWith("/") || (e = "/" + e), e.length > 1 && e.endsWith("/") && (e = e.slice(0, -1)), e;
 }
-function ia(i) {
-  return Hn(i).replace(/\./g, "_");
+function Ma(i) {
+  return wi(i).replace(/\./g, "_");
 }
-function Vn() {
+function _i() {
   try {
     if (typeof window > "u" || !window.localStorage) return null;
-    const i = window.localStorage.getItem(So);
+    const i = window.localStorage.getItem(ta);
     if (!i) return null;
     const e = JSON.parse(i), t = Array.isArray(e == null ? void 0 : e.visits) ? e.visits.filter(
       (l) => l && typeof l.page == "string" && typeof l.enteredAt == "number"
-    ) : [], s = t[0], n = t[t.length - 1];
-    if (!s || !n) return null;
+    ) : [], n = t[0], s = t[t.length - 1];
+    if (!n || !s) return null;
     const r = [];
     for (const l of t) {
-      const u = Hn(l.page);
+      const u = wi(l.page);
       u && r.indexOf(u) === -1 && r.push(u);
     }
-    const o = t.reduce((l, u) => l + Ht(u), 0), a = {};
+    const o = t.reduce((l, u) => l + un(u), 0), a = {};
     for (const l of t) {
-      const u = ia(l.page);
-      u && (a[u] = (a[u] ?? 0) + Ht(l));
+      const u = Ma(l.page);
+      u && (a[u] = (a[u] ?? 0) + un(l));
     }
     const c = {};
-    return Object.entries(a).slice(0, Io).forEach(([l, u]) => {
+    return Object.entries(a).slice(0, oa).forEach(([l, u]) => {
       c[l] = Math.round(u / 1e3);
     }), {
       time_per_page: c,
-      visits: t.slice(-To),
+      visits: t.slice(-ra),
       visit_count: t.length,
-      session_count: Oo(t),
+      session_count: ua(t),
       unique_pages: r.length,
       total_time_seconds: Math.round(o / 1e3),
       pages: r.join(","),
-      first_visit_at: new Date(s.enteredAt).toISOString(),
-      last_visit_at: new Date(n.enteredAt).toISOString()
+      first_visit_at: new Date(n.enteredAt).toISOString(),
+      last_visit_at: new Date(s.enteredAt).toISOString()
     };
   } catch {
     return null;
   }
 }
-function oa() {
+function Ba() {
   try {
-    if (!Fe()) return null;
+    if (!We()) return null;
     let i = {};
     if (typeof window < "u" && window.sessionStorage) {
-      const s = sessionStorage.getItem(bt);
-      if (s) {
-        const n = JSON.parse(s);
-        n && typeof n == "object" && (i = n);
+      const n = sessionStorage.getItem($t);
+      if (n) {
+        const s = JSON.parse(n);
+        s && typeof s == "object" && (i = s);
       }
     }
-    Object.keys(i).length === 0 && Re && (i = { ...Re });
-    let e = Vn();
-    G.shareInsightsAcrossSubdomains !== !1 && (e = qo(
+    Object.keys(i).length === 0 && Me && (i = { ...Me });
+    let e = _i();
+    Q.shareInsightsAcrossSubdomains !== !1 && (e = _a(
       e,
-      Bo()
+      wa()
     )), e && (i.enhanced_insights = e);
-    const t = Ro();
+    const t = da();
     return t && (i.device = t), Object.keys(i).length > 0 ? JSON.stringify(i) : null;
   } catch {
     return null;
   }
 }
-const ct = "ei_stay_params", aa = 7 * 24 * 60 * 60 * 1e3, ca = 12 * 60 * 60 * 1e3, la = 60, ua = 864e5, da = [
+const Si = "ei_cart_consent", za = 365 * 24 * 60 * 60 * 1e3, qa = 180 * 24 * 60 * 60 * 1e3, Ka = 1e3;
+let re = null, F = null, nt = [], Je = null, Ze = [], Se, wt = !1;
+const pn = (i) => i.s === "external";
+let _t = !1;
+function ki() {
+  if (_t) return nt;
+  let i;
+  try {
+    if (typeof window > "u" || !window.localStorage)
+      return nt;
+    i = localStorage.getItem(Si);
+  } catch {
+    return nt;
+  }
+  if (!i) return [];
+  try {
+    const e = JSON.parse(i);
+    return Array.isArray(e) ? e.filter(
+      (t) => !!t && typeof t == "object" && typeof t.c == "string" && (t.g === 0 || t.g === 1) && typeof t.at == "number" && (t.s === "popup" || t.s === "checkbox" || t.s === "exit_popup" || t.s === "external")
+    ) : [];
+  } catch {
+    return [];
+  }
+}
+function Ei(i, e) {
+  const t = i.g ? za : qa;
+  return e - i.at <= t;
+}
+function Jt(i) {
+  const e = Date.now(), t = ki().filter(
+    (n) => Ei(n, e) && !(n.c === i.c && pn(n) === pn(i))
+  );
+  t.push(i), nt = t;
+  try {
+    typeof window < "u" && window.localStorage && (localStorage.setItem(Si, JSON.stringify(t)), _t = !1);
+  } catch {
+    _t = !0;
+  }
+}
+function le(i) {
+  if (!re) return null;
+  const e = Date.now();
+  return ki().find(
+    (t) => t.c === re && pn(t) === i && Ei(t, e)
+  ) ?? null;
+}
+function _s(i) {
+  return {
+    granted: i.g === 1,
+    source: i.s,
+    at: new Date(i.at).toISOString(),
+    ...i.t ? { text: i.t } : {},
+    ...i.l ? { locale: i.l } : {}
+  };
+}
+function ft() {
+  wt = w.isGranted();
+  for (const i of [...Ze])
+    try {
+      i();
+    } catch {
+    }
+}
+function Ha() {
+  w.isGranted() !== wt && ft();
+}
+class w {
+  /**
+   * Take the campaign's settings into use. Called by the cart tool once it
+   * has read the campaign.
+   */
+  static configure(e, t) {
+    re = e, F = t && typeof t == "object" ? t : {}, wt = w.isGranted(), Se && (clearInterval(Se), Se = void 0), F.marketing_consent_sufficient === !0 && w.isPrivacyPolicyConfirmed() && typeof window < "u" && (Se = setInterval(Ha, Ka));
+  }
+  /**
+   * Whether the organization has confirmed that its privacy policy covers
+   * cart reminders. False until the campaign has been read.
+   */
+  static isPrivacyPolicyConfirmed() {
+    const e = F == null ? void 0 : F.privacy_policy_confirmed_at;
+    return typeof e == "string" && e.trim() !== "";
+  }
+  /** The campaign leaves the asking to the site. */
+  static isExternal() {
+    return (F == null ? void 0 : F.external) === !0;
+  }
+  static settings() {
+    return F ?? {};
+  }
+  /** The visitor's answer to our own question, when they have given one. */
+  static ownAnswer() {
+    const e = le(!1);
+    return e ? e.g ? "granted" : "denied" : null;
+  }
+  static marketingGranted() {
+    return (F == null ? void 0 : F.marketing_consent_sufficient) !== !0 ? !1 : Gt() !== !0 ? (Je = null, !1) : (Je === null && (Je = Date.now()), !0);
+  }
+  /**
+   * The agreement a cart is captured on, or null when there is none. This
+   * is what goes with every cart upload.
+   */
+  static current() {
+    if (!w.isPrivacyPolicyConfirmed()) return null;
+    if (w.isExternal()) {
+      const t = le(!0);
+      return t != null && t.g ? _s(t) : null;
+    }
+    const e = le(!1);
+    return e ? e.g ? _s(e) : null : w.marketingGranted() ? {
+      granted: !0,
+      source: "marketing",
+      at: new Date(Je ?? Date.now()).toISOString()
+    } : null;
+  }
+  static isGranted() {
+    return w.current() !== null;
+  }
+  /**
+   * Whether what is kept for reminders may go on the device before a cart
+   * is captured (the address from the search box, a reservation read from
+   * the booking engine): the visitor has agreed to cart reminders, or has
+   * accepted marketing storage in the site's consent tool. Unlike
+   * isGranted, marketing counts here whatever the campaign's setting:
+   * this is about storage, not about sending reminders.
+   */
+  static allowsStorage() {
+    return w.isGranted() || Gt() === !0;
+  }
+  /**
+   * Whether the visitor has said no: to our own question, to the site
+   * (external campaigns), or to marketing in the site's consent tool
+   * where that is what the campaign goes by. Not the same as "has not
+   * agreed": a visitor who has not been asked has refused nothing.
+   */
+  static isRefused() {
+    var t;
+    if (w.isExternal())
+      return ((t = le(!0)) == null ? void 0 : t.g) === 0;
+    const e = le(!1);
+    return e ? e.g === 0 : (F == null ? void 0 : F.marketing_consent_sufficient) === !0 && Gt() === !1;
+  }
+  /** Whether the visitor is to be asked our own question now. */
+  static needsAnswer() {
+    return w.isPrivacyPolicyConfirmed() && !w.isExternal() && le(!1) === null && !w.marketingGranted();
+  }
+  /**
+   * Whether our checkbox belongs by the contact fields: for visitors who
+   * have answered our own question, so that they can change the answer.
+   */
+  static showsCheckbox() {
+    return w.isPrivacyPolicyConfirmed() && !w.isExternal() && le(!1) !== null;
+  }
+  /** The visitor said yes to our own question. */
+  static grant(e, t, n) {
+    re && (Jt({
+      c: re,
+      g: 1,
+      s: e,
+      at: Date.now(),
+      ...t ? { t: t.slice(0, 2e3) } : {},
+      ...n ? { l: n } : {}
+    }), ft());
+  }
+  /** The visitor said no to our own question, or took a yes back. */
+  static deny(e) {
+    re && (Jt({ c: re, g: 0, s: e, at: Date.now() }), ft());
+  }
+  /**
+   * The site reports the visitor's answer (sdk.setAbandonedCartConsent).
+   * Only counts for campaigns set to collect consent externally. May be
+   * called before the campaign has been read.
+   */
+  static setExternal(e, t) {
+    const n = re ?? t;
+    n && (Jt({ c: n, g: e ? 1 : 0, s: "external", at: Date.now() }), ft());
+  }
+  /**
+   * The record that takes an agreement back for a cart already captured:
+   * sent once when the visitor's yes is gone again.
+   */
+  static withdrawal() {
+    const e = le(w.isExternal());
+    return {
+      granted: !1,
+      source: w.isExternal() ? "external" : e && !e.g ? e.s : "marketing",
+      at: new Date(e && !e.g ? e.at : Date.now()).toISOString()
+    };
+  }
+  /**
+   * Hear about every answer the visitor gives (also a first "no", which
+   * changes what is shown but not what is captured), and about marketing
+   * consent coming or going. Returns the undo.
+   */
+  static onChange(e) {
+    return Ze.push(e), () => {
+      Ze = Ze.filter((t) => t !== e);
+    };
+  }
+  /** For tests: forget the campaign and what is held in memory. */
+  static reset() {
+    re = null, F = null, nt = [], _t = !1, Je = null, Ze = [], wt = !1, Se && (clearInterval(Se), Se = void 0);
+  }
+}
+let Ne = null;
+const I = class I {
+  constructor(e) {
+    h(this, "options");
+    h(this, "supabaseService");
+    h(this, "prefill", new H());
+    /** Kept while off the page, so a typed value survives a re-render. */
+    h(this, "field");
+    h(this, "observer");
+    h(this, "filledCheckoutField");
+    h(this, "isInitialized", !1);
+    this.options = e, this.supabaseService = new Te(
+      e.supabaseUrl,
+      e.supabaseAnonKey
+    );
+  }
+  async initialize() {
+    return this.isInitialized || (this.isInitialized = !0, typeof window > "u" || typeof MutationObserver > "u") || !await this.isEnabled() || !this.isInitialized || (this.field = this.createField(), this.observer = new MutationObserver(() => this.sync()), this.observer.observe(document.body, { childList: !0, subtree: !0 }), this.sync()), !0;
+  }
+  destroy() {
+    var e, t;
+    (e = this.observer) == null || e.disconnect(), this.observer = void 0, (t = this.field) == null || t.remove(), this.field = void 0, this.filledCheckoutField = void 0, this.prefill.destroy(), this.isInitialized = !1;
+  }
+  /** Whether the options ask for the campaign switch to be checked at all. */
+  static isRequested(e) {
+    var n, s;
+    if (!e.checkoutCampaignId)
+      return !1;
+    const t = (n = e.features) == null ? void 0 : n.searchEmail;
+    return t === void 0 ? ((s = e.features) == null ? void 0 : s.abandonedCart) === !0 : t === !0;
+  }
+  async isEnabled() {
+    var t, n;
+    if (!I.isRequested(this.options))
+      return !1;
+    const e = await this.supabaseService.getCheckoutCampaign(
+      this.options.checkoutCampaignId
+    );
+    return (e == null ? void 0 : e.type) === "bookvisit" && ((n = (t = e.config) == null ? void 0 : t.bookvisit) == null ? void 0 : n.search_email) === !0;
+  }
+  sync() {
+    I.storeHeldEmail(), this.placeField(), this.fillCheckout();
+  }
+  /**
+   * The address from the search box: the stored one, or the one this page
+   * holds while storing is not allowed yet.
+   */
+  static currentEmail() {
+    var t;
+    let e = null;
+    try {
+      e = sessionStorage.getItem(I.STORAGE_KEY);
+    } catch {
+    }
+    return ((t = H.clean(e ?? Ne, null, null)) == null ? void 0 : t.email) ?? null;
+  }
+  /** Write the held address to the device, when the visitor allows it. */
+  static storeHeldEmail() {
+    if (!(!Ne || !w.allowsStorage()))
+      try {
+        sessionStorage.setItem(I.STORAGE_KEY, Ne), Ne = null;
+      } catch (e) {
+        console.warn("Failed to persist search email:", e);
+      }
+  }
+  /** Forget the address, on the device and on the page. */
+  static forgetEmail() {
+    Ne = null;
+    try {
+      sessionStorage.removeItem(I.STORAGE_KEY);
+    } catch {
+    }
+  }
+  /** Right above the row holding the search button. */
+  placeField() {
+    var r;
+    const e = this.field, t = document.getElementById(I.SEARCH_BOX_ID), n = t == null ? void 0 : t.querySelector(I.SEARCH_BUTTON);
+    if (!e || !t || !n)
+      return;
+    let s = n;
+    for (; s.parentElement && s.parentElement !== t; )
+      s = s.parentElement;
+    if (e.parentElement !== t || e.nextElementSibling !== s) {
+      const o = e.querySelector("input"), a = this.storedEmail() ?? "";
+      o && o.value !== a && ((r = H.clean(o.value, null, null)) != null && r.email) && (o.value = a), t.insertBefore(e, s);
+    }
+  }
+  /** Each checkout email field BookVisit renders is filled once. */
+  fillCheckout() {
+    if (!I.CHECKOUT_PATH.test(window.location.pathname))
+      return;
+    const e = document.querySelector(
+      H.EMAIL_FIELD
+    );
+    if (!e || e === this.filledCheckoutField)
+      return;
+    const t = this.storedEmail();
+    t && (this.filledCheckoutField = e, this.prefill.fill({ email: t }));
+  }
+  /**
+   * Not `type="email"`, so neither our checkout prefill nor BookVisit's
+   * form code mistakes it for the checkout email field.
+   */
+  createField() {
+    this.ensureStyle();
+    const e = ln.get("email"), t = document.createElement("label");
+    t.setAttribute(I.FIELD_ATTRIBUTE, ""), t.setAttribute(pt.NO_CAPTURE_ATTRIBUTE, ""), t.className = I.FIELD_CLASS, t.innerHTML = I.ICON;
+    const n = document.createElement("input");
+    return n.type = "text", n.name = "ei-search-email", n.inputMode = "email", n.autocomplete = "email", n.spellcheck = !1, n.setAttribute("autocapitalize", "off"), n.setAttribute("aria-label", e), n.placeholder = e, n.style.cssText = I.INPUT_STYLE, n.value = this.storedEmail() ?? "", n.addEventListener("input", () => this.storeEmail(n.value)), t.appendChild(n), t;
+  }
+  storedEmail() {
+    return I.currentEmail();
+  }
+  /**
+   * Only a complete address is kept; clearing the field forgets it. Kept
+   * on the page, and on the device only when the visitor allows it.
+   */
+  storeEmail(e) {
+    var n;
+    const t = (n = H.clean(e, null, null)) == null ? void 0 : n.email;
+    if (!t) {
+      I.forgetEmail();
+      return;
+    }
+    I.forgetEmail(), Ne = t, I.storeHeldEmail();
+  }
+  ensureStyle() {
+    if (document.getElementById(I.STYLE_ID))
+      return;
+    const e = document.createElement("style");
+    e.id = I.STYLE_ID, e.textContent = I.CSS, document.head.appendChild(e);
+  }
+};
+h(I, "FIELD_ATTRIBUTE", "data-ei-search-email"), h(I, "STORAGE_KEY", "ei_search_email"), h(I, "STYLE_ID", "ei-search-email-style"), h(I, "SEARCH_BOX_ID", "calendarInnerWrapper"), h(I, "SEARCH_BUTTON", '[data-testid="search_button"]'), h(I, "CHECKOUT_PATH", /\/checkout(\/|$)/), /** The guest picker's classes, which BookVisit's stylesheet already has. */
+h(I, "FIELD_CLASS", "sm:w-full bv:flex bv:min-h-[40px] bv:w-full bv:grid-cols-[max-content_1fr] bv:content-center bv:items-center bv:whitespace-nowrap bv:rounded-bv_inputRoundedCorners bv:border-bv_inputBorderWidth bv:border-solid bv:border-bv_formBorderColor bv:bg-bv_formBackground bv:px-[10px] bv:py-[5px] bv:text-left bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:leading-bv_bodyLineHeight bv:text-bv_formColor bv:shadow-bv_inputTextBoxShadow bv:transition-[filter,background] bv:duration-200 bv:bv_small:w-full bv:hover:border-bv_inputBorderWidth! bv:hover:border-bv_inputBorderColor! bv:hover:bg-bv_formBackground! bv:hover:text-bv_formColor! bv:bv_large:mt-[20px]"), h(I, "INPUT_STYLE", [
+  "flex:1 1 auto",
+  "min-width:0",
+  "width:100%",
+  "height:auto",
+  "margin:0",
+  "padding:0 0 0 8px",
+  "border:0",
+  "border-radius:0",
+  "background:transparent",
+  "box-shadow:none",
+  "outline:none",
+  "color:inherit",
+  "font:inherit"
+].join(";")), h(I, "CSS", `[${I.FIELD_ATTRIBUTE}]{cursor:text}[${I.FIELD_ATTRIBUTE}]:focus-within{outline:2px solid currentColor;outline-offset:-2px}[${I.FIELD_ATTRIBUTE}] input::placeholder{color:inherit;opacity:0.7}`), /** Font Awesome's regular envelope, like the guest picker's user icon. */
+h(I, "ICON", '<svg data-prefix="far" data-icon="envelope" class="svg-inline--fa fa-envelope bv:text-[18px] bv:opacity-60" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M64 112c-8.8 0-16 7.2-16 16l0 22.1L220.5 291.7c20.7 17 50.4 17 71.1 0L464 150.1l0-22.1c0-8.8-7.2-16-16-16L64 112zM48 212.2L48 384c0 8.8 7.2 16 16 16l384 0c8.8 0 16-7.2 16-16l0-171.8L322 328.8c-38.4 31.5-93.7 31.5-132 0L48 212.2zM0 128C0 92.7 28.7 64 64 64l384 0c35.3 0 64 28.7 64 64l0 256c0 35.3-28.7 64-64 64L64 448c-35.3 0-64-28.7-64-64L0 128z"></path></svg>');
+let ee = I;
+const Ss = {
+  en: {
+    title: "Want a reminder if you get interrupted?",
+    body: "If you don't get to finish, we can send you an email or text message with a link straight back to where you left off, so you don't have to start over. We only use the contact details you enter here for that, and you can say no at any time.",
+    accept: "Yes, remind me",
+    decline: "No thanks",
+    checkbox: "Send me a reminder with a link back here if I don't finish",
+    privacy_label: "Privacy policy",
+    exit_title: "Leaving already? We can save your cart",
+    exit_body: "Enter your email address and we'll send you a reminder with a link straight back to your cart, so you can finish when it suits you. We only use the address for this, and you can unsubscribe in the reminder.",
+    exit_email: "Email address",
+    exit_accept: "Yes, send me a reminder",
+    exit_decline: "No thanks",
+    exit_invalid: "Enter a valid email address",
+    exit_done: "Thanks! We'll send you a link if you don't finish."
+  },
+  nb: {
+    title: "Vil du ha en påminnelse hvis du blir avbrutt?",
+    body: "Hvis du ikke rekker å fullføre, kan vi sende deg en e-post eller SMS med lenke rett tilbake dit du slapp, så du slipper å begynne på nytt. Vi bruker kontaktinformasjonen du oppgir her kun til dette, og du kan når som helst si nei.",
+    accept: "Ja takk, send påminnelse",
+    decline: "Nei takk",
+    checkbox: "Send meg en påminnelse med lenke tilbake hit hvis jeg ikke fullfører",
+    privacy_label: "Personvernerklæring",
+    exit_title: "På vei ut? Vi kan ta vare på handlekurven din",
+    exit_body: "Skriv inn e-postadressen din, så sender vi deg en påminnelse med lenke rett tilbake til handlekurven, slik at du kan fullføre når det passer. Vi bruker adressen kun til dette, og du kan melde deg av i påminnelsen.",
+    exit_email: "E-postadresse",
+    exit_accept: "Ja takk, send påminnelse",
+    exit_decline: "Nei takk",
+    exit_invalid: "Skriv inn en gyldig e-postadresse",
+    exit_done: "Takk! Vi sender deg en lenke hvis du ikke fullfører."
+  },
+  sv: {
+    title: "Vill du ha en påminnelse om du blir avbruten?",
+    body: "Om du inte hinner slutföra kan vi skicka ett mejl eller sms med en länk direkt tillbaka dit du var, så att du slipper börja om. Vi använder kontaktuppgifterna du anger här enbart till detta, och du kan när som helst säga nej.",
+    accept: "Ja tack, skicka påminnelse",
+    decline: "Nej tack",
+    checkbox: "Skicka en påminnelse med en länk tillbaka hit om jag inte slutför",
+    privacy_label: "Integritetspolicy",
+    exit_title: "På väg härifrån? Vi kan spara din varukorg",
+    exit_body: "Ange din e-postadress så skickar vi en påminnelse med en länk direkt tillbaka till varukorgen, så att du kan slutföra när det passar. Vi använder adressen enbart till detta, och du kan avregistrera dig i påminnelsen.",
+    exit_email: "E-postadress",
+    exit_accept: "Ja tack, skicka påminnelse",
+    exit_decline: "Nej tack",
+    exit_invalid: "Ange en giltig e-postadress",
+    exit_done: "Tack! Vi skickar en länk om du inte slutför."
+  },
+  da: {
+    title: "Vil du have en påmindelse, hvis du bliver afbrudt?",
+    body: "Hvis du ikke når at blive færdig, kan vi sende dig en e-mail eller sms med et link direkte tilbage til, hvor du slap, så du ikke skal begynde forfra. Vi bruger kun de kontaktoplysninger, du angiver her, til dette, og du kan til enhver tid sige nej.",
+    accept: "Ja tak, send påmindelse",
+    decline: "Nej tak",
+    checkbox: "Send mig en påmindelse med et link tilbage hertil, hvis jeg ikke bliver færdig",
+    privacy_label: "Privatlivspolitik",
+    exit_title: "På vej væk? Vi kan gemme din kurv",
+    exit_body: "Skriv din e-mailadresse, så sender vi dig en påmindelse med et link direkte tilbage til kurven, så du kan gøre den færdig, når det passer dig. Vi bruger kun adressen til dette, og du kan afmelde dig i påmindelsen.",
+    exit_email: "E-mailadresse",
+    exit_accept: "Ja tak, send påmindelse",
+    exit_decline: "Nej tak",
+    exit_invalid: "Skriv en gyldig e-mailadresse",
+    exit_done: "Tak! Vi sender dig et link, hvis du ikke bliver færdig."
+  },
+  de: {
+    title: "Möchten Sie eine Erinnerung, falls Sie unterbrochen werden?",
+    body: "Wenn Sie nicht fertig werden, können wir Ihnen eine E-Mail oder SMS mit einem Link direkt zurück an die Stelle senden, an der Sie aufgehört haben, damit Sie nicht von vorn beginnen müssen. Wir verwenden die hier angegebenen Kontaktdaten nur dafür, und Sie können jederzeit Nein sagen.",
+    accept: "Ja, bitte erinnern",
+    decline: "Nein danke",
+    checkbox: "Senden Sie mir eine Erinnerung mit einem Link hierher zurück, falls ich nicht fertig werde",
+    privacy_label: "Datenschutzerklärung",
+    exit_title: "Schon auf dem Sprung? Wir merken uns Ihren Warenkorb",
+    exit_body: "Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen eine Erinnerung mit einem Link direkt zurück zu Ihrem Warenkorb, damit Sie abschließen können, wann es Ihnen passt. Wir verwenden die Adresse nur dafür, und Sie können sich in der Erinnerung abmelden.",
+    exit_email: "E-Mail-Adresse",
+    exit_accept: "Ja, bitte erinnern",
+    exit_decline: "Nein danke",
+    exit_invalid: "Bitte geben Sie eine gültige E-Mail-Adresse ein",
+    exit_done: "Danke! Wir senden Ihnen einen Link, falls Sie nicht abschließen."
+  },
+  es: {
+    title: "¿Quieres un recordatorio si te interrumpen?",
+    body: "Si no llegas a terminar, podemos enviarte un correo electrónico o un SMS con un enlace directo al punto donde lo dejaste, para que no tengas que empezar de nuevo. Solo usamos para esto los datos de contacto que indiques aquí, y puedes decir que no en cualquier momento.",
+    accept: "Sí, quiero el recordatorio",
+    decline: "No, gracias",
+    checkbox: "Quiero recibir un recordatorio con un enlace para volver aquí si no termino",
+    privacy_label: "Política de privacidad",
+    exit_title: "¿Ya te vas? Podemos guardar tu carrito",
+    exit_body: "Escribe tu correo electrónico y te enviaremos un recordatorio con un enlace directo a tu carrito, para que termines cuando te venga bien. Solo usamos la dirección para esto, y puedes darte de baja en el recordatorio.",
+    exit_email: "Correo electrónico",
+    exit_accept: "Sí, quiero el recordatorio",
+    exit_decline: "No, gracias",
+    exit_invalid: "Escribe un correo electrónico válido",
+    exit_done: "¡Gracias! Te enviaremos un enlace si no terminas."
+  },
+  it: {
+    title: "Vuoi un promemoria se vieni interrotto?",
+    body: "Se non riesci a completare, possiamo inviarti un'e-mail o un SMS con un link per tornare direttamente al punto in cui eri rimasto, così non devi ricominciare da capo. Usiamo i dati di contatto che inserisci qui solo per questo, e puoi dire di no in qualsiasi momento.",
+    accept: "Sì, inviami un promemoria",
+    decline: "No, grazie",
+    checkbox: "Inviami un promemoria con un link per tornare qui se non completo",
+    privacy_label: "Informativa sulla privacy",
+    exit_title: "Stai già andando via? Possiamo salvare il tuo carrello",
+    exit_body: "Inserisci il tuo indirizzo e-mail e ti invieremo un promemoria con un link per tornare direttamente al carrello, così puoi completare quando ti è comodo. Usiamo l'indirizzo solo per questo, e puoi disiscriverti dal promemoria.",
+    exit_email: "Indirizzo e-mail",
+    exit_accept: "Sì, inviami un promemoria",
+    exit_decline: "No, grazie",
+    exit_invalid: "Inserisci un indirizzo e-mail valido",
+    exit_done: "Grazie! Ti invieremo un link se non completi."
+  }
+}, Wa = { no: "nb", nn: "nb" }, ks = [
+  "title",
+  "body",
+  "accept",
+  "decline",
+  "checkbox",
+  "privacy_label",
+  "exit_title",
+  "exit_body",
+  "exit_email",
+  "exit_accept",
+  "exit_decline",
+  "exit_invalid",
+  "exit_done"
+];
+function gn(i) {
+  var s;
+  const e = ((s = i == null ? void 0 : i.popup) == null ? void 0 : s.texts) ?? {}, t = typeof document < "u" ? (document.documentElement.lang || "").split("-")[0].toLowerCase() : "", n = (r) => {
+    const o = e[r], a = {};
+    if (!o || typeof o != "object") return a;
+    for (const c of ks) {
+      const l = o[c];
+      typeof l == "string" && l.trim() && (a[c] = l.trim());
+    }
+    return a;
+  };
+  for (const r of [t, jt.getUserLocale()]) {
+    if (!r) continue;
+    const o = Wa[r] ?? r, a = n(o), c = Ss[o];
+    if (c) return { locale: o, texts: { ...c, ...a } };
+    if (ks.every((l) => a[l]))
+      return { locale: o, texts: a };
+  }
+  return {
+    locale: "en",
+    texts: { ...Ss.en, ...n("en") }
+  };
+}
+function Ci(i, e = !1) {
+  if (typeof i != "string" || !i.trim()) return null;
+  try {
+    const t = new URL(i.trim());
+    if (t.protocol === "https:" || t.protocol === "http:" && !e) return t.href;
+  } catch {
+  }
+  return null;
+}
+function jn(i, e) {
+  var s;
+  const t = Ci((s = i == null ? void 0 : i.popup) == null ? void 0 : s.privacy_url);
+  if (!t) return null;
+  const n = document.createElement("a");
+  return n.href = t, n.target = "_blank", n.rel = "noopener noreferrer", n.textContent = e, n.style.cssText = "color:inherit;text-decoration:underline", n;
+}
+function Va(i) {
+  return `${i.title}
+${i.body}
+[${i.accept}]`;
+}
+const xt = class xt {
+  constructor() {
+    h(this, "root");
+    h(this, "previousFocus");
+    h(this, "onKeyDown");
+  }
+  isVisible() {
+    var e;
+    return !!((e = this.root) != null && e.isConnected);
+  }
+  show(e) {
+    var A;
+    if (typeof document > "u" || this.isVisible())
+      return;
+    const { config: t, resolved: n, onAccept: s, onDecline: r } = e, { texts: o } = n, a = ((A = t == null ? void 0 : t.popup) == null ? void 0 : A.style) ?? {}, c = a.position !== "bottom", l = typeof a.radius == "number" && a.radius >= 0 && a.radius <= 40 ? a.radius : 12, u = document.createElement("div");
+    u.setAttribute("data-ei-cart-consent-popup", ""), u.setAttribute("lang", n.locale), u.style.cssText = [
+      "position:fixed",
+      `z-index:${xt.Z_INDEX}`,
+      "box-sizing:border-box",
+      "display:flex",
+      "justify-content:center",
+      c ? "inset:0;align-items:center;padding:16px;background:rgba(0,0,0,0.45)" : "left:0;right:0;bottom:0;align-items:flex-end;padding:12px;pointer-events:none"
+    ].join(";");
+    const d = document.createElement("div");
+    d.setAttribute("role", "dialog"), d.setAttribute("aria-modal", c ? "true" : "false"), d.setAttribute("aria-labelledby", "ei-cart-consent-title"), d.setAttribute("aria-describedby", "ei-cart-consent-body"), d.tabIndex = -1, d.style.cssText = [
+      "box-sizing:border-box",
+      "width:100%",
+      "max-width:440px",
+      "max-height:calc(100vh - 32px)",
+      "overflow:auto",
+      "padding:24px",
+      `border-radius:${l}px`,
+      "background:#ffffff",
+      "color:#1a1a1a",
+      "box-shadow:0 10px 40px rgba(0,0,0,0.25)",
+      "font-family:inherit",
+      "font-size:15px",
+      "line-height:1.5",
+      "text-align:left",
+      "pointer-events:auto",
+      "outline:none"
+    ].join(";"), a.background && (d.style.background = a.background), a.text && (d.style.color = a.text);
+    const f = Ci(a.image_url, !0);
+    if (f) {
+      const b = document.createElement("img");
+      b.src = f, b.alt = "", b.style.cssText = "display:block;max-width:100%;max-height:120px;margin:0 0 16px;border-radius:6px", d.appendChild(b);
+    }
+    const p = document.createElement("h2");
+    p.id = "ei-cart-consent-title", p.textContent = o.title, p.style.cssText = "margin:0 0 8px;font-size:19px;line-height:1.3;font-weight:600;color:inherit";
+    const g = document.createElement("p");
+    g.id = "ei-cart-consent-body", g.textContent = o.body, g.style.cssText = "margin:0;color:inherit", d.append(p, g);
+    const v = jn(t, o.privacy_label);
+    if (v) {
+      const b = document.createElement("p");
+      b.style.cssText = "margin:8px 0 0;font-size:14px", b.appendChild(v), d.appendChild(b);
+    }
+    const m = document.createElement("div");
+    m.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;margin-top:20px";
+    const S = [
+      "flex:1 1 150px",
+      "min-height:44px",
+      "padding:10px 16px",
+      "box-sizing:border-box",
+      `border-radius:${Math.min(l, 22)}px`,
+      "font:inherit",
+      "font-weight:600",
+      "cursor:pointer"
+    ].join(";"), k = document.createElement("button");
+    k.type = "button", k.setAttribute("data-ei-cart-consent-accept", ""), k.textContent = o.accept, k.style.cssText = `${S};border:2px solid #1a1a1a;background:#1a1a1a;color:#ffffff`, a.button_background && (k.style.background = a.button_background, k.style.borderColor = a.button_background), a.button_text && (k.style.color = a.button_text);
+    const y = document.createElement("button");
+    y.type = "button", y.setAttribute("data-ei-cart-consent-decline", ""), y.textContent = o.decline, y.style.cssText = `${S};border:2px solid currentColor;background:transparent;color:inherit`;
+    const _ = (b) => {
+      this.hide(), b();
+    };
+    if (k.addEventListener("click", () => _(s)), y.addEventListener("click", () => _(r)), m.append(y, k), d.appendChild(m), u.appendChild(d), this.onKeyDown = (b) => {
+      if (b.key === "Escape") {
+        b.stopPropagation(), _(r);
+        return;
+      }
+      if (b.key !== "Tab" || !c) return;
+      const x = Array.from(
+        d.querySelectorAll("a[href], button")
+      );
+      if (!x.length) return;
+      const E = x[0], U = x[x.length - 1], z = document.activeElement;
+      b.shiftKey && (z === E || z === d) ? (b.preventDefault(), U.focus()) : !b.shiftKey && z === U && (b.preventDefault(), E.focus());
+    }, u.addEventListener("keydown", this.onKeyDown), this.previousFocus = document.activeElement, document.body.appendChild(u), this.root = u, c)
+      try {
+        d.focus({ preventScroll: !0 });
+      } catch {
+      }
+  }
+  hide() {
+    const e = this.root;
+    if (!e) return;
+    this.root = void 0, this.onKeyDown && e.removeEventListener("keydown", this.onKeyDown);
+    const t = e.contains(document.activeElement);
+    if (e.remove(), t && this.previousFocus instanceof HTMLElement)
+      try {
+        this.previousFocus.focus({ preventScroll: !0 });
+      } catch {
+      }
+    this.previousFocus = void 0;
+  }
+};
+h(xt, "Z_INDEX", "2147483645");
+let mn = xt;
+function Ga(i) {
+  const { config: e, resolved: t, checked: n, onChange: s } = i, r = document.createElement("div");
+  r.setAttribute("data-ei-cart-consent-checkbox", ""), r.setAttribute("data-ei-no-capture", ""), r.setAttribute("lang", t.locale), r.style.cssText = "display:flex;align-items:flex-start;gap:10px;margin:12px 0 0;font:inherit;font-size:14px;line-height:1.4;color:inherit;text-align:left";
+  const o = document.createElement("input");
+  o.type = "checkbox", o.id = "ei-cart-consent", o.name = "ei-cart-consent", o.checked = n, o.style.cssText = "flex:0 0 auto;width:18px;height:18px;margin:1px 0 0;cursor:pointer;appearance:auto;-webkit-appearance:checkbox", o.addEventListener("change", () => s(o.checked));
+  const a = document.createElement("span"), c = document.createElement("label");
+  c.htmlFor = o.id, c.textContent = t.texts.checkbox, c.style.cssText = "cursor:pointer", a.appendChild(c);
+  const l = jn(e, t.texts.privacy_label);
+  return l && a.append(" ", l), r.append(o, a), r;
+}
+function Ja(i) {
+  return `${i.exit_title}
+${i.exit_body}
+[${i.exit_accept}]`;
+}
+const Ya = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, Tt = class Tt {
+  constructor() {
+    h(this, "root");
+    h(this, "previousFocus");
+    h(this, "doneTimer");
+  }
+  isVisible() {
+    var e;
+    return !!((e = this.root) != null && e.isConnected);
+  }
+  show(e) {
+    var A;
+    if (typeof document > "u" || this.isVisible())
+      return;
+    const { config: t, resolved: n, onSubmit: s, onDecline: r } = e, { texts: o } = n, a = ((A = t == null ? void 0 : t.popup) == null ? void 0 : A.style) ?? {}, c = typeof a.radius == "number" && a.radius >= 0 && a.radius <= 40 ? a.radius : 12, l = document.createElement("div");
+    l.setAttribute("data-ei-cart-exit-popup", ""), l.setAttribute("data-ei-no-capture", ""), l.setAttribute("lang", n.locale), l.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      `z-index:${Tt.Z_INDEX}`,
+      "box-sizing:border-box",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "padding:16px",
+      "background:rgba(0,0,0,0.45)"
+    ].join(";");
+    const u = document.createElement("form");
+    u.noValidate = !0, u.setAttribute("role", "dialog"), u.setAttribute("aria-modal", "true"), u.setAttribute("aria-labelledby", "ei-cart-exit-title"), u.setAttribute("aria-describedby", "ei-cart-exit-body"), u.style.cssText = [
+      "box-sizing:border-box",
+      "width:100%",
+      "max-width:440px",
+      "max-height:calc(100vh - 32px)",
+      "overflow:auto",
+      "margin:0",
+      "padding:24px",
+      `border-radius:${c}px`,
+      "background:#ffffff",
+      "color:#1a1a1a",
+      "box-shadow:0 10px 40px rgba(0,0,0,0.25)",
+      "font-family:inherit",
+      "font-size:15px",
+      "line-height:1.5",
+      "text-align:left"
+    ].join(";"), a.background && (u.style.background = a.background), a.text && (u.style.color = a.text);
+    const d = document.createElement("h2");
+    d.id = "ei-cart-exit-title", d.textContent = o.exit_title, d.style.cssText = "margin:0 0 8px;font-size:19px;line-height:1.3;font-weight:600;color:inherit";
+    const f = document.createElement("p");
+    f.id = "ei-cart-exit-body", f.textContent = o.exit_body, f.style.cssText = "margin:0;color:inherit";
+    const p = document.createElement("label");
+    p.htmlFor = "ei-cart-exit-email", p.textContent = o.exit_email, p.style.cssText = "display:block;margin:16px 0 6px;font-size:14px;font-weight:600";
+    const g = document.createElement("input");
+    g.id = "ei-cart-exit-email", g.name = "ei-cart-exit-email", g.type = "text", g.inputMode = "email", g.autocomplete = "email", g.spellcheck = !1, g.setAttribute("autocapitalize", "off"), g.setAttribute("aria-describedby", "ei-cart-exit-error"), g.style.cssText = [
+      "box-sizing:border-box",
+      "display:block",
+      "width:100%",
+      "min-height:44px",
+      "padding:10px 12px",
+      "border:1px solid #767676",
+      `border-radius:${Math.min(c, 10)}px`,
+      "background:#ffffff",
+      "color:#1a1a1a",
+      "font:inherit",
+      "font-size:16px"
+    ].join(";");
+    const v = document.createElement("p");
+    v.id = "ei-cart-exit-error", v.setAttribute("role", "alert"), v.style.cssText = "margin:6px 0 0;min-height:1.4em;font-size:14px;color:#b3261e", u.append(d, f, p, g, v);
+    const m = jn(t, o.privacy_label);
+    if (m) {
+      const b = document.createElement("p");
+      b.style.cssText = "margin:4px 0 0;font-size:14px", b.appendChild(m), u.appendChild(b);
+    }
+    const S = document.createElement("div");
+    S.style.cssText = "display:flex;flex-wrap:wrap;gap:10px;margin-top:16px";
+    const k = [
+      "flex:1 1 150px",
+      "min-height:44px",
+      "padding:10px 16px",
+      "box-sizing:border-box",
+      `border-radius:${Math.min(c, 22)}px`,
+      "font:inherit",
+      "font-weight:600",
+      "cursor:pointer"
+    ].join(";"), y = document.createElement("button");
+    y.type = "button", y.setAttribute("data-ei-cart-exit-decline", ""), y.textContent = o.exit_decline, y.style.cssText = `${k};border:2px solid currentColor;background:transparent;color:inherit`;
+    const _ = document.createElement("button");
+    _.type = "submit", _.setAttribute("data-ei-cart-exit-accept", ""), _.textContent = o.exit_accept, _.style.cssText = `${k};border:2px solid #1a1a1a;background:#1a1a1a;color:#ffffff`, a.button_background && (_.style.background = a.button_background, _.style.borderColor = a.button_background), a.button_text && (_.style.color = a.button_text), S.append(y, _), u.appendChild(S), l.appendChild(u), y.addEventListener("click", () => {
+      this.hide(), r();
+    }), u.addEventListener("submit", (b) => {
+      b.preventDefault();
+      const x = g.value.trim();
+      if (!Ya.test(x)) {
+        v.textContent = o.exit_invalid, g.setAttribute("aria-invalid", "true"), g.focus();
+        return;
+      }
+      s(x), u.replaceChildren();
+      const E = document.createElement("p");
+      E.setAttribute("role", "status"), E.textContent = o.exit_done, E.style.cssText = "margin:0;font-size:16px;font-weight:600", u.appendChild(E), this.doneTimer = setTimeout(() => this.hide(), 2500);
+    }), l.addEventListener("keydown", (b) => {
+      if (b.key === "Escape") {
+        b.stopPropagation();
+        const Ae = !u.contains(g);
+        this.hide(), Ae || r();
+        return;
+      }
+      if (b.key !== "Tab") return;
+      const x = Array.from(
+        u.querySelectorAll("a[href], button, input")
+      );
+      if (!x.length) return;
+      const E = x[0], U = x[x.length - 1], z = document.activeElement;
+      b.shiftKey && z === E ? (b.preventDefault(), U.focus()) : !b.shiftKey && z === U && (b.preventDefault(), E.focus());
+    }), this.previousFocus = document.activeElement, document.body.appendChild(l), this.root = l;
+    try {
+      g.focus({ preventScroll: !0 });
+    } catch {
+    }
+  }
+  hide() {
+    this.doneTimer && (clearTimeout(this.doneTimer), this.doneTimer = void 0);
+    const e = this.root;
+    if (!e) return;
+    this.root = void 0;
+    const t = e.contains(document.activeElement);
+    if (e.remove(), t && this.previousFocus instanceof HTMLElement)
+      try {
+        this.previousFocus.focus({ preventScroll: !0 });
+      } catch {
+      }
+    this.previousFocus = void 0;
+  }
+};
+h(Tt, "Z_INDEX", "2147483645");
+let yn = Tt;
+const Es = "ei_cart_exit_asked", Cs = "ei_cart_exit_declined", Xa = 180 * 24 * 60 * 60 * 1e3, Qa = 1e4, Za = 1500, ec = 5e3, tc = 400;
+class nc {
+  constructor(e) {
+    h(this, "popup", new yn());
+    h(this, "started", !1);
+    h(this, "leaveWarning", !1);
+    h(this, "knownCart", !1);
+    h(this, "lastInteraction", 0);
+    h(this, "lastCartCheck", 0);
+    h(this, "cartCheckTimer");
+    h(this, "stayTimer");
+    h(this, "askedHere", !1);
+    h(this, "onMouseOut", (e) => {
+      e.relatedTarget || e.clientY > 0 || !this.mayAsk() || this.host.hasCart().then((t) => {
+        this.knownCart = t, t && this.ask();
+      }).catch(() => {
+      });
+    });
+    h(this, "onInteraction", () => {
+      this.lastInteraction = Date.now(), !(this.cartCheckTimer || Date.now() - this.lastCartCheck < ec) && (this.cartCheckTimer = setTimeout(() => {
+        this.cartCheckTimer = void 0, this.checkCart();
+      }, Za));
+    });
+    h(this, "onKeyDown", (e) => {
+      e.key === "Enter" && this.onInteraction();
+    });
+    h(this, "onBeforeUnload", (e) => {
+      !this.knownCart || !this.mayAsk() || Date.now() - this.lastInteraction < Qa || (e.preventDefault(), e.returnValue = "", this.stayTimer && clearTimeout(this.stayTimer), this.stayTimer = setTimeout(() => {
+        this.stayTimer = void 0, this.mayAsk() && this.ask();
+      }, tc));
+    });
+    this.host = e;
+  }
+  start() {
+    const e = w.settings().exit_intent;
+    this.started || typeof window > "u" || (e == null ? void 0 : e.enabled) !== !0 || w.isExternal() || !w.isPrivacyPolicyConfirmed() || this.hasAsked() || this.hasDeclined() || (this.started = !0, this.leaveWarning = e.leave_warning !== !1, document.addEventListener("mouseout", this.onMouseOut), document.addEventListener("click", this.onInteraction, !0), document.addEventListener("submit", this.onInteraction, !0), document.addEventListener("keydown", this.onKeyDown, !0), this.leaveWarning && window.addEventListener("beforeunload", this.onBeforeUnload), this.checkCart());
+  }
+  stop() {
+    if (!this.started) {
+      this.popup.hide();
+      return;
+    }
+    this.started = !1, document.removeEventListener("mouseout", this.onMouseOut), document.removeEventListener("click", this.onInteraction, !0), document.removeEventListener("submit", this.onInteraction, !0), document.removeEventListener("keydown", this.onKeyDown, !0), window.removeEventListener("beforeunload", this.onBeforeUnload), this.cartCheckTimer && clearTimeout(this.cartCheckTimer), this.stayTimer && clearTimeout(this.stayTimer), this.cartCheckTimer = void 0, this.stayTimer = void 0, this.popup.hide();
+  }
+  /** Whether the visitor may be asked now, cart aside. */
+  mayAsk() {
+    return this.started && !this.askedHere && !this.popup.isVisible() && // The consent question comes first and is not talked over
+    !document.querySelector("[data-ei-cart-consent-popup]") && w.ownAnswer() !== "denied" && !this.host.hasContact() && !this.hasAsked() && !this.hasDeclined();
+  }
+  checkCart() {
+    !this.started || this.askedHere || (this.lastCartCheck = Date.now(), this.host.hasCart().then((e) => {
+      this.knownCart = e;
+    }).catch(() => {
+    }));
+  }
+  ask() {
+    if (!this.mayAsk()) return;
+    this.askedHere = !0, this.rememberAsked(), window.removeEventListener("beforeunload", this.onBeforeUnload);
+    const e = w.settings(), t = gn(e);
+    this.host.track("ei_cart_exit_shown"), this.popup.show({
+      config: e,
+      resolved: t,
+      onSubmit: (n) => {
+        this.host.track("ei_cart_exit_granted"), this.host.submit(
+          n,
+          Ja(t.texts),
+          t.locale
+        );
+      },
+      onDecline: () => {
+        this.host.track("ei_cart_exit_declined"), this.rememberDeclined();
+      }
+    });
+  }
+  hasAsked() {
+    try {
+      return sessionStorage.getItem(Es) === "1";
+    } catch {
+      return this.askedHere;
+    }
+  }
+  rememberAsked() {
+    try {
+      sessionStorage.setItem(Es, "1");
+    } catch {
+    }
+  }
+  hasDeclined() {
+    try {
+      const e = Number(localStorage.getItem(Cs));
+      return e > 0 && Date.now() - e <= Xa;
+    } catch {
+      return !1;
+    }
+  }
+  rememberDeclined() {
+    try {
+      localStorage.setItem(Cs, String(Date.now()));
+    } catch {
+    }
+  }
+}
+const St = "ei_stay_params", sc = 7 * 24 * 60 * 60 * 1e3, ic = 12 * 60 * 60 * 1e3, rc = 60, oc = 864e5, ac = [
   ["from", "to", "MDY"],
   // Elina listing pages: US order
   ["start", "end", "DMY"],
@@ -7237,320 +8093,372 @@ const ct = "ei_stay_params", aa = 7 * 24 * 60 * 60 * 1e3, ca = 12 * 60 * 60 * 1e
   ["fromDate", "toDate", "DMY"],
   ["startDate", "endDate", "DMY"]
 ];
-let lt = !0, he = null, Xs = !1, Qs = !1;
-const Zs = (i) => i < 10 ? "0" + i : String(i);
-function tt(i, e, t) {
+let kt = !0, me = null, xs = !1, Ts = !1;
+const Is = (i) => i < 10 ? "0" + i : String(i);
+function ht(i, e, t) {
   if (i < 2e3 || i > 2100 || e < 1 || e > 12 || t < 1 || t > 31) return null;
-  const s = new Date(Date.UTC(i, e - 1, t));
-  return s.getUTCMonth() !== e - 1 || s.getUTCDate() !== t ? null : `${i}-${Zs(e)}-${Zs(t)}`;
+  const n = new Date(Date.UTC(i, e - 1, t));
+  return n.getUTCMonth() !== e - 1 || n.getUTCDate() !== t ? null : `${i}-${Is(e)}-${Is(t)}`;
 }
-function en(i, e) {
+function As(i, e) {
   const t = i.trim();
-  let s = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(t);
-  if (s) {
-    const h = tt(+s[1], +s[2], +s[3]);
-    return h ? [h] : [];
+  let n = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(t);
+  if (n) {
+    const f = ht(+n[1], +n[2], +n[3]);
+    return f ? [f] : [];
   }
-  if (s = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t), !s) return [];
-  const n = +s[1], r = +s[2], o = +s[3];
-  if (t.charAt(s[1].length) === ".") {
-    const h = tt(o, r, n);
-    return h ? [h] : [];
+  if (n = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(t), !n) return [];
+  const s = +n[1], r = +n[2], o = +n[3];
+  if (t.charAt(n[1].length) === ".") {
+    const f = ht(o, r, s);
+    return f ? [f] : [];
   }
-  const c = tt(o, r, n), l = tt(o, n, r), u = [], d = e === "DMY" ? [c, l] : [l, c];
-  for (const h of d)
-    h && u.indexOf(h) === -1 && u.push(h);
+  const c = ht(o, r, s), l = ht(o, s, r), u = [], d = e === "DMY" ? [c, l] : [l, c];
+  for (const f of d)
+    f && u.indexOf(f) === -1 && u.push(f);
   return u;
 }
-function Wn(i, e) {
-  const [t, s, n] = i.split("-").map(Number), [r, o, a] = e.split("-").map(Number);
+function xi(i, e) {
+  const [t, n, s] = i.split("-").map(Number), [r, o, a] = e.split("-").map(Number);
   return Math.round(
-    (Date.UTC(r, o - 1, a) - Date.UTC(t, s - 1, n)) / ua
+    (Date.UTC(r, o - 1, a) - Date.UTC(t, n - 1, s)) / oc
   );
 }
-const Gn = (i, e) => {
-  const t = Wn(i, e);
-  return t >= 1 && t <= la;
-}, Ot = (i) => {
+const Ti = (i, e) => {
+  const t = xi(i, e);
+  return t >= 1 && t <= rc;
+}, Yt = (i) => {
   if (i == null) return;
   const e = Number(i.trim());
   return Number.isInteger(e) && e >= 0 && e <= 99 ? e : void 0;
 };
-function ha(i) {
+function cc(i) {
   let e;
   try {
     e = new URL(i);
   } catch {
     return null;
   }
-  const t = e.searchParams, s = [];
-  for (const [l, u, d] of da) {
-    const h = t.get(l), f = t.get(u);
-    if (!h || !f) continue;
-    const g = en(h, d), y = en(f, d), m = [];
-    for (const b of g)
-      for (const C of y)
-        Gn(b, C) && m.push({ checkin: b, checkout: C });
-    m.length > 0 && s.push(m);
+  const t = e.searchParams, n = [];
+  for (const [l, u, d] of ac) {
+    const f = t.get(l), p = t.get(u);
+    if (!f || !p) continue;
+    const g = As(f, d), v = As(p, d), m = [];
+    for (const S of g)
+      for (const k of v)
+        Ti(S, k) && m.push({ checkin: S, checkout: k });
+    m.length > 0 && n.push(m);
   }
-  if (s.length === 0) return null;
-  let n = null;
-  if (s.length > 1) {
-    e: for (const l of s)
+  if (n.length === 0) return null;
+  let s = null;
+  if (n.length > 1) {
+    e: for (const l of n)
       for (const u of l)
-        if (s.some(
-          (h) => h !== l && h.some(
-            (f) => f.checkin === u.checkin && f.checkout === u.checkout
+        if (n.some(
+          (f) => f !== l && f.some(
+            (p) => p.checkin === u.checkin && p.checkout === u.checkout
           )
         )) {
-          n = u;
+          s = u;
           break e;
         }
   }
-  n || (n = s[0][0]);
+  s || (s = n[0][0]);
   const r = {
-    checkin: n.checkin,
-    checkout: n.checkout,
+    checkin: s.checkin,
+    checkout: s.checkout,
     captured_at: (/* @__PURE__ */ new Date()).toISOString(),
     url: e.origin + e.pathname
-  }, o = Ot(t.get("adults")), a = Ot(t.get("children")), c = Ot(t.get("guests"));
+  }, o = Yt(t.get("adults")), a = Yt(t.get("children")), c = Yt(t.get("guests"));
   return o !== void 0 ? r.adults = o : c !== void 0 && (r.adults = c), a !== void 0 && (r.children = a), r;
 }
-const Jn = (i, e = Date.now()) => {
+const Ii = (i, e = Date.now()) => {
   const t = Date.parse(i.captured_at);
-  return Number.isFinite(t) && e - t >= 0 && e - t <= aa;
+  return Number.isFinite(t) && e - t >= 0 && e - t <= sc;
 };
-function fa() {
+function lc() {
   try {
     if (typeof window > "u" || !window.localStorage) return null;
-    const i = window.localStorage.getItem(ct);
+    const i = window.localStorage.getItem(St);
     if (!i) return null;
     const e = JSON.parse(i);
     if (!e || typeof e != "object" || typeof e.checkin != "string" || typeof e.checkout != "string" || typeof e.captured_at != "string")
       return null;
     const t = e;
-    return !Jn(t) || !Gn(t.checkin, t.checkout) ? (window.localStorage.removeItem(ct), null) : t;
+    return !Ii(t) || !Ti(t.checkin, t.checkout) ? (window.localStorage.removeItem(St), null) : t;
   } catch {
     return null;
   }
 }
-function Yn() {
+function Ai() {
   var i;
-  if (!(typeof window > "u" || !he) && Fe())
+  if (!(typeof window > "u" || !me) && We())
     try {
       (i = window.localStorage) == null || i.setItem(
-        ct,
-        JSON.stringify(he)
+        St,
+        JSON.stringify(me)
       );
     } catch {
     }
 }
-function Xn() {
+function Pi() {
   try {
-    typeof window < "u" && window.localStorage && window.localStorage.removeItem(ct);
+    typeof window < "u" && window.localStorage && window.localStorage.removeItem(St);
   } catch {
   }
 }
-function Jt() {
-  if (!lt || typeof window > "u") return null;
+function vn() {
+  if (!kt || typeof window > "u") return null;
   try {
-    const i = ha(window.location.href);
-    return i && (he = i, Yn()), i;
+    const i = cc(window.location.href);
+    return i && (me = i, Ai()), i;
   } catch {
     return null;
   }
 }
-function pa(i) {
-  if (lt = (i == null ? void 0 : i.enabled) !== !1, !(!lt || typeof window > "u")) {
-    if (Jt(), !Qs) {
-      Qs = !0;
+function uc(i) {
+  if (kt = (i == null ? void 0 : i.enabled) !== !1, !(!kt || typeof window > "u")) {
+    if (vn(), !Ts) {
+      Ts = !0;
       try {
         window.addEventListener("popstate", () => {
-          Jt();
+          vn();
         });
       } catch {
       }
     }
-    Xs || (Xs = !0, us((e) => {
-      e ? Yn() : Xn();
+    xs || (xs = !0, Ln((e) => {
+      e ? Ai() : Pi();
     }));
   }
 }
-function ga() {
-  if (!lt) return null;
-  const i = Jt();
+function dc() {
+  if (!kt) return null;
+  const i = vn();
   if (i) return i;
-  if (he && Jn(he)) return he;
-  const e = fa();
-  return e && (he = e), e;
+  if (me && Ii(me)) return me;
+  const e = lc();
+  return e && (me = e), e;
 }
-function tn() {
-  he = null, Xn();
+function Ps() {
+  me = null, Pi();
 }
-function ma(i, e, t = ca) {
+function hc(i, e, t = ic) {
   if (!e || !Array.isArray(i) || i.length === 0)
     return i;
-  const s = Date.parse(e.captured_at);
-  if (!Number.isFinite(s) || Date.now() - s > t)
+  const n = Date.parse(e.captured_at);
+  if (!Number.isFinite(n) || Date.now() - n > t)
     return i;
-  let n = !1;
-  const r = Wn(e.checkin, e.checkout), o = i.map((a) => !a || typeof a != "object" || a.startDate || a.endDate || String(a.type ?? "").toLowerCase() === "addon" ? a : (n = !0, {
+  let s = !1;
+  const r = xi(e.checkin, e.checkout), o = i.map((a) => !a || typeof a != "object" || a.startDate || a.endDate || String(a.type ?? "").toLowerCase() === "addon" ? a : (s = !0, {
     ...a,
     startDate: e.checkin,
     endDate: e.checkout,
     nights: r,
     ei_stay_source: "url"
   }));
-  return n ? o : i;
+  return s ? o : i;
 }
-let Rt = !1;
-const ut = "ei_session_id", St = "ei_session_id_at", ya = 30 * 24 * 60 * 60 * 1e3, Yt = {
+let Xt = !1;
+const Et = "ei_session_id", Ft = "ei_session_id_at", fc = 30 * 24 * 60 * 60 * 1e3, bn = {
   c: "consent",
   s: "contact",
   r: "restore",
   a: "always",
   u: "unknown"
-}, va = (i) => Object.keys(Yt).find(
-  (e) => Yt[e] === i
+}, pc = (i) => Object.keys(bn).find(
+  (e) => bn[e] === i
 ) ?? "u";
-function hs(i) {
-  const e = localStorage.getItem(St);
+function $n(i) {
+  const e = localStorage.getItem(Ft);
   if (!e) return null;
   const t = e.indexOf(":");
   if (t < 1) return null;
-  const s = Number(e.slice(0, t));
-  if (!Number.isFinite(s) || s <= 0) return null;
-  const n = e.slice(t + 1);
-  if (n === i) return { storedAt: s, basis: "unknown" };
-  const r = Yt[n.charAt(0)];
-  return r && n.charAt(1) === ":" && n.slice(2) === i ? { storedAt: s, basis: r } : null;
+  const n = Number(e.slice(0, t));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const s = e.slice(t + 1);
+  if (s === i) return { storedAt: n, basis: "unknown" };
+  const r = bn[s.charAt(0)];
+  return r && s.charAt(1) === ":" && s.slice(2) === i ? { storedAt: n, basis: r } : null;
 }
-function ba(i) {
+function gc(i) {
   var e;
-  return ((e = hs(i)) == null ? void 0 : e.storedAt) ?? null;
+  return ((e = $n(i)) == null ? void 0 : e.storedAt) ?? null;
 }
-function Qn(i, e = "unknown", t = Date.now()) {
+function Oi(i, e = "unknown", t = Date.now()) {
   localStorage.setItem(
-    St,
-    `${t}:${va(e)}:${i}`
+    Ft,
+    `${t}:${pc(e)}:${i}`
   );
 }
-let fs = "consent", ee, Zn = !1, sn = !1;
-function dt() {
+let Nn = "always", oe, Ri = !1, Os = !1;
+function Ct() {
   try {
     if (typeof window > "u" || !window.localStorage)
       return null;
-    const i = localStorage.getItem(ut);
+    const i = localStorage.getItem(Et);
     if (!i)
       return null;
-    const e = ba(i);
-    return e === null ? (Qn(i, "unknown"), i) : Date.now() - e > ya ? (localStorage.removeItem(ut), localStorage.removeItem(St), null) : i;
+    const e = gc(i);
+    return e === null ? (Oi(i, "unknown"), i) : Date.now() - e > fc ? (localStorage.removeItem(Et), localStorage.removeItem(Ft), null) : i;
   } catch {
     return null;
   }
 }
-function Xt() {
+function wn() {
   try {
-    typeof window < "u" && window.localStorage && (localStorage.removeItem(ut), localStorage.removeItem(St));
+    typeof window < "u" && window.localStorage && (localStorage.removeItem(Et), localStorage.removeItem(Ft));
   } catch (i) {
     console.warn("Failed to clear session ID from localStorage:", i);
   }
 }
-function er() {
+function Li() {
   var i;
   try {
-    const e = dt();
-    return e ? ((i = hs(e)) == null ? void 0 : i.basis) ?? "unknown" : null;
+    const e = Ct();
+    return e ? ((i = $n(e)) == null ? void 0 : i.basis) ?? "unknown" : null;
   } catch {
     return null;
   }
 }
-function wa() {
-  const i = er();
+function mc() {
+  const i = Li();
   return i === "contact" || i === "restore";
 }
-function tr(i, e = !0) {
-  const t = dt(), s = t ? er() ?? "unknown" : null;
-  return s === "contact" || s === "restore" ? s : fs !== "consent" ? "always" : e && Zn ? "contact" : Fe() ? "consent" : !t || !s ? null : t === i && !Me() ? s : null;
+function Di(i, e = !0) {
+  const t = Ct(), n = t ? Li() ?? "unknown" : null;
+  return n === "contact" || n === "restore" ? n : Nn !== "consent" ? "always" : e && Ri ? "contact" : We() ? "consent" : !t || !n ? null : t === i && !Ve() ? n : null;
 }
-function sr() {
-  fs === "consent" && !wa() && Xt();
+function ji() {
+  Nn === "consent" && !mc() && wn();
 }
-function _a() {
-  sn || (sn = !0, us((i) => {
-    i ? ee && De.saveSessionIdToStorage(
-      ee,
-      tr(ee, !1) ?? "consent"
-    ) : sr();
+function yc() {
+  Os || (Os = !0, Ln((i) => {
+    i ? oe && qe.saveSessionIdToStorage(
+      oe,
+      Di(oe, !1) ?? "consent"
+    ) : ji();
   }));
 }
-const Sa = "/gw/itinerary/v1/createReservation", nn = "ei_synxis_resv_", Lt = /* @__PURE__ */ new Map();
-let rn = !1;
-const B = class B {
+const vc = "/gw/itinerary/v1/createReservation", Rs = "ei_synxis_resv_", Ye = /* @__PURE__ */ new Map(), Xe = /* @__PURE__ */ new Set();
+let Ls = !1;
+const j = class j {
   constructor(e) {
-    p(this, "options");
-    p(this, "supabaseService");
-    p(this, "inputDetector");
-    p(this, "productDetector");
-    p(this, "totalExtractor");
-    p(this, "campaign");
-    p(this, "totalAverage", 0);
-    p(this, "_sessionId");
-    p(this, "isInitialized", !1);
-    p(this, "previousContent", {});
-    p(this, "previousProducts", []);
-    p(this, "previousTotal", 0);
-    p(this, "debounceTimer");
-    p(this, "pendingContentUpdate");
-    p(this, "isSubmitting", !1);
+    h(this, "options");
+    h(this, "supabaseService");
+    h(this, "inputDetector");
+    h(this, "productDetector");
+    h(this, "totalExtractor");
+    h(this, "campaign");
+    h(this, "totalAverage", 0);
+    h(this, "_sessionId");
+    h(this, "isInitialized", !1);
+    h(this, "previousContent", {});
+    h(this, "previousProducts", []);
+    h(this, "previousTotal", 0);
+    h(this, "debounceTimer");
+    h(this, "pendingContentUpdate");
+    h(this, "isSubmitting", !1);
     // Lock to prevent concurrent submissions
     // Our contact section on BookVisit's checkout. Kept in memory while off
     // the page so typed values survive being re-added.
-    p(this, "autofieldSection");
-    p(this, "autofieldObserver");
-    p(this, "listenerRefreshTimer");
-    p(this, "contactPrefill", new U());
+    h(this, "autofieldSection");
+    h(this, "autofieldObserver");
+    h(this, "listenerRefreshTimer");
+    h(this, "contactPrefill", new H());
     // The GA4 dataLayer event goes out at most once per page load, so the
     // section being re-added does not inflate the counts
-    p(this, "hasTrackedAutofieldsShown", !1);
-    p(this, "boundSaveContactToStorage", (e) => this.saveContactToStorage(e.target));
-    p(this, "boundHandleContactBlur", (e) => this.handleContactBlur(e));
-    this.options = e, this.supabaseService = new _e(
+    h(this, "hasTrackedAutofieldsShown", !1);
+    // Our own question about cart reminders (see CartConsent): the popup,
+    // and the checkbox that stays by the contact fields afterwards.
+    h(this, "consentPopup", new mn());
+    h(this, "consentCheckbox");
+    h(this, "stopFollowingCartConsent");
+    h(this, "consentGranted", !1);
+    h(this, "hasTrackedConsentShown", !1);
+    // Checkouts without our contact section: the page is watched for its
+    // own contact fields, which is where the visitor is asked.
+    h(this, "asksByPageFields", !1);
+    h(this, "consentObserver");
+    h(this, "consentSyncTimer");
+    // The contact field the visitor last went into, for campaigns that do
+    // not say which form they read (see syncPageConsent).
+    h(this, "engagedContactInput");
+    h(this, "isWithdrawing", !1);
+    // The separate question on leaving (config.consent.exit_intent)
+    h(this, "exitIntent");
+    h(this, "boundSaveContactToStorage", (e) => this.saveContactToStorage(e.target));
+    h(this, "boundHandleContactBlur", (e) => this.handleContactBlur(e));
+    h(this, "boundNoteContactFocus", (e) => {
+      var n, s;
+      const t = e.target;
+      t instanceof HTMLInputElement && t !== this.engagedContactInput && ((s = (n = this.inputDetector) == null ? void 0 : n.isReadContactInput) != null && s.call(n, t)) && (this.engagedContactInput = t, this.syncPageConsent());
+    });
+    this.options = e, this.supabaseService = new Te(
       e.supabaseUrl,
       e.supabaseAnonKey
     );
   }
   async initialize() {
-    var e, t, s, n;
+    var e, t, n, s, r, o;
     if (this.isInitialized)
       return !0;
     try {
-      if (fs = this.options.sessionIdStorage === "always" ? "always" : "consent", this.loadSessionIdFromStorage(), _a(), Me() && sr(), (e = this.options.config) != null && e.completedCheckout && this._sessionId)
+      if (Nn = this.options.sessionIdStorage === "consent" ? "consent" : "always", this.loadSessionIdFromStorage(), yc(), Ve() && ji(), (e = this.options.config) != null && e.completedCheckout && this._sessionId)
         return await this.handleCompletedCheckout(), !0;
-      const r = await this.supabaseService.getCheckoutCampaign(
+      const a = await this.supabaseService.getCheckoutCampaign(
         this.options.checkoutCampaignId
       );
-      if (this.totalAverage = r != null && r.average_checkout_value ? r.average_checkout_value : 0, !r)
+      if (this.totalAverage = a != null && a.average_checkout_value ? a.average_checkout_value : 0, !a)
         return console.error("Failed to fetch checkout campaign data"), !1;
-      this.campaign = r, (t = this.options.config) != null && t.completedCheckout && await this.reportCompletedByEngineIds(), r.type === "synxis" && this.installSynxisReservationCapture(), this.inputDetector = new st(r.input_mapping), r.type !== "bookvisit" && r.type !== "synxis" && r.type !== "elinapms" && (this.productDetector = new or(
-        r.product_mapping
-      ), this.totalExtractor = new ar(
-        r.total_selector
+      if (this.campaign = a, (t = this.options.config) != null && t.completedCheckout && await this.reportCompletedByEngineIds(), w.configure(
+        this.options.checkoutCampaignId,
+        (n = a.config) == null ? void 0 : n.consent
+      ), !w.isPrivacyPolicyConfirmed())
+        return this.isInitialized = !0, !0;
+      a.type === "synxis" && this.installSynxisReservationCapture(), this.inputDetector = new pt(a.input_mapping), a.type !== "bookvisit" && a.type !== "synxis" && a.type !== "elinapms" && (this.productDetector = new Fi(
+        a.product_mapping
+      ), this.totalExtractor = new Mi(
+        a.total_selector
       )), this.inputDetector.setOnContentUpdate(
         this.debouncedHandleContentUpdate.bind(this)
-      ), this._sessionId && this.inputDetector.setSessionId(this._sessionId);
-      const o = r.type === "bookvisit" && ((n = (s = r.config) == null ? void 0 : s.bookvisit) == null ? void 0 : n.autofields) !== !1;
-      if (o && this.inputDetector.setContactSource("[data-ei-autofields]"), o && !Rt) {
-        Rt = !0;
+      ), this._sessionId && this.inputDetector.setSessionId(this._sessionId), this.consentGranted = w.isGranted(), this.stopFollowingCartConsent = w.onChange(
+        () => this.handleCartConsentChange()
+      ), this.withdrawRefusedCart();
+      const c = a.type === "bookvisit" && ((r = (s = a.config) == null ? void 0 : s.bookvisit) == null ? void 0 : r.autofields) !== !1;
+      if (c && this.inputDetector.setContactSource("[data-ei-autofields]"), c && !Xt) {
+        Xt = !0;
         try {
-          this.injectBookVisitAutofields(r.input_mapping);
-        } catch (a) {
-          console.error("Failed to inject BookVisit autofields:", a);
+          this.injectBookVisitAutofields(a.input_mapping);
+        } catch (l) {
+          console.error("Failed to inject BookVisit autofields:", l);
         }
       }
+      if (!c) {
+        this.asksByPageFields = !0;
+        try {
+          this.watchPageForContactFields();
+        } catch (l) {
+          console.error("Failed to set up the consent question:", l);
+        }
+      }
+      if (!((o = this.options.config) != null && o.completedCheckout))
+        try {
+          this.exitIntent = new nc({
+            hasCart: () => this.cartHasProducts(),
+            hasContact: () => {
+              var l;
+              return ((l = this.inputDetector) == null ? void 0 : l.hasEmailOrPhoneNumber()) ?? !1;
+            },
+            submit: (l, u, d) => this.captureExitEmail(l, u, d),
+            track: (l) => this.pushExitEvent(l)
+          }), this.exitIntent.start();
+        } catch (l) {
+          console.error("Failed to set up the exit question:", l);
+        }
       return this.checkAndFillPaymentPageFields(), this.inputDetector.startListening(), this.setupUrlChangeListener(), this.isInitialized = !0, !0;
-    } catch (r) {
-      return console.error("Failed to initialize abandoned cart tool:", r), !1;
+    } catch (a) {
+      return console.error("Failed to initialize abandoned cart tool:", a), !1;
     }
   }
   /**
@@ -7560,84 +8468,90 @@ const B = class B {
   debouncedHandleContentUpdate(e, t) {
     this.pendingContentUpdate = { content: e, sessionId: t }, this.debounceTimer && clearTimeout(this.debounceTimer), this.debounceTimer = setTimeout(() => {
       if (this.pendingContentUpdate) {
-        const s = this.pendingContentUpdate;
-        this.pendingContentUpdate = void 0, this.handleContentUpdate(s.content, s.sessionId);
+        const n = this.pendingContentUpdate;
+        this.pendingContentUpdate = void 0, this.handleContentUpdate(n.content, n.sessionId);
       }
     }, 300);
   }
   async handleContentUpdate(e, t) {
-    var s, n, r, o, a, c, l, u, d, h;
-    if (this.isSubmitting) {
-      this.pendingContentUpdate = { content: e, sessionId: t }, this.debounceTimer && clearTimeout(this.debounceTimer), this.debounceTimer = setTimeout(() => {
-        if (this.pendingContentUpdate) {
-          const f = this.pendingContentUpdate;
-          this.pendingContentUpdate = void 0, this.handleContentUpdate(
-            f.content,
-            f.sessionId
-          );
-        }
-      }, 100);
-      return;
-    }
-    this.isSubmitting = !0;
-    try {
-      if (this.hasNothingToStartWith(e, t))
+    var n, s, r, o, a, c, l, u, d, f;
+    if (w.isGranted()) {
+      if (this.isSubmitting) {
+        this.pendingContentUpdate = { content: e, sessionId: t }, this.debounceTimer && clearTimeout(this.debounceTimer), this.debounceTimer = setTimeout(() => {
+          if (this.pendingContentUpdate) {
+            const p = this.pendingContentUpdate;
+            this.pendingContentUpdate = void 0, this.handleContentUpdate(
+              p.content,
+              p.sessionId
+            );
+          }
+        }, 100);
         return;
-      let f = [], g = this.totalAverage;
-      if (((s = this.campaign) == null ? void 0 : s.type) === "bookvisit") {
-        const E = await this.withBasketTimeout(
-          this.fetchBookVisitBasket()
-        );
-        E && (f = E.products, g = E.total);
-      } else if (((n = this.campaign) == null ? void 0 : n.type) === "synxis") {
-        const E = await this.withBasketTimeout(
-          this.fetchSynxisBasket()
-        );
-        E && (f = E.products, g = E.total);
-      } else if (((r = this.campaign) == null ? void 0 : r.type) === "elinapms") {
-        const E = await this.fetchElinapmsBasket();
-        E && (f = E.products, g = E.total);
-      } else
-        f = ((o = this.productDetector) == null ? void 0 : o.detectProducts()) || [], g = ((a = this.totalExtractor) == null ? void 0 : a.extractTotal()) || this.totalAverage;
-      const y = ((c = this.options.features) == null ? void 0 : c.stayCapture) === !1 ? null : ga();
-      if (f = ma(f, y), this.hasNothingToStartWith(e, t) || !this.hasContentChanged(
-        e,
-        f,
-        g
-      ))
-        return;
-      const b = typeof window < "u" ? window.location.href : "", C = this._sessionId || t, v = this.withStay(oa(), y), _ = { ...e }, P = {
-        organization_id: this.options.organizationId,
-        checkout_campaign_id: this.options.checkoutCampaignId,
-        content: _,
-        products: f,
-        url: b,
-        total: g,
-        id: C,
-        ...v ? { analytics: v } : {},
-        ...((l = this.campaign) == null ? void 0 : l.type) === "synxis" && this._synxisSessionIds ? { metadata: this._synxisSessionIds } : {},
-        ...((u = this.campaign) == null ? void 0 : u.type) === "elinapms" && this._elinapmsSessionIds ? { metadata: this._elinapmsSessionIds } : {},
-        ...((d = this.campaign) == null ? void 0 : d.type) === "bookvisit" && this._bookvisitSessionIds ? { metadata: this._bookvisitSessionIds } : {}
-      }, k = await this.supabaseService.submitCartSession(P);
-      if (k && k.id) {
-        this._sessionId = k.id, ee = k.id, (h = this.inputDetector) == null || h.setSessionId(k.id);
-        const E = tr(k.id);
-        if (E)
-          B.saveSessionIdToStorage(
-            k.id,
-            E
+      }
+      this.isSubmitting = !0;
+      try {
+        if (this.hasNothingToStartWith(e, t))
+          return;
+        let p = [], g = this.totalAverage;
+        if (((n = this.campaign) == null ? void 0 : n.type) === "bookvisit") {
+          const E = await this.withBasketTimeout(
+            this.fetchBookVisitBasket()
           );
-        else {
-          const L = dt();
-          L && L !== k.id && Xt();
-        }
-        this.previousContent = _, this.previousProducts = [...f], this.previousTotal = g;
-      } else
-        console.error("Failed to submit cart session");
-    } catch (f) {
-      console.error("Error handling content update:", f);
-    } finally {
-      this.isSubmitting = !1;
+          E && (p = E.products, g = E.total);
+        } else if (((s = this.campaign) == null ? void 0 : s.type) === "synxis") {
+          const E = await this.withBasketTimeout(
+            this.fetchSynxisBasket()
+          );
+          E && (p = E.products, g = E.total);
+        } else if (((r = this.campaign) == null ? void 0 : r.type) === "elinapms") {
+          const E = await this.fetchElinapmsBasket();
+          E && (p = E.products, g = E.total);
+        } else
+          p = ((o = this.productDetector) == null ? void 0 : o.detectProducts()) || [], g = ((a = this.totalExtractor) == null ? void 0 : a.extractTotal()) || this.totalAverage;
+        const v = ((c = this.options.features) == null ? void 0 : c.stayCapture) === !1 ? null : dc();
+        if (p = hc(p, v), this.hasNothingToStartWith(e, t))
+          return;
+        const m = w.current();
+        if (!m || !this.hasContentChanged(
+          e,
+          p,
+          g
+        ))
+          return;
+        const k = typeof window < "u" ? window.location.href : "", y = this._sessionId || t, _ = this.withStay(Ba(), v), A = { ...e }, b = {
+          organization_id: this.options.organizationId,
+          checkout_campaign_id: this.options.checkoutCampaignId,
+          content: A,
+          products: p,
+          url: k,
+          total: g,
+          id: y,
+          consent: m,
+          ..._ ? { analytics: _ } : {},
+          ...((l = this.campaign) == null ? void 0 : l.type) === "synxis" && this._synxisSessionIds ? { metadata: this._synxisSessionIds } : {},
+          ...((u = this.campaign) == null ? void 0 : u.type) === "elinapms" && this._elinapmsSessionIds ? { metadata: this._elinapmsSessionIds } : {},
+          ...((d = this.campaign) == null ? void 0 : d.type) === "bookvisit" && this._bookvisitSessionIds ? { metadata: this._bookvisitSessionIds } : {}
+        }, x = await this.supabaseService.submitCartSession(b);
+        if (x && x.id) {
+          this._sessionId = x.id, oe = x.id, (f = this.inputDetector) == null || f.setSessionId(x.id);
+          const E = Di(x.id);
+          if (E)
+            j.saveSessionIdToStorage(
+              x.id,
+              E
+            );
+          else {
+            const U = Ct();
+            U && U !== x.id && wn();
+          }
+          this.previousContent = A, this.previousProducts = [...p], this.previousTotal = g;
+        } else
+          console.error("Failed to submit cart session");
+      } catch (p) {
+        console.error("Error handling content update:", p);
+      } finally {
+        this.isSubmitting = !1;
+      }
     }
   }
   /**
@@ -7656,8 +8570,8 @@ const B = class B {
   withStay(e, t) {
     if (!e || !t) return e;
     try {
-      const s = JSON.parse(e);
-      return !s || typeof s != "object" ? e : (s.ei_stay = t, JSON.stringify(s));
+      const n = JSON.parse(e);
+      return !n || typeof n != "object" ? e : (n.ei_stay = t, JSON.stringify(n));
     } catch {
       return e;
     }
@@ -7669,28 +8583,33 @@ const B = class B {
    */
   async withBasketTimeout(e) {
     let t;
-    const s = new Promise((n) => {
+    const n = new Promise((s) => {
       t = setTimeout(() => {
-        console.warn("Basket fetch timed out, continuing without it"), n(null);
-      }, B.BASKET_FETCH_TIMEOUT_MS);
+        console.warn("Basket fetch timed out, continuing without it"), s(null);
+      }, j.BASKET_FETCH_TIMEOUT_MS);
     });
     try {
-      return await Promise.race([e, s]);
+      return await Promise.race([e, n]);
     } finally {
       t && clearTimeout(t);
     }
   }
-  hasContentChanged(e, t, s) {
+  hasContentChanged(e, t, n) {
     if (Object.keys(this.previousContent).length === 0 && this.previousProducts.length === 0 && this.previousTotal === 0)
       return !0;
-    const n = JSON.stringify(e) !== JSON.stringify(this.previousContent), r = JSON.stringify(t) !== JSON.stringify(this.previousProducts), o = s !== this.previousTotal;
-    return n || r || o;
+    const s = JSON.stringify(e) !== JSON.stringify(this.previousContent), r = JSON.stringify(t) !== JSON.stringify(this.previousProducts), o = n !== this.previousTotal;
+    return s || r || o;
   }
   destroy() {
-    this.debounceTimer && (clearTimeout(this.debounceTimer), this.debounceTimer = void 0), this._urlCheckInterval && (clearInterval(this._urlCheckInterval), this._urlCheckInterval = void 0), this.contactPrefill.destroy(), this.stopSyncingAutofields(), this.autofieldSection && (this.autofieldSection.remove(), this.autofieldSection = void 0, Rt = !1), this._iframeObserver && (this._iframeObserver.disconnect(), this._iframeObserver = void 0), this.pendingContentUpdate && (this.handleContentUpdate(
+    var e, t, n, s;
+    this.debounceTimer && (clearTimeout(this.debounceTimer), this.debounceTimer = void 0), this._urlCheckInterval && (clearInterval(this._urlCheckInterval), this._urlCheckInterval = void 0), this.contactPrefill.destroy(), (e = this.exitIntent) == null || e.stop(), this.exitIntent = void 0, (t = this.stopFollowingCartConsent) == null || t.call(this), this.stopFollowingCartConsent = void 0, this.consentPopup.hide(), (n = this.consentObserver) == null || n.disconnect(), this.consentObserver = void 0, this.consentSyncTimer && (clearTimeout(this.consentSyncTimer), this.consentSyncTimer = void 0), (s = this.consentCheckbox) == null || s.remove(), this.consentCheckbox = void 0, this.asksByPageFields = !1, this.engagedContactInput = void 0, typeof document < "u" && document.removeEventListener(
+      "focusin",
+      this.boundNoteContactFocus,
+      !0
+    ), this.stopSyncingAutofields(), this.autofieldSection && (this.autofieldSection.remove(), this.autofieldSection = void 0, Xt = !1), this._iframeObserver && (this._iframeObserver.disconnect(), this._iframeObserver = void 0), this.pendingContentUpdate && (this.handleContentUpdate(
       this.pendingContentUpdate.content,
       this.pendingContentUpdate.sessionId
-    ), this.pendingContentUpdate = void 0), this.inputDetector && this.inputDetector.stopListening(), this.isInitialized = !1, this._sessionId = void 0, ee = void 0, this.isSubmitting = !1, this.clearSessionIdFromStorage();
+    ), this.pendingContentUpdate = void 0), this.inputDetector && this.inputDetector.stopListening(), this.isInitialized = !1, this._sessionId = void 0, oe = void 0, this.isSubmitting = !1, this.clearSessionIdFromStorage();
   }
   getContent() {
     var e;
@@ -7714,8 +8633,8 @@ const B = class B {
    * The session id from this page load, or else the one kept on the device
    */
   loadSessionIdFromStorage() {
-    const e = ee ?? dt();
-    e && (this._sessionId = e, ee = e);
+    const e = oe ?? Ct();
+    e && (this._sessionId = e, oe = e);
   }
   /**
    * Save session ID to localStorage. Public so a restored cart can adopt
@@ -7724,18 +8643,18 @@ const B = class B {
    * checkout with a page load.
    */
   static saveSessionIdToStorage(e, t = "unknown") {
-    if (ee = e, typeof window < "u" && window.localStorage)
+    if (oe = e, typeof window < "u" && window.localStorage)
       try {
-        const s = hs(e), n = !!s && (t === "unknown" || (s.basis === "contact" || s.basis === "restore") && t !== "contact" && t !== "restore");
-        Qn(
+        const n = $n(e), s = !!n && (t === "unknown" || (n.basis === "contact" || n.basis === "restore") && t !== "contact" && t !== "restore");
+        Oi(
           e,
-          n ? s.basis : t,
-          s == null ? void 0 : s.storedAt
-        ), localStorage.setItem(ut, e);
-      } catch (s) {
+          s ? n.basis : t,
+          n == null ? void 0 : n.storedAt
+        ), localStorage.setItem(Et, e);
+      } catch (n) {
         console.warn(
           "Failed to save session ID to localStorage:",
-          s
+          n
         );
       }
   }
@@ -7743,7 +8662,7 @@ const B = class B {
    * Clear session ID from localStorage
    */
   clearSessionIdFromStorage() {
-    Xt();
+    wn();
   }
   /**
    * Tell the backend which cart was completed by the booking engine's own
@@ -7761,7 +8680,7 @@ const B = class B {
           organization_id: this.options.organizationId,
           checkout_campaign_id: this.options.checkoutCampaignId,
           metadata: e
-        }), tn();
+        }), Ps();
       } catch (e) {
         console.error("Error reporting completed checkout:", e);
       }
@@ -7780,27 +8699,27 @@ const B = class B {
       } catch (e) {
         console.error("Error deleting completed checkout session:", e);
       } finally {
-        this.clearSessionIdFromStorage(), this._sessionId = void 0, ee = void 0, tn();
+        this.clearSessionIdFromStorage(), this._sessionId = void 0, oe = void 0, Ps();
       }
   }
   /**
    * Fetch basket data from BookVisit API
    */
   async fetchBookVisitBasket() {
-    var t, s;
+    var t, n;
     if (!this.campaign || this.campaign.type !== "bookvisit")
       return null;
-    const e = (s = (t = this.campaign.config) == null ? void 0 : t.bookvisit) == null ? void 0 : s.channel_id;
+    const e = (n = (t = this.campaign.config) == null ? void 0 : t.bookvisit) == null ? void 0 : n.channel_id;
     if (!e)
       return console.error("BookVisit channel_id not found in campaign config"), null;
     try {
-      const n = await new Ve(e).getBasket();
-      if (!n)
+      const s = await new it(e).getBasket();
+      if (!s)
         return null;
-      const r = this.getBookVisitSessionIds(n);
-      return r && (this._bookvisitSessionIds = r), this.extractBookVisitProductsAndTotal(n);
-    } catch (n) {
-      return console.error("Error fetching BookVisit basket:", n), null;
+      const r = this.getBookVisitSessionIds(s);
+      return r && (this._bookvisitSessionIds = r), this.extractBookVisitProductsAndTotal(s);
+    } catch (s) {
+      return console.error("Error fetching BookVisit basket:", s), null;
     }
   }
   /**
@@ -7810,23 +8729,23 @@ const B = class B {
    * Never throws; null when nothing was found.
    */
   getBookVisitSessionIds(e) {
-    var t, s, n, r;
+    var t, n, s, r;
     try {
-      const o = (g) => typeof g == "string" && g.trim() ? g.trim() : typeof g == "number" && isFinite(g) ? String(g) : null, a = (e == null ? void 0 : e.booking) ?? {}, c = (a == null ? void 0 : a.bookingData) ?? {}, l = o(a == null ? void 0 : a.basketId) ?? o(a == null ? void 0 : a.id) ?? o(c == null ? void 0 : c.basketId) ?? o(e == null ? void 0 : e.basketId) ?? o(e == null ? void 0 : e.id), u = o(c == null ? void 0 : c.bookingNumber) ?? o(c == null ? void 0 : c.bookingCode) ?? o(c == null ? void 0 : c.reservationNumber) ?? o(a == null ? void 0 : a.bookingNumber) ?? o(a == null ? void 0 : a.bookingCode), d = o((t = c == null ? void 0 : c.customer) == null ? void 0 : t.countryCode) ?? o((s = c == null ? void 0 : c.customer) == null ? void 0 : s.country) ?? o((n = c == null ? void 0 : c.guest) == null ? void 0 : n.countryCode) ?? o((r = a == null ? void 0 : a.customer) == null ? void 0 : r.countryCode);
-      let h = null, f = null;
+      const o = (g) => typeof g == "string" && g.trim() ? g.trim() : typeof g == "number" && isFinite(g) ? String(g) : null, a = (e == null ? void 0 : e.booking) ?? {}, c = (a == null ? void 0 : a.bookingData) ?? {}, l = o(a == null ? void 0 : a.basketId) ?? o(a == null ? void 0 : a.id) ?? o(c == null ? void 0 : c.basketId) ?? o(e == null ? void 0 : e.basketId) ?? o(e == null ? void 0 : e.id), u = o(c == null ? void 0 : c.bookingNumber) ?? o(c == null ? void 0 : c.bookingCode) ?? o(c == null ? void 0 : c.reservationNumber) ?? o(a == null ? void 0 : a.bookingNumber) ?? o(a == null ? void 0 : a.bookingCode), d = o((t = c == null ? void 0 : c.customer) == null ? void 0 : t.countryCode) ?? o((n = c == null ? void 0 : c.customer) == null ? void 0 : n.country) ?? o((s = c == null ? void 0 : c.guest) == null ? void 0 : s.countryCode) ?? o((r = a == null ? void 0 : a.customer) == null ? void 0 : r.countryCode);
+      let f = null, p = null;
       if (typeof window < "u") {
         const g = new URLSearchParams(window.location.search);
-        if (h = g.get("sbe_rc") ?? g.get("sbeRc"), h)
+        if (f = g.get("sbe_rc") ?? g.get("sbeRc"), f)
           try {
-            f = atob(h);
+            p = atob(f);
           } catch {
-            f = null;
+            p = null;
           }
       }
-      return !l && !u && !h ? null : {
+      return !l && !u && !f ? null : {
         shoppingCartId: l,
-        sbeRc: h,
-        sbeRcDecoded: f,
+        sbeRc: f,
+        sbeRcDecoded: p,
         bookingReference: u,
         guestCountry: d
       };
@@ -7838,73 +8757,73 @@ const B = class B {
    * Extract products and total from BookVisit API response
    */
   extractBookVisitProductsAndTotal(e) {
-    var n, r, o;
+    var s, r, o;
     const t = [];
-    let s = 0;
+    let n = 0;
     try {
-      const a = (n = e == null ? void 0 : e.booking) == null ? void 0 : n.bookingData;
+      const a = (s = e == null ? void 0 : e.booking) == null ? void 0 : s.bookingData;
       if (!a)
-        return { products: t, total: s };
-      s = a.totalPrice || 0;
+        return { products: t, total: n };
+      n = a.totalPrice || 0;
       const c = typeof ((r = a.customer) == null ? void 0 : r.countryCode) == "string" ? a.customer.countryCode : typeof ((o = a.customer) == null ? void 0 : o.country) == "string" ? a.customer.country : void 0, l = a.rooms || [], u = a.roomDescriptions || [], d = a.addOnDescriptions || [];
-      l.forEach((f) => {
-        var _, P, k, E;
+      l.forEach((p) => {
+        var _, A, b, x;
         const g = u.find(
-          (L) => L.id === f.roomId
-        ), y = f.totalPrice || 0, m = (P = (_ = g == null ? void 0 : g.images) == null ? void 0 : _[0]) == null ? void 0 : P.uri, b = (k = g == null ? void 0 : g.images) == null ? void 0 : k.map(
-          (L) => L.uri
-        ), C = {
-          id: f.roomId,
+          (E) => E.id === p.roomId
+        ), v = p.totalPrice || 0, m = (A = (_ = g == null ? void 0 : g.images) == null ? void 0 : _[0]) == null ? void 0 : A.uri, S = (b = g == null ? void 0 : g.images) == null ? void 0 : b.map(
+          (E) => E.uri
+        ), k = {
+          id: p.roomId,
           name: (g == null ? void 0 : g.name) || "Room",
-          price: y,
+          price: v,
           quantity: 1,
           type: "room",
-          startDate: f.startDate,
-          endDate: f.endDate,
-          roomConfig: f.roomConfig,
+          startDate: p.startDate,
+          endDate: p.endDate,
+          roomConfig: p.roomConfig,
           image: m,
-          images: b,
+          images: S,
           ...c ? { guestCountry: c } : {}
         };
-        if (f.priceInfo && f.priceInfo.length > 0) {
-          const L = f.priceInfo[0].ratePlanId;
-          L && (C.ratePlanId = L);
-          const te = (E = a.ratePlanDescriptions) == null ? void 0 : E.find(
-            (se) => se.id === L
+        if (p.priceInfo && p.priceInfo.length > 0) {
+          const E = p.priceInfo[0].ratePlanId;
+          E && (k.ratePlanId = E);
+          const U = (x = a.ratePlanDescriptions) == null ? void 0 : x.find(
+            (z) => z.id === E
           );
-          te && (C.ratePlan = te.name);
+          U && (k.ratePlan = U.name);
         }
-        t.push(C), (f.mandatoryAddOns || []).forEach((L) => {
-          const te = L.totalPrice || 0;
-          if (te > 0) {
-            const se = d.find(
-              (Ye) => Ye.id === L.addOnId
+        t.push(k), (p.mandatoryAddOns || []).forEach((E) => {
+          const U = E.totalPrice || 0;
+          if (U > 0) {
+            const z = d.find(
+              (Ae) => Ae.id === E.addOnId
             );
             t.push({
-              id: L.addOnId,
-              name: (se == null ? void 0 : se.name) || "Add-on",
-              price: te,
-              quantity: L.numberOfUnits || 1,
+              id: E.addOnId,
+              name: (z == null ? void 0 : z.name) || "Add-on",
+              price: U,
+              quantity: E.numberOfUnits || 1,
               type: "addon",
-              roomId: f.roomId,
-              date: L.date
+              roomId: p.roomId,
+              date: E.date
             });
           }
         });
-      }), (a.optionalAddOns || []).forEach((f) => {
-        const g = f.totalPrice || 0;
+      }), (a.optionalAddOns || []).forEach((p) => {
+        const g = p.totalPrice || 0;
         if (g > 0) {
-          const y = d.find(
-            (m) => m.id === f.addOnId
+          const v = d.find(
+            (m) => m.id === p.addOnId
           );
           t.push({
-            id: f.addOnId,
-            name: (y == null ? void 0 : y.name) || "Add-on",
+            id: p.addOnId,
+            name: (v == null ? void 0 : v.name) || "Add-on",
             price: g,
-            quantity: f.numberOfUnits || 1,
+            quantity: p.numberOfUnits || 1,
             type: "addon",
-            roomId: f.roomId,
-            date: f.date
+            roomId: p.roomId,
+            date: p.date
           });
         }
       });
@@ -7914,7 +8833,7 @@ const B = class B {
         a
       );
     }
-    return { products: t, total: s };
+    return { products: t, total: n };
   }
   /**
    * Put our contact section ("Kontaktinfo i tilfelle avbrudd") on
@@ -7959,12 +8878,20 @@ const B = class B {
     if (!e)
       return;
     if (!this.isBookVisitCheckoutPage()) {
-      e.parentElement && e.remove();
+      e.parentElement && e.remove(), this.consentPopup.hide();
       return;
     }
     this.scheduleListenerRefresh();
     const t = document.getElementById("main_content_container");
-    !t || e.parentElement === t || (this.seedContactInputs(), t.insertAdjacentElement("afterbegin", e), Zn = !0, this.hasTrackedAutofieldsShown || (this.hasTrackedAutofieldsShown = !0, this.pushAutofieldsEvent("ei_autofields_shown")), this.copyContactToCheckout());
+    if (w.needsAnswer()) {
+      e.parentElement && e.remove(), t && this.askForCartConsent();
+      return;
+    }
+    if (this.consentPopup.hide(), !w.isGranted() && !w.showsCheckbox()) {
+      e.parentElement && e.remove();
+      return;
+    }
+    this.syncSectionConsentCheckbox(), !(!t || e.parentElement === t) && (this.seedContactInputs(), t.insertAdjacentElement("afterbegin", e), Ri = !0, this.hasTrackedAutofieldsShown || (this.hasTrackedAutofieldsShown = !0, this.pushAutofieldsEvent("ei_autofields_shown")), this.copyContactToCheckout());
   }
   /**
    * Listen on the inputs BookVisit has rendered since the last time, at
@@ -7974,7 +8901,7 @@ const B = class B {
     this.listenerRefreshTimer || !this.inputDetector || (this.listenerRefreshTimer = setTimeout(() => {
       var e;
       this.listenerRefreshTimer = void 0, (e = this.inputDetector) == null || e.startListening();
-    }, B.LISTENER_REFRESH_MS));
+    }, j.LISTENER_REFRESH_MS));
   }
   /**
    * Push a GA4 custom event to the dataLayer when our contact section is
@@ -7983,17 +8910,17 @@ const B = class B {
   pushAutofieldsEvent(e) {
     var t;
     try {
-      const s = Array.from(
+      const n = Array.from(
         ((t = this.autofieldSection) == null ? void 0 : t.querySelectorAll(
           "[data-ei-autofield]"
         )) ?? []
-      ).map((r) => r.dataset.eiAutofield).join(","), n = window;
-      n.dataLayer = n.dataLayer || [], n.dataLayer.push({
+      ).map((r) => r.dataset.eiAutofield).join(","), s = window;
+      s.dataLayer = s.dataLayer || [], s.dataLayer.push({
         event: e,
-        ...s ? { ei_autofields: s } : {}
+        ...n ? { ei_autofields: n } : {}
       });
-    } catch (s) {
-      console.warn("Failed to push autofields event to dataLayer:", s);
+    } catch (n) {
+      console.warn("Failed to push autofields event to dataLayer:", n);
     }
   }
   /**
@@ -8014,23 +8941,23 @@ const B = class B {
    * Determine which fields to include based on input_mapping
    */
   getFieldsToInclude(e) {
-    const t = [], s = (e == null ? void 0 : e.field_mappings) || {}, n = (e == null ? void 0 : e.inputs) || [];
-    return (this.hasFieldMapping(s, ["first_name"]) || this.hasInputSelector(n, [
+    const t = [], n = (e == null ? void 0 : e.field_mappings) || {}, s = (e == null ? void 0 : e.inputs) || [];
+    return (this.hasFieldMapping(n, ["first_name"]) || this.hasInputSelector(s, [
       "firstName",
       "firstname",
       "first_name",
       "given-name"
-    ])) && t.push("firstName"), (this.hasFieldMapping(s, ["last_name"]) || this.hasInputSelector(n, [
+    ])) && t.push("firstName"), (this.hasFieldMapping(n, ["last_name"]) || this.hasInputSelector(s, [
       "lastName",
       "lastname",
       "last_name",
       "family-name"
-    ])) && t.push("lastName"), (this.hasFieldMapping(s, ["email"]) || this.hasInputSelector(n, [
+    ])) && t.push("lastName"), (this.hasFieldMapping(n, ["email"]) || this.hasInputSelector(s, [
       "email",
       "emailAddress",
       "email_address",
       "e-mail"
-    ])) && t.push("email"), (this.hasFieldMapping(s, ["phone_number"]) || this.hasInputSelector(n, [
+    ])) && t.push("email"), (this.hasFieldMapping(n, ["phone_number"]) || this.hasInputSelector(s, [
       "phoneNumber",
       "phonenumber",
       "phone_number",
@@ -8044,11 +8971,11 @@ const B = class B {
    * The values (not keys) represent the system mappings (first_name, last_name, phone_number, email)
    */
   hasFieldMapping(e, t) {
-    for (const s of Object.values(e)) {
-      const n = s.toLowerCase();
+    for (const n of Object.values(e)) {
+      const s = n.toLowerCase();
       for (const r of t) {
         const o = r.toLowerCase();
-        if (n === o)
+        if (s === o)
           return !0;
       }
     }
@@ -8058,11 +8985,11 @@ const B = class B {
    * Check if any of the target field names exist in the input selectors
    */
   hasInputSelector(e, t) {
-    for (const s of e) {
-      const n = s.toLowerCase();
+    for (const n of e) {
+      const s = n.toLowerCase();
       for (const r of t) {
         const o = r.toLowerCase();
-        if (n.includes(o))
+        if (s.includes(o))
           return !0;
       }
     }
@@ -8072,7 +8999,7 @@ const B = class B {
    * Get localized text for the contact section
    */
   getLocalizedText(e) {
-    const t = os.getUserLocale(), s = {
+    const t = jt.getUserLocale(), n = {
       heading: {
         en: "Contact details in case of interruption",
         nb: "Kontaktinfo i tilfelle avbrudd",
@@ -8132,8 +9059,8 @@ const B = class B {
         pl: "Numer telefonu"
         // Polish
       }
-    }, n = s[e][t];
-    return n || s[e].en || e;
+    }, s = n[e][t];
+    return s || n[e].en || e;
   }
   /**
    * Our contact section for BookVisit's checkout. The inputs have their own
@@ -8142,7 +9069,7 @@ const B = class B {
    * BookVisit's fields. Nothing here is required.
    */
   createBookVisitFormSection(e) {
-    const t = e.includes("email"), s = e.includes("phoneNumber"), n = this.getLocalizedText("heading"), r = this.getLocalizedText("email"), o = this.getLocalizedText("phoneNumber"), a = "bv:box-border bv:flex bv:h-[40px] bv:w-full bv:pl-[14px] bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor";
+    const t = e.includes("email"), n = e.includes("phoneNumber"), s = this.getLocalizedText("heading"), r = this.getLocalizedText("email"), o = this.getLocalizedText("phoneNumber"), a = "bv:box-border bv:flex bv:h-[40px] bv:w-full bv:pl-[14px] bv:rounded-bv_inputRoundedCorners bv:border-solid bv:bv_inputBorder bv:disabled:cursor-not-allowed bv:disabled:opacity-50 bv:font-bv_bodyFontFamily bv:text-bv_bodyFontSize bv:placeholder:text-bv_inputColor/70 bv:focus:outline-hidden! bv:focus:ring-2 bv:bg-bv_inputBackground bv:text-bv_inputColor";
     let c = '<div data-ei-autofield-grid class="bv:m-0 bv:grid bv:gap-[10px] bv:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bv:mt-[20px] bv:bv_small:grid-cols-1">';
     return t && (c += `
                 <div data-ei-autofield="email" style="display: contents;">
@@ -8151,7 +9078,7 @@ const B = class B {
                     <input id="ei-contact-email" data-ei-contact="emailAddress" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" class="${a}" placeholder="${r}" type="text" name="ei-contact-email">
                 </div>
                 </div>
-            `), s && (c += `
+            `), n && (c += `
                 <div data-ei-autofield="phoneNumber" style="display: contents;">
                 <div class="bv:relative">
                     <div class="bv:flex bv:flex-col bv:justify-start">
@@ -8176,13 +9103,13 @@ const B = class B {
                 </div>
                 </div>
             `), c += "</div>", `
-            <div data-ei-autofields class="bv:mx-0 bv:px-0 bv:pt-0 bv:pb-[40px] bv:w-full" aria-label="${n}" role="group" style="scroll-margin-top: 20px;">
+            <div data-ei-autofields class="bv:mx-0 bv:px-0 bv:pt-0 bv:pb-[40px] bv:w-full" aria-label="${s}" role="group" style="scroll-margin-top: 20px;">
                 <div class="bv:mb-[15px] bv:flex bv:items-center bv:justify-between bv:gap-[15px]">
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
-                    <p data-ei-autofields-heading class="bv:bv_text bv:font-bv_bodyBoldFontWeight bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily" role="group" tabindex="-1">${n}</p>
+                    <p data-ei-autofields-heading class="bv:bv_text bv:font-bv_bodyBoldFontWeight bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily" role="group" tabindex="-1">${s}</p>
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
                 </div>
-                <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
+                <div data-ei-autofields-card class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
                     ${c}
                 </div>
             </div>
@@ -8200,11 +9127,11 @@ const B = class B {
     if (t)
       return t;
     try {
-      const s = this.getSynxisDataLayer();
-      if (s && s.length > 0)
-        return this.extractSynxisProductsFromDataLayer(s);
-    } catch (s) {
-      console.error("SynXis: dataLayer fallback failed:", s);
+      const n = this.getSynxisDataLayer();
+      if (n && n.length > 0)
+        return this.extractSynxisProductsFromDataLayer(n);
+    } catch (n) {
+      console.error("SynXis: dataLayer fallback failed:", n);
     }
     return null;
   }
@@ -8230,8 +9157,8 @@ const B = class B {
         return console.error(
           `SynXis cart API error: ${t.status} ${t.statusText}`
         ), null;
-      const s = await t.json();
-      return this.extractSynxisCartApiData(s);
+      const n = await t.json();
+      return this.extractSynxisCartApiData(n);
     } catch (t) {
       return console.error("SynXis: Error fetching cart API:", t), null;
     }
@@ -8259,97 +9186,97 @@ const B = class B {
    * React internals, so it is deliberately not read here.
    */
   extractSynxisCartApiData(e) {
-    var c, l, u, d, h, f, g, y, m, b, C, v, _, P, k, E, L, te, se, Ye;
+    var c, l, u, d, f, p, g, v, m, S, k, y, _, A, b, x, E, U, z, Ae;
     const t = [];
-    let s = 0;
-    const n = [], r = this.getSynxisActualTotal(), o = this._synxisSessionIds;
+    let n = 0;
+    const s = [], r = this.getSynxisActualTotal(), o = this._synxisSessionIds;
     try {
-      const J = (e == null ? void 0 : e.ShoppingCart) || [], K = [];
-      for (const O of J) {
-        const R = ((l = (c = O == null ? void 0 : O.UpdatedData) == null ? void 0 : c.itinerary) == null ? void 0 : l.reservations) || [];
-        for (const ke of R)
-          K.push({
-            resv: ke,
-            itineraryNumber: (O == null ? void 0 : O.Itemid) || ""
+      const Z = (e == null ? void 0 : e.ShoppingCart) || [], G = [];
+      for (const L of Z) {
+        const D = ((l = (c = L == null ? void 0 : L.UpdatedData) == null ? void 0 : c.itinerary) == null ? void 0 : l.reservations) || [];
+        for (const Pe of D)
+          G.push({
+            resv: Pe,
+            itineraryNumber: (L == null ? void 0 : L.Itemid) || ""
           });
       }
-      let Xe = K;
+      let ct = G;
       if (o != null && o.sbeRcDecoded) {
-        const O = K.filter(
-          ({ resv: R }) => R.id === o.sbeRcDecoded
+        const L = G.filter(
+          ({ resv: D }) => D.id === o.sbeRcDecoded
         );
-        O.length > 0 && (Xe = O);
+        L.length > 0 && (ct = L);
       }
-      Xe === K && K.length > 1 && (Xe = [...K].sort(
-        (O, R) => R.itineraryNumber.localeCompare(O.itineraryNumber)
+      ct === G && G.length > 1 && (ct = [...G].sort(
+        (L, D) => D.itineraryNumber.localeCompare(L.itineraryNumber)
       ).slice(0, 1));
-      for (const { resv: O } of Xe) {
-        const R = O.extrasFromShopping || {}, ke = O.stayCriteria || {}, ps = O.guestCriteria || {}, $ = R.prices || {}, Ee = this.getCapturedSynxisReservation(O.id);
-        O.id && n.push(String(O.id));
-        const gs = ((h = (d = (u = $ == null ? void 0 : $.Total) == null ? void 0 : u.Price) == null ? void 0 : d.Total) == null ? void 0 : h.AmountWithTaxesFees) || ((y = (g = (f = $ == null ? void 0 : $.Total) == null ? void 0 : f.Price) == null ? void 0 : g.Total) == null ? void 0 : y.Amount) || ((b = (m = $ == null ? void 0 : $.Total) == null ? void 0 : m.Price) == null ? void 0 : b.Amount) || 0, ms = (($ == null ? void 0 : $.Daily) || []).map((ne) => {
-          var ys, vs, bs, ws, _s, Ss, ks, Es, Cs, Ts;
+      for (const { resv: L } of ct) {
+        const D = L.extrasFromShopping || {}, Pe = L.stayCriteria || {}, Un = L.guestCriteria || {}, $ = D.prices || {}, Oe = this.getCapturedSynxisReservation(L.id);
+        L.id && s.push(String(L.id));
+        const Fn = ((f = (d = (u = $ == null ? void 0 : $.Total) == null ? void 0 : u.Price) == null ? void 0 : d.Total) == null ? void 0 : f.AmountWithTaxesFees) || ((v = (g = (p = $ == null ? void 0 : $.Total) == null ? void 0 : p.Price) == null ? void 0 : g.Total) == null ? void 0 : v.Amount) || ((S = (m = $ == null ? void 0 : $.Total) == null ? void 0 : m.Price) == null ? void 0 : S.Amount) || 0, Mn = (($ == null ? void 0 : $.Daily) || []).map((ae) => {
+          var Bn, zn, qn, Kn, Hn, Wn, Vn, Gn, Jn, Yn;
           return {
-            date: ne.Date,
-            amount: ((vs = (ys = ne.Price) == null ? void 0 : ys.Total) == null ? void 0 : vs.Amount) || ((bs = ne.Price) == null ? void 0 : bs.Amount) || 0,
-            amountWithTax: ((_s = (ws = ne.Price) == null ? void 0 : ws.Total) == null ? void 0 : _s.AmountWithTaxesFees) || 0,
-            tax: ((ks = (Ss = ne.Price) == null ? void 0 : Ss.Tax) == null ? void 0 : ks.Amount) || 0,
-            fees: ((Cs = (Es = ne.Price) == null ? void 0 : Es.Fees) == null ? void 0 : Cs.Amount) || 0,
-            currency: (Ts = ne.Price) == null ? void 0 : Ts.CurrencyCode,
-            inventory: ne.AvailableInventory
+            date: ae.Date,
+            amount: ((zn = (Bn = ae.Price) == null ? void 0 : Bn.Total) == null ? void 0 : zn.Amount) || ((qn = ae.Price) == null ? void 0 : qn.Amount) || 0,
+            amountWithTax: ((Hn = (Kn = ae.Price) == null ? void 0 : Kn.Total) == null ? void 0 : Hn.AmountWithTaxesFees) || 0,
+            tax: ((Vn = (Wn = ae.Price) == null ? void 0 : Wn.Tax) == null ? void 0 : Vn.Amount) || 0,
+            fees: ((Jn = (Gn = ae.Price) == null ? void 0 : Gn.Fees) == null ? void 0 : Jn.Amount) || 0,
+            currency: (Yn = ae.Price) == null ? void 0 : Yn.CurrencyCode,
+            inventory: ae.AvailableInventory
           };
-        }), nr = {
-          id: O.id,
-          confirmationNumber: O.confirmationNumber,
-          itineraryNumber: O.itineraryNumber,
-          name: R.displayname || "Room",
-          roomCode: ke.roomCode,
-          rateCode: ke.rateCode,
-          price: gs,
+        }), $i = {
+          id: L.id,
+          confirmationNumber: L.confirmationNumber,
+          itineraryNumber: L.itineraryNumber,
+          name: D.displayname || "Room",
+          roomCode: Pe.roomCode,
+          rateCode: Pe.rateCode,
+          price: Fn,
           actualTotal: r,
-          discountedTotal: (Ee == null ? void 0 : Ee.total) ?? null,
-          originalTotal: (Ee == null ? void 0 : Ee.originalTotal) ?? null,
-          dailyRate: R.amount || R.amountWithTaxesFees,
-          currency: R.currencyCode,
-          dailyPrices: ms,
-          taxes: ((_ = (v = (C = $ == null ? void 0 : $.Total) == null ? void 0 : C.Price) == null ? void 0 : v.Tax) == null ? void 0 : _.Amount) || 0,
-          fees: ((E = (k = (P = $ == null ? void 0 : $.Total) == null ? void 0 : P.Price) == null ? void 0 : k.Fees) == null ? void 0 : E.Amount) || 0,
-          startDate: (L = ke.startDate) == null ? void 0 : L.split("T")[0],
-          endDate: (te = ke.endDate) == null ? void 0 : te.split("T")[0],
-          nights: ms.length || null,
-          adults: ps.numAdults || 1,
-          children: ps.numChildren || 0,
-          hotelId: String(O.hotelId),
-          chainId: String(O.chainId),
-          bedDescription: R.bedDescription,
-          bedType: R.bedType,
-          bedQuantity: R.bedQuantity,
-          maxRoomSize: R.maxRoomSize,
-          minRoomSize: R.minRoomSize,
-          guestLimit: R.guestLimit,
-          inventory: R.inventory,
-          bookingPolicyCode: R.bookingPolicyCode,
-          cancelPolicyCode: R.cancelPolicyCode,
-          status: O.status,
+          discountedTotal: (Oe == null ? void 0 : Oe.total) ?? null,
+          originalTotal: (Oe == null ? void 0 : Oe.originalTotal) ?? null,
+          dailyRate: D.amount || D.amountWithTaxesFees,
+          currency: D.currencyCode,
+          dailyPrices: Mn,
+          taxes: ((_ = (y = (k = $ == null ? void 0 : $.Total) == null ? void 0 : k.Price) == null ? void 0 : y.Tax) == null ? void 0 : _.Amount) || 0,
+          fees: ((x = (b = (A = $ == null ? void 0 : $.Total) == null ? void 0 : A.Price) == null ? void 0 : b.Fees) == null ? void 0 : x.Amount) || 0,
+          startDate: (E = Pe.startDate) == null ? void 0 : E.split("T")[0],
+          endDate: (U = Pe.endDate) == null ? void 0 : U.split("T")[0],
+          nights: Mn.length || null,
+          adults: Un.numAdults || 1,
+          children: Un.numChildren || 0,
+          hotelId: String(L.hotelId),
+          chainId: String(L.chainId),
+          bedDescription: D.bedDescription,
+          bedType: D.bedType,
+          bedQuantity: D.bedQuantity,
+          maxRoomSize: D.maxRoomSize,
+          minRoomSize: D.minRoomSize,
+          guestLimit: D.guestLimit,
+          inventory: D.inventory,
+          bookingPolicyCode: D.bookingPolicyCode,
+          cancelPolicyCode: D.cancelPolicyCode,
+          status: L.status,
           type: "room",
           quantity: 1,
-          addons: O.addOns || [],
-          image: R.coverImage || ((Ye = (se = R.imageUrls) == null ? void 0 : se[0]) == null ? void 0 : Ye.Path) || null
+          addons: L.addOns || [],
+          image: D.coverImage || ((Ae = (z = D.imageUrls) == null ? void 0 : z[0]) == null ? void 0 : Ae.Path) || null
         };
-        t.push(nr), s += gs;
+        t.push($i), n += Fn;
       }
-    } catch (J) {
-      console.error("SynXis: Error extracting cart API data:", J);
+    } catch (Z) {
+      console.error("SynXis: Error extracting cart API data:", Z);
     }
-    const a = n.map(
-      (J) => {
-        var K;
-        return ((K = this.getCapturedSynxisReservation(J)) == null ? void 0 : K.total) ?? null;
+    const a = s.map(
+      (Z) => {
+        var G;
+        return ((G = this.getCapturedSynxisReservation(Z)) == null ? void 0 : G.total) ?? null;
       }
     );
-    return a.length > 0 && a.every((J) => J !== null && J > 0) ? s = a.reduce(
-      (J, K) => J + K,
+    return a.length > 0 && a.every((Z) => Z !== null && Z > 0) ? n = a.reduce(
+      (Z, G) => Z + G,
       0
-    ) : s = this.selectSynxisTotal(s, r), { products: t, total: s };
+    ) : n = this.selectSynxisTotal(n, r), { products: t, total: n };
   }
   /**
    * Pick the root total from the cart API sum and the DOM-visible price.
@@ -8362,18 +9289,18 @@ const B = class B {
    * we take the DOM price, then the campaign average.
    */
   selectSynxisTotal(e, t) {
-    const s = t !== null && t > 0 ? t : null;
+    const n = t !== null && t > 0 ? t : null;
     if (e > 0) {
-      if (s !== null) {
-        if (s <= e && s > e * 0.5)
-          return s;
+      if (n !== null) {
+        if (n <= e && n > e * 0.5)
+          return n;
         console.warn(
-          `SynXis: Ignoring DOM total ${s}, API total is ${e}`
+          `SynXis: Ignoring DOM total ${n}, API total is ${e}`
         );
       }
       return e;
     }
-    return s !== null ? s : this.totalAverage || 0;
+    return n !== null ? n : this.totalAverage || 0;
   }
   /**
    * Wrap window.fetch and XMLHttpRequest so the SBE's createReservation
@@ -8384,23 +9311,23 @@ const B = class B {
    * nothing captured, extractSynxisCartApiData() silently falls back.
    */
   installSynxisReservationCapture() {
-    if (!(rn || typeof window > "u")) {
-      rn = !0;
+    if (!(Ls || typeof window > "u")) {
+      Ls = !0;
       try {
         if (typeof window.fetch == "function") {
           const e = window.fetch;
-          window.fetch = (t, s) => {
-            const n = e.call(window, t, s);
+          window.fetch = (t, n) => {
+            const s = e.call(window, t, n);
             try {
               const r = typeof t == "string" ? t : t instanceof URL ? t.href : t == null ? void 0 : t.url;
-              this.isSynxisCreateReservationUrl(r) && n.then(
+              this.isSynxisCreateReservationUrl(r) && s.then(
                 (o) => this.readSynxisReservationResponse(o),
                 () => {
                 }
               );
             } catch {
             }
-            return n;
+            return s;
           };
         }
       } catch (e) {
@@ -8409,7 +9336,7 @@ const B = class B {
       try {
         const e = typeof XMLHttpRequest < "u" ? XMLHttpRequest.prototype : null;
         if (e) {
-          const t = e.open, s = e.send, n = this;
+          const t = e.open, n = e.send, s = this;
           e.open = function(...r) {
             try {
               this.__eiSynxisUrl = String(r[1] ?? "");
@@ -8418,18 +9345,18 @@ const B = class B {
             return t.apply(this, r);
           }, e.send = function(...r) {
             try {
-              n.isSynxisCreateReservationUrl(
+              s.isSynxisCreateReservationUrl(
                 this.__eiSynxisUrl
               ) && this.addEventListener("loadend", () => {
                 try {
                   const o = this.responseType === "" || this.responseType === "text" ? JSON.parse(this.responseText) : this.response;
-                  n.captureSynxisReservationResponse(o);
+                  s.captureSynxisReservationResponse(o);
                 } catch {
                 }
               });
             } catch {
             }
-            return s.apply(this, r);
+            return n.apply(this, r);
           };
         }
       } catch (e) {
@@ -8439,7 +9366,7 @@ const B = class B {
   }
   isSynxisCreateReservationUrl(e) {
     return typeof e == "string" && e.toLowerCase().includes(
-      Sa.toLowerCase()
+      vc.toLowerCase()
     );
   }
   readSynxisReservationResponse(e) {
@@ -8462,26 +9389,23 @@ const B = class B {
    * once so the real layout can be confirmed on a live checkout.
    */
   captureSynxisReservationResponse(e) {
-    var t, s, n, r, o, a;
+    var t, n, s, r, o, a;
     try {
       const c = this.findSynxisReservationNode(e);
       if (!c)
         return null;
-      const l = c.node, u = ((s = (t = l.Prices) == null ? void 0 : t.Total) == null ? void 0 : s.Total) ?? ((r = (n = l.prices) == null ? void 0 : n.Total) == null ? void 0 : r.Total) ?? {}, d = l.Id ?? l.id, h = Number(u.AmountWithTaxesFees ?? u.Amount);
-      if (!d || !Number.isFinite(h) || h <= 0)
+      const l = c.node, u = ((n = (t = l.Prices) == null ? void 0 : t.Total) == null ? void 0 : n.Total) ?? ((r = (s = l.prices) == null ? void 0 : s.Total) == null ? void 0 : r.Total) ?? {}, d = l.Id ?? l.id, f = Number(u.AmountWithTaxesFees ?? u.Amount);
+      if (!d || !Number.isFinite(f) || f <= 0)
         return null;
-      const f = Number(u.OriginalAmount), g = {
+      const p = Number(u.OriginalAmount), g = {
         id: String(d),
-        total: h,
-        originalTotal: u.OriginalAmount != null && Number.isFinite(f) ? f : null,
+        total: f,
+        originalTotal: u.OriginalAmount != null && Number.isFinite(p) ? p : null,
         currency: l.CurrencyCode ?? l.currencyCode ?? ((a = (o = l.Prices) == null ? void 0 : o.Total) == null ? void 0 : a.CurrencyCode) ?? u.CurrencyCode ?? null,
         hasDiscount: l.hasDiscount ?? l.HasDiscount,
         promotionDiscount: l.promotionDiscount ?? l.PromotionDiscount ?? null
       };
-      return Lt.set(g.id, g), this.saveToSessionStorage(
-        nn + g.id,
-        JSON.stringify(g)
-      ), g;
+      return Ye.set(g.id, g), Xe.delete(g.id), this.storeCapturedSynxisReservations(), g;
     } catch (c) {
       return console.warn(
         "SynXis: Could not read createReservation response:",
@@ -8493,24 +9417,24 @@ const B = class B {
    * Find the first object that looks like a reservation (has an Id and
    * Prices.Total.Total), searching a few levels into wrappers and arrays.
    */
-  findSynxisReservationNode(e, t = "", s = 0) {
+  findSynxisReservationNode(e, t = "", n = 0) {
     var o, a, c, l;
-    if (!e || typeof e != "object" || s > 4)
+    if (!e || typeof e != "object" || n > 4)
       return null;
-    const n = ((a = (o = e.Prices) == null ? void 0 : o.Total) == null ? void 0 : a.Total) ?? ((l = (c = e.prices) == null ? void 0 : c.Total) == null ? void 0 : l.Total);
-    if (n && typeof n == "object" && (e.Id ?? e.id))
+    const s = ((a = (o = e.Prices) == null ? void 0 : o.Total) == null ? void 0 : a.Total) ?? ((l = (c = e.prices) == null ? void 0 : c.Total) == null ? void 0 : l.Total);
+    if (s && typeof s == "object" && (e.Id ?? e.id))
       return { node: e, path: t };
     const r = Array.isArray(e) ? e.map((u, d) => [String(d), u]) : Object.entries(e);
     for (const [u, d] of r) {
       if (!d || typeof d != "object")
         continue;
-      const h = this.findSynxisReservationNode(
+      const f = this.findSynxisReservationNode(
         d,
         t ? `${t}.${u}` : u,
-        s + 1
+        n + 1
       );
-      if (h)
-        return h;
+      if (f)
+        return f;
     }
     return null;
   }
@@ -8518,19 +9442,35 @@ const B = class B {
    * Captured reservation by id: memory first, then the sessionStorage copy
    * written on the room-selection page.
    */
+  /**
+   * Captured reservations go into sessionStorage (for the checkout page,
+   * when that is a page load away) only once the visitor has agreed to
+   * cart reminders or accepted marketing storage. Until then they are
+   * held on the page.
+   */
+  storeCapturedSynxisReservations() {
+    Xe.size === Ye.size || !w.allowsStorage() || Ye.forEach((e, t) => {
+      Xe.has(t) || (this.saveToSessionStorage(
+        Rs + t,
+        JSON.stringify(e)
+      ), Xe.add(t));
+    });
+  }
   getCapturedSynxisReservation(e) {
     if (!e)
       return null;
-    const t = String(e), s = Lt.get(t);
-    if (s)
-      return s;
-    const n = this.getFromSessionStorage(nn + t);
-    if (!n)
+    const t = String(e);
+    this.storeCapturedSynxisReservations();
+    const n = Ye.get(t);
+    if (n)
+      return n;
+    const s = this.getFromSessionStorage(Rs + t);
+    if (!s)
       return null;
     try {
-      const r = JSON.parse(n);
+      const r = JSON.parse(s);
       if (r && typeof r.total == "number")
-        return Lt.set(t, r), r;
+        return Ye.set(t, r), Xe.add(t), r;
     } catch {
     }
     return null;
@@ -8567,14 +9507,14 @@ const B = class B {
     const t = String(e).replace(/[^\d,.-]/g, "");
     if (!t)
       return null;
-    const s = t.lastIndexOf("."), n = t.lastIndexOf(",");
+    const n = t.lastIndexOf("."), s = t.lastIndexOf(",");
     let r;
-    if (s !== -1 && n !== -1)
-      r = s > n ? t.replace(/,/g, "") : t.replace(/\./g, "").replace(",", ".");
-    else if (s === -1 && n === -1)
+    if (n !== -1 && s !== -1)
+      r = n > s ? t.replace(/,/g, "") : t.replace(/\./g, "").replace(",", ".");
+    else if (n === -1 && s === -1)
       r = t;
     else {
-      const a = s !== -1 ? "." : ",", c = Math.max(s, n), l = t.split(a).length - 1, u = t.length - c - 1;
+      const a = n !== -1 ? "." : ",", c = Math.max(n, s), l = t.split(a).length - 1, u = t.length - c - 1;
       r = l > 1 || u === 3 ? t.split(a).join("") : t.replace(a, ".");
     }
     const o = parseFloat(r);
@@ -8585,13 +9525,13 @@ const B = class B {
    */
   getSynxisSessionIds() {
     const e = this.getCookie("sbeSessionID"), t = this.getCookie("shoppingCartId");
-    let s = null, n = null;
-    if (typeof window < "u" && (s = new URLSearchParams(window.location.search).get("sbe_rc"), s))
+    let n = null, s = null;
+    if (typeof window < "u" && (n = new URLSearchParams(window.location.search).get("sbe_rc"), n))
       try {
-        n = atob(s);
+        s = atob(n);
       } catch {
       }
-    return !e && !t && !s ? null : { sbeSessionId: e, shoppingCartId: t, sbeRc: s, sbeRcDecoded: n };
+    return !e && !t && !n ? null : { sbeSessionId: e, shoppingCartId: t, sbeRc: n, sbeRcDecoded: s };
   }
   /**
    * Get SynXis-related entries from window.dataLayer (fallback)
@@ -8601,8 +9541,8 @@ const B = class B {
       return null;
     const e = window.dataLayer;
     return Array.isArray(e) ? e.filter((t) => {
-      var s, n;
-      return t.Cart || ((s = t.ecommerce) == null ? void 0 : s.checkout) || ((n = t.ecommerce) == null ? void 0 : n.items) || t.HName || t.HOTEL_ID || t.event === "checkout" || t.event === "checkoutLoad" || t.event === "app" || t.event === "purchase" || t.event === "confirmation" || t.event === "rooms.add" || t.TotalCost != null;
+      var n, s;
+      return t.Cart || ((n = t.ecommerce) == null ? void 0 : n.checkout) || ((s = t.ecommerce) == null ? void 0 : s.items) || t.HName || t.HOTEL_ID || t.event === "checkout" || t.event === "checkoutLoad" || t.event === "app" || t.event === "purchase" || t.event === "confirmation" || t.event === "rooms.add" || t.TotalCost != null;
     }) : null;
   }
   /**
@@ -8610,11 +9550,11 @@ const B = class B {
    */
   extractSynxisProductsFromDataLayer(e) {
     const t = [];
-    let s = 0;
+    let n = 0;
     try {
-      const n = e.find((o) => o.event === "checkout") || e.find((o) => o.event === "purchase") || e.find((o) => o.event === "app" && o.Cart) || e.find((o) => o.Cart) || e.find((o) => o.event === "app") || {};
-      s = n.TotalCostWithTax || n.TotalCost || n.ItineraryPrice || this.totalAverage || 0;
-      const r = n.Cart || [];
+      const s = e.find((o) => o.event === "checkout") || e.find((o) => o.event === "purchase") || e.find((o) => o.event === "app" && o.Cart) || e.find((o) => o.Cart) || e.find((o) => o.event === "app") || {};
+      n = s.TotalCostWithTax || s.TotalCost || s.ItineraryPrice || this.totalAverage || 0;
+      const r = s.Cart || [];
       r.length > 0 ? r.forEach((o) => {
         t.push({
           id: o.RoomCode || o.HOTEL_ID,
@@ -8639,30 +9579,30 @@ const B = class B {
           taxes: o.Taxes || 0,
           status: o.DetailedResvStatus || o.ResvStatus
         });
-      }) : (n.RoomCode || n.RoomName) && t.push({
-        id: n.RoomCode || n.HOTEL_ID,
-        name: n.RoomName || "Room",
-        price: s,
+      }) : (s.RoomCode || s.RoomName) && t.push({
+        id: s.RoomCode || s.HOTEL_ID,
+        name: s.RoomName || "Room",
+        price: n,
         quantity: 1,
         type: "room",
-        startDate: n.ArrivalDt,
-        endDate: n.DepartDt,
-        roomCode: n.RoomCode,
-        rateCode: n.RateCode,
-        rateName: n.RateName,
-        hotelName: n.HName,
-        hotelId: n.HOTEL_ID,
-        nights: n.NightsQty,
-        adults: n.AdultQty,
-        children: n.ChildQty,
-        dailyRate: n.ItineraryDailyRate,
-        currency: n.CurrCode,
-        taxes: n.Taxes || 0
+        startDate: s.ArrivalDt,
+        endDate: s.DepartDt,
+        roomCode: s.RoomCode,
+        rateCode: s.RateCode,
+        rateName: s.RateName,
+        hotelName: s.HName,
+        hotelId: s.HOTEL_ID,
+        nights: s.NightsQty,
+        adults: s.AdultQty,
+        children: s.ChildQty,
+        dailyRate: s.ItineraryDailyRate,
+        currency: s.CurrCode,
+        taxes: s.Taxes || 0
       });
-    } catch (n) {
-      console.error("SynXis: Error extracting dataLayer data:", n);
+    } catch (s) {
+      console.error("SynXis: Error extracting dataLayer data:", s);
     }
-    return { products: t, total: s };
+    return { products: t, total: n };
   }
   /**
    * Read basket data from an Elina PMS booking page (e.g. /Confirm/SignUpOnBooking).
@@ -8680,8 +9620,8 @@ const B = class B {
         return null;
       const t = this.getElinapmsSessionIds();
       t && (this._elinapmsSessionIds = t);
-      const s = this.readElinapmsStay(document), n = Array.from(e).map((o) => {
-        const a = o, c = this.readElinapmsStay(a) ?? s;
+      const n = this.readElinapmsStay(document), s = Array.from(e).map((o) => {
+        const a = o, c = this.readElinapmsStay(a) ?? n;
         return {
           id: a.dataset.id,
           name: a.dataset.tagname,
@@ -8694,7 +9634,7 @@ const B = class B {
           ...c ?? {}
         };
       }), r = this.extractElinapmsTotal();
-      return { products: n, total: r };
+      return { products: s, total: r };
     } catch (e) {
       return console.error("Error extracting Elina PMS basket:", e), null;
     }
@@ -8706,15 +9646,15 @@ const B = class B {
    */
   readElinapmsStay(e) {
     try {
-      const t = e.dataset, s = t && t.startdate && t.enddate ? e : e.querySelector("[data-startdate][data-enddate]");
-      if (!s) return null;
-      const n = /^(\d{4})-(\d{2})-(\d{2})/, r = n.exec(s.dataset.startdate ?? ""), o = n.exec(s.dataset.enddate ?? "");
+      const t = e.dataset, n = t && t.startdate && t.enddate ? e : e.querySelector("[data-startdate][data-enddate]");
+      if (!n) return null;
+      const s = /^(\d{4})-(\d{2})-(\d{2})/, r = s.exec(n.dataset.startdate ?? ""), o = s.exec(n.dataset.enddate ?? "");
       if (!r || !o) return null;
       const a = r[0], c = o[0], l = Math.round(
         (Date.UTC(+o[1], +o[2] - 1, +o[3]) - Date.UTC(+r[1], +r[2] - 1, +r[3])) / 864e5
       );
       if (l < 1 || l > 60) return null;
-      const u = Number(s.dataset.nights), d = Number.isInteger(u) && u > 0 ? u : l;
+      const u = Number(n.dataset.nights), d = Number.isInteger(u) && u > 0 ? u : l;
       return { startDate: a, endDate: c, nights: d };
     } catch {
       return null;
@@ -8737,14 +9677,14 @@ const B = class B {
     const t = document.getElementById("accommodationTotal");
     if (!t)
       return this.totalAverage;
-    const s = t.querySelector(".formattedCurrency"), n = s ? this.parseElinapmsNumber(s.textContent) : 0, r = t.querySelector(".plusFees"), o = r ? this.parseElinapmsNumber(r.dataset.att) : 0;
+    const n = t.querySelector(".formattedCurrency"), s = n ? this.parseElinapmsNumber(n.textContent) : 0, r = t.querySelector(".plusFees"), o = r ? this.parseElinapmsNumber(r.dataset.att) : 0;
     let a = 0;
     const c = document.getElementById("addonsTotal");
     if (c) {
       const l = c.querySelector(".formattedCurrency");
       a = l ? this.parseElinapmsNumber(l.textContent) : 0;
     }
-    return n + o + a;
+    return s + o + a;
   }
   /**
    * Read Elina PMS / Norgesbooking session identifiers from cookies.
@@ -8767,11 +9707,11 @@ const B = class B {
    * Get cookie value by name
    */
   getCookie(e) {
-    var n;
+    var s;
     if (typeof document > "u")
       return null;
-    const s = `; ${document.cookie}`.split(`; ${e}=`);
-    return s.length === 2 && ((n = s.pop()) == null ? void 0 : n.split(";").shift()) || null;
+    const n = `; ${document.cookie}`.split(`; ${e}=`);
+    return n.length === 2 && ((s = n.pop()) == null ? void 0 : s.split(";").shift()) || null;
   }
   contactInput(e) {
     var t;
@@ -8793,8 +9733,8 @@ const B = class B {
    * keep the keys they had when the address came from BookVisit's own form.
    */
   contactFieldName(e) {
-    var t, s, n;
-    return ((n = (s = (t = this.campaign) == null ? void 0 : t.input_mapping) == null ? void 0 : s.field_mappings) == null ? void 0 : n[e]) ?? B.CONTACT_DEFAULT_FIELDS[e] ?? e;
+    var t, n, s;
+    return ((s = (n = (t = this.campaign) == null ? void 0 : t.input_mapping) == null ? void 0 : n.field_mappings) == null ? void 0 : s[e]) ?? j.CONTACT_DEFAULT_FIELDS[e] ?? e;
   }
   /**
    * Keep contact details for our contact section that were not typed into
@@ -8802,15 +9742,15 @@ const B = class B {
    * visitor has given since.
    */
   static rememberContact(e) {
-    const { countryCode: t, number: s } = e.phone ? U.splitPhone(e) : { countryCode: null, number: "" }, n = {
+    const { countryCode: t, number: n } = e.phone ? H.splitPhone(e) : { countryCode: null, number: "" }, s = {
       emailAddress: e.email,
       phoneCountryCode: t,
-      phoneNumber: s
+      phoneNumber: n
     };
     try {
-      for (const r of Object.keys(n)) {
-        const o = B.CONTACT_STORAGE_KEYS[r];
-        n[r] && !sessionStorage.getItem(o) && sessionStorage.setItem(o, n[r]);
+      for (const r of Object.keys(s)) {
+        const o = j.CONTACT_STORAGE_KEYS[r];
+        s[r] && !sessionStorage.getItem(o) && sessionStorage.setItem(o, s[r]);
       }
     } catch {
     }
@@ -8831,32 +9771,30 @@ const B = class B {
    * not uploaded by itself, only with the next thing the visitor fills in.
    */
   seedContactInputs() {
-    var e, t;
-    for (const s of this.contactInputs()) {
-      if (s.value)
+    var e;
+    for (const t of this.contactInputs()) {
+      if (t.value)
         continue;
-      const n = s.dataset.eiContact ?? "", r = B.CONTACT_STORAGE_KEYS[n], o = (r ? this.getFromSessionStorage(r) : null) || (n === "emailAddress" ? (e = U.clean(
-        this.getFromSessionStorage(de.STORAGE_KEY),
-        null,
-        null
-      )) == null ? void 0 : e.email : null);
-      o && (s.value = o, this.saveContactToStorage(s), (t = this.inputDetector) == null || t.setField(this.contactFieldName(n), o, {
+      const n = t.dataset.eiContact ?? "", s = j.CONTACT_STORAGE_KEYS[n], r = (s ? this.getFromSessionStorage(s) : null) || (n === "emailAddress" ? ee.currentEmail() : null);
+      r && (t.value = r, this.saveContactToStorage(t), (e = this.inputDetector) == null || e.setField(this.contactFieldName(n), r, {
         silent: !0
       }));
     }
   }
   /** An emptied input forgets its stored value too. */
   saveContactToStorage(e) {
-    var n;
-    const t = B.CONTACT_STORAGE_KEYS[e.dataset.eiContact ?? ""];
+    var s;
+    const t = j.CONTACT_STORAGE_KEYS[e.dataset.eiContact ?? ""];
     if (!t)
       return;
-    const s = e.value.trim();
-    if (s) {
-      this.saveToSessionStorage(t, s), e.dataset.eiContact === "emailAddress" && this.getFromSessionStorage(de.STORAGE_KEY) && ((n = U.clean(s, null, null)) != null && n.email) && this.saveToSessionStorage(de.STORAGE_KEY, s);
+    const n = e.value.trim();
+    if (n) {
+      if (!w.isGranted())
+        return;
+      this.saveToSessionStorage(t, n), e.dataset.eiContact === "emailAddress" && ee.currentEmail() && ((s = H.clean(n, null, null)) != null && s.email) && (ee.forgetEmail(), this.saveToSessionStorage(ee.STORAGE_KEY, n));
       return;
     }
-    this.removeFromSessionStorage(t), e.dataset.eiContact === "emailAddress" && this.removeFromSessionStorage(de.STORAGE_KEY);
+    this.removeFromSessionStorage(t), e.dataset.eiContact === "emailAddress" && ee.forgetEmail();
   }
   /**
    * A contact input the visitor filled in is stored on the cart session and
@@ -8869,17 +9807,17 @@ const B = class B {
     const t = e.target;
     if (this.saveContactToStorage(t), !this.inputDetector)
       return;
-    const s = t.dataset.eiContact ?? "", n = t.value.trim();
-    if (n) {
-      const o = s === "phoneNumber" ? (r = this.contactInput("phoneCountryCode")) == null ? void 0 : r.value.trim() : "";
+    const n = t.dataset.eiContact ?? "", s = t.value.trim();
+    if (s) {
+      const o = n === "phoneNumber" ? (r = this.contactInput("phoneCountryCode")) == null ? void 0 : r.value.trim() : "";
       o && this.inputDetector.setField(
         this.contactFieldName("phoneCountryCode"),
         o,
         { silent: !0 }
-      ), this.inputDetector.setField(this.contactFieldName(s), n), this.copyContactToCheckout();
+      ), this.inputDetector.setField(this.contactFieldName(n), s), this.copyContactToCheckout();
       return;
     }
-    this.inputDetector.removeField(this.contactFieldName(s)), s === "phoneNumber" && this.inputDetector.removeField(
+    this.inputDetector.removeField(this.contactFieldName(n)), n === "phoneNumber" && this.inputDetector.removeField(
       this.contactFieldName("phoneCountryCode")
     );
   }
@@ -8888,15 +9826,291 @@ const B = class B {
    * they do not type it twice. Fields they already filled are left alone.
    */
   copyContactToCheckout() {
-    var t, s, n, r;
+    var t, n, s, r;
     if (!((t = this.autofieldSection) != null && t.isConnected))
       return;
-    const e = U.clean(
-      (s = this.contactInput("emailAddress")) == null ? void 0 : s.value,
-      (n = this.contactInput("phoneNumber")) == null ? void 0 : n.value,
+    const e = H.clean(
+      (n = this.contactInput("emailAddress")) == null ? void 0 : n.value,
+      (s = this.contactInput("phoneNumber")) == null ? void 0 : s.value,
       (r = this.contactInput("phoneCountryCode")) == null ? void 0 : r.value
     );
     e && this.contactPrefill.fill(e);
+  }
+  // -----------------------------------------------------------------
+  // Consent to cart reminders (see CartConsent)
+  // -----------------------------------------------------------------
+  /**
+   * The visitor answered our question, the site reported an answer, or
+   * marketing consent came or went.
+   */
+  handleCartConsentChange() {
+    const e = w.isGranted(), t = e !== this.consentGranted;
+    this.consentGranted = e, e ? (this.storeCapturedSynxisReservations(), ee.storeHeldEmail(), t && this.captureAfterConsent()) : t ? this.withdrawCartConsent() : this.withdrawRefusedCart(), this.syncAutofields(), this.syncPageConsent();
+  }
+  /**
+   * The visitor agreed after they had started typing: what they gave is
+   * now kept and uploaded, as it would have been had they agreed first.
+   */
+  captureAfterConsent() {
+    var e;
+    this.setWithdrawnSessionId(null);
+    for (const t of this.contactInputs())
+      t.value.trim() && this.saveContactToStorage(t);
+    (e = this.inputDetector) != null && e.hasEmailOrPhoneNumber() && this.debouncedHandleContentUpdate(
+      this.inputDetector.getContent(),
+      this._sessionId
+    );
+  }
+  /**
+   * The visitor took their yes back. Nothing more is uploaded (the gate in
+   * handleContentUpdate), the contact details kept in this browser session
+   * go, and a cart already captured is withdrawn on the backend so that no
+   * reminder is sent for it.
+   */
+  async withdrawCartConsent() {
+    if (!this.isWithdrawing) {
+      this.isWithdrawing = !0;
+      try {
+        await this.sendCartWithdrawal();
+      } finally {
+        this.isWithdrawing = !1;
+      }
+    }
+  }
+  /**
+   * Withdraw a stored cart the visitor has said no to, when that has not
+   * been done yet: the "no" came on another page, before this tool
+   * started, as a first answer, or the request for it failed.
+   */
+  withdrawRefusedCart() {
+    this._sessionId && !w.isGranted() && w.isRefused() && this.withdrawnSessionId() !== this._sessionId && this.withdrawCartConsent();
+  }
+  withdrawnSessionId() {
+    try {
+      return localStorage.getItem(j.WITHDRAWN_KEY);
+    } catch {
+      return null;
+    }
+  }
+  setWithdrawnSessionId(e) {
+    try {
+      e ? localStorage.setItem(j.WITHDRAWN_KEY, e) : localStorage.removeItem(j.WITHDRAWN_KEY);
+    } catch {
+    }
+  }
+  async sendCartWithdrawal() {
+    this.debounceTimer && (clearTimeout(this.debounceTimer), this.debounceTimer = void 0), this.pendingContentUpdate = void 0;
+    for (const t of Object.values(j.CONTACT_STORAGE_KEYS))
+      this.removeFromSessionStorage(t);
+    for (let t = 0; t < 250 && this.isSubmitting; t++)
+      await new Promise((n) => setTimeout(n, 100));
+    this.resetChangeTracking();
+    const e = this._sessionId;
+    if (!(!e || w.isGranted()))
+      try {
+        const t = await this.supabaseService.submitCartSession({
+          organization_id: this.options.organizationId,
+          checkout_campaign_id: this.options.checkoutCampaignId,
+          id: e,
+          content: {},
+          consent: w.withdrawal()
+        });
+        t != null && t.success && !w.isGranted() && this.setWithdrawnSessionId(e);
+      } catch (t) {
+        console.error("Error withdrawing cart consent:", t);
+      }
+  }
+  /** Ask our own question, once at a time. */
+  askForCartConsent() {
+    if (this.consentPopup.isVisible())
+      return;
+    const e = w.settings(), t = gn(e);
+    this.consentPopup.show({
+      config: e,
+      resolved: t,
+      onAccept: () => {
+        this.pushConsentEvent("ei_cart_consent_granted", "popup"), w.grant(
+          "popup",
+          Va(t.texts),
+          t.locale
+        );
+      },
+      onDecline: () => {
+        this.pushConsentEvent("ei_cart_consent_declined", "popup"), w.deny("popup");
+      }
+    }), this.hasTrackedConsentShown || (this.hasTrackedConsentShown = !0, this.pushConsentEvent("ei_cart_consent_shown", "popup"));
+  }
+  /** Our checkbox, showing the answer the visitor has given. */
+  cartConsentCheckbox() {
+    if (!this.consentCheckbox) {
+      const n = w.settings(), s = gn(n);
+      this.consentCheckbox = Ga({
+        config: n,
+        resolved: s,
+        checked: w.ownAnswer() === "granted",
+        onChange: (r) => {
+          r ? (this.pushConsentEvent(
+            "ei_cart_consent_granted",
+            "checkbox"
+          ), w.grant(
+            "checkbox",
+            s.texts.checkbox,
+            s.locale
+          )) : (this.pushConsentEvent(
+            "ei_cart_consent_declined",
+            "checkbox"
+          ), w.deny("checkbox"));
+        }
+      });
+    }
+    const e = this.consentCheckbox.querySelector("input"), t = w.ownAnswer() === "granted";
+    return e && e.checked !== t && (e.checked = t), this.consentCheckbox;
+  }
+  /**
+   * BookVisit: our checkbox inside the contact section, for visitors who
+   * have answered our own question. Not for those whose yes came from the
+   * site's consent tool: they change it there.
+   */
+  syncSectionConsentCheckbox() {
+    var n, s;
+    const e = (n = this.autofieldSection) == null ? void 0 : n.querySelector(
+      "[data-ei-autofields-card]"
+    );
+    if (!e)
+      return;
+    if (!w.showsCheckbox()) {
+      ((s = this.consentCheckbox) == null ? void 0 : s.parentElement) === e && this.consentCheckbox.remove();
+      return;
+    }
+    const t = this.cartConsentCheckbox();
+    t.parentElement !== e && e.appendChild(t);
+  }
+  /**
+   * Checkouts without our contact section: watch the page for its own
+   * e-mail or phone field. Booking engines render their forms late and
+   * without a page load.
+   */
+  watchPageForContactFields() {
+    typeof document > "u" || (typeof MutationObserver < "u" && (this.consentObserver = new MutationObserver(() => {
+      this.consentSyncTimer || (this.consentSyncTimer = setTimeout(() => {
+        this.consentSyncTimer = void 0, this.syncPageConsent();
+      }, j.LISTENER_REFRESH_MS));
+    }), this.consentObserver.observe(document.body, {
+      childList: !0,
+      subtree: !0
+    })), document.addEventListener("focusin", this.boundNoteContactFocus, !0), this.syncPageConsent());
+  }
+  /**
+   * Ask the visitor when the page has a contact field, and keep our
+   * checkbox next to that field once they have answered.
+   */
+  syncPageConsent() {
+    var n, s, r;
+    if (!this.asksByPageFields || typeof document > "u")
+      return;
+    const e = this.pageConsentAnchor();
+    if (!e) {
+      this.consentPopup.hide(), (n = this.consentCheckbox) == null || n.remove();
+      return;
+    }
+    if (w.needsAnswer()) {
+      (s = this.consentCheckbox) == null || s.remove(), this.askForCartConsent();
+      return;
+    }
+    if (this.consentPopup.hide(), !w.showsCheckbox()) {
+      (r = this.consentCheckbox) == null || r.remove();
+      return;
+    }
+    const t = this.cartConsentCheckbox();
+    e.nextElementSibling !== t && e.insertAdjacentElement("afterend", t);
+  }
+  /**
+   * The element our checkbox goes after: the one the campaign names
+   * (`config.consent.checkbox_selector`), or else the page's e-mail or
+   * phone field together with the label and wrapper that hold only it.
+   */
+  pageConsentAnchor() {
+    var r, o, a, c, l;
+    const e = w.settings().checkbox_selector;
+    if (typeof e == "string" && e.trim())
+      try {
+        const u = document.querySelector(e);
+        if (u)
+          return u;
+      } catch {
+      }
+    const t = (o = (r = this.inputDetector) == null ? void 0 : r.hasMapping) != null && o.call(r) ? (c = (a = this.inputDetector).findContactInput) == null ? void 0 : c.call(a) : (l = this.engagedContactInput) != null && l.isConnected ? this.engagedContactInput : null;
+    if (!t)
+      return null;
+    const n = (u) => Array.from(
+      u.querySelectorAll("input, select, textarea")
+    ).filter(
+      (d) => !d.closest("[data-ei-cart-consent-checkbox]")
+    ).length;
+    let s = t;
+    for (let u = 0; u < 2; u++) {
+      const d = s.parentElement;
+      if (!d || d === document.body || d.parentElement === document.body || !/^(DIV|LABEL|SPAN|P)$/.test(d.tagName) || n(d) !== 1)
+        break;
+      s = d;
+    }
+    return s;
+  }
+  /** Whether the cart has anything in it, by the campaign's own source. */
+  async cartHasProducts() {
+    var e, t, n, s;
+    try {
+      if (((e = this.campaign) == null ? void 0 : e.type) === "bookvisit") {
+        const r = await this.withBasketTimeout(
+          this.fetchBookVisitBasket()
+        );
+        return ((r == null ? void 0 : r.products.length) ?? 0) > 0;
+      }
+      if (((t = this.campaign) == null ? void 0 : t.type) === "synxis") {
+        const r = await this.withBasketTimeout(
+          this.fetchSynxisBasket()
+        );
+        return ((r == null ? void 0 : r.products.length) ?? 0) > 0;
+      }
+      if (((n = this.campaign) == null ? void 0 : n.type) === "elinapms") {
+        const r = await this.fetchElinapmsBasket();
+        return ((r == null ? void 0 : r.products.length) ?? 0) > 0;
+      }
+      return (((s = this.productDetector) == null ? void 0 : s.detectProducts()) ?? []).length > 0;
+    } catch {
+      return !1;
+    }
+  }
+  /**
+   * The visitor asked for a reminder in the popup shown on leaving: that
+   * is their agreement, and the address goes on the cart like one typed
+   * into the contact fields.
+   */
+  captureExitEmail(e, t, n) {
+    var r;
+    w.grant("exit_popup", t, n);
+    const s = this.contactInput("emailAddress");
+    s && !s.value.trim() && (s.value = e, this.saveContactToStorage(s)), (r = this.inputDetector) == null || r.setField(
+      this.contactFieldName("emailAddress"),
+      e
+    );
+  }
+  pushExitEvent(e) {
+    try {
+      const t = window;
+      t.dataLayer = t.dataLayer || [], t.dataLayer.push({ event: e });
+    } catch (t) {
+      console.warn("Failed to push exit event to dataLayer:", t);
+    }
+  }
+  /** GA4 custom events for the consent question, like ei_autofields_shown. */
+  pushConsentEvent(e, t) {
+    try {
+      const n = window;
+      n.dataLayer = n.dataLayer || [], n.dataLayer.push({ event: e, ei_cart_consent_via: t });
+    } catch (n) {
+      console.warn("Failed to push consent event to dataLayer:", n);
+    }
   }
   /**
    * Check if we're on the payment page and fill in fields from sessionStorage
@@ -8912,7 +10126,7 @@ const B = class B {
     if (typeof document > "u")
       return;
     let e = 0;
-    const t = 30, s = 300, n = (o) => {
+    const t = 30, n = 300, s = (o) => {
       let a = !0;
       const c = this.getFromSessionStorage("autofield_email");
       if (c) {
@@ -8938,49 +10152,49 @@ const B = class B {
           d.value = l, d.dispatchEvent(
             new Event("change", { bubbles: !0 })
           );
-          const f = o.querySelector(
+          const p = o.querySelector(
             '#registrationManualPhonePrefix input[type="text"]'
           );
-          f && (f.value = l, f.dispatchEvent(
+          p && (p.value = l, p.dispatchEvent(
             new Event("input", { bubbles: !0 })
-          ), f.dispatchEvent(
+          ), p.dispatchEvent(
             new Event("change", { bubbles: !0 })
           ));
           const g = o.getElementById(
             "registrationManualPhonePrefix"
           );
           if (g) {
-            const y = g.querySelector(
+            const v = g.querySelector(
               ".css-1yh68ch-singleValue"
             );
-            y && (y.textContent = l);
+            v && (v.textContent = l);
           }
         } else l && !d && (a = !1);
-        const h = o.getElementById(
+        const f = o.getElementById(
           "registrationManualPhoneNumber"
         );
-        h && u && !h.value ? (h.value = u, h.dispatchEvent(
+        f && u && !f.value ? (f.value = u, f.dispatchEvent(
           new Event("input", { bubbles: !0 })
-        ), h.dispatchEvent(
+        ), f.dispatchEvent(
           new Event("change", { bubbles: !0 })
-        )) : u && !h && (a = !1);
+        )) : u && !f && (a = !1);
       }
       return a;
     }, r = () => {
       let o = !0;
-      const a = n(document);
+      const a = s(document);
       a || (o = !1);
       const c = document.querySelectorAll("iframe");
       let l = !1;
       c.forEach((u) => {
         var d;
         try {
-          const h = u.contentDocument || ((d = u.contentWindow) == null ? void 0 : d.document);
-          h && (n(h) ? l = !0 : o = !1);
+          const f = u.contentDocument || ((d = u.contentWindow) == null ? void 0 : d.document);
+          f && (s(f) ? l = !0 : o = !1);
         } catch {
           this.tryPostMessageToIframe(u);
         }
-      }), (a || l) && (o = !0), !o && e < t ? (e++, setTimeout(r, s)) : e >= t && !o && console.warn(
+      }), (a || l) && (o = !0), !o && e < t ? (e++, setTimeout(r, n)) : e >= t && !o && console.warn(
         "Payment page fields not found after maximum retries. Fields may be in a cross-origin iframe or not yet loaded."
       );
     };
@@ -8991,14 +10205,14 @@ const B = class B {
    * Attempts multiple message formats in case the iframe uses different conventions
    */
   tryPostMessageToIframe(e) {
-    var t, s, n, r, o, a, c, l, u;
+    var t, n, s, r, o, a, c, l, u;
     try {
-      const d = this.getFromSessionStorage("autofield_email"), h = this.getFromSessionStorage(
+      const d = this.getFromSessionStorage("autofield_email"), f = this.getFromSessionStorage(
         "autofield_phoneCountryCode"
-      ), f = this.getFromSessionStorage(
+      ), p = this.getFromSessionStorage(
         "autofield_phoneNumber"
       );
-      if (!d && !h && !f)
+      if (!d && !f && !p)
         return;
       let g = "*";
       if (e.src)
@@ -9006,7 +10220,7 @@ const B = class B {
           g = new URL(e.src).origin;
         } catch {
         }
-      const y = ((t = e.src) == null ? void 0 : t.includes("dibspayment.eu")) || ((s = e.src) == null ? void 0 : s.includes("dibs.")) || ((n = e.name) == null ? void 0 : n.toLowerCase().includes("dibs")), m = ((r = e.src) == null ? void 0 : r.includes("netseasy")) || ((o = e.src) == null ? void 0 : o.includes("nets.eu")) || ((a = e.src) == null ? void 0 : a.includes("nexigroup.com")) || ((c = e.src) == null ? void 0 : c.includes("dibspayment.eu")) || // Dibs is part of Nexi Group
+      const v = ((t = e.src) == null ? void 0 : t.includes("dibspayment.eu")) || ((n = e.src) == null ? void 0 : n.includes("dibs.")) || ((s = e.name) == null ? void 0 : s.toLowerCase().includes("dibs")), m = ((r = e.src) == null ? void 0 : r.includes("netseasy")) || ((o = e.src) == null ? void 0 : o.includes("nets.eu")) || ((a = e.src) == null ? void 0 : a.includes("nexigroup.com")) || ((c = e.src) == null ? void 0 : c.includes("dibspayment.eu")) || // Dibs is part of Nexi Group
       ((l = e.name) == null ? void 0 : l.toLowerCase().includes("nets")) || ((u = e.name) == null ? void 0 : u.toLowerCase().includes("easy"));
       if (!e.contentWindow)
         return;
@@ -9015,37 +10229,37 @@ const B = class B {
         {
           type: "ekteintelligens-autofill",
           email: d || null,
-          phoneCountryCode: h || null,
-          phoneNumber: f || null
+          phoneCountryCode: f || null,
+          phoneNumber: p || null
         },
         // Format 2: Dibs/Nets Easy-specific formats
-        ...y || m ? [
+        ...v || m ? [
           {
             type: "dibs-autofill",
             email: d || null,
-            phoneCountryCode: h || null,
-            phoneNumber: f || null
+            phoneCountryCode: f || null,
+            phoneNumber: p || null
           },
           {
             type: "nets-easy-autofill",
             email: d || null,
-            phoneCountryCode: h || null,
-            phoneNumber: f || null
+            phoneCountryCode: f || null,
+            phoneNumber: p || null
           },
           {
             action: "autofill",
             data: {
               email: d || null,
-              phoneCountryCode: h || null,
-              phoneNumber: f || null
+              phoneCountryCode: f || null,
+              phoneNumber: p || null
             }
           },
           {
             event: "customer-data",
             customer: {
               email: d || null,
-              phone: f ? `${h || ""}${f}` : null,
-              phoneCountryCode: h || null
+              phone: p ? `${f || ""}${p}` : null,
+              phoneCountryCode: f || null
             }
           }
         ] : [],
@@ -9053,12 +10267,12 @@ const B = class B {
         {
           action: "autofill-fields",
           email: d || null,
-          phoneCountryCode: h || null,
-          phoneNumber: f || null
+          phoneCountryCode: f || null,
+          phoneNumber: p || null
         }
-      ].forEach((C) => {
+      ].forEach((k) => {
         try {
-          e.contentWindow.postMessage(C, g);
+          e.contentWindow.postMessage(k, g);
         } catch {
         }
       });
@@ -9073,10 +10287,10 @@ const B = class B {
     if (typeof document > "u" || this._iframeObserver)
       return;
     const e = new MutationObserver((t) => {
-      t.forEach((s) => {
-        s.addedNodes.forEach((n) => {
-          if (n.nodeType === Node.ELEMENT_NODE) {
-            const r = n;
+      t.forEach((n) => {
+        n.addedNodes.forEach((s) => {
+          if (s.nodeType === Node.ELEMENT_NODE) {
+            const r = s;
             r.tagName === "IFRAME" && r.addEventListener("load", () => {
               setTimeout(() => {
                 this.fillPaymentPageFields();
@@ -9109,10 +10323,10 @@ const B = class B {
     if (typeof window < "u" && window.sessionStorage)
       try {
         sessionStorage.setItem(e, t);
-      } catch (s) {
+      } catch (n) {
         console.warn(
           `Failed to save to sessionStorage (${e}):`,
-          s
+          n
         );
       }
   }
@@ -9155,38 +10369,40 @@ const B = class B {
     });
     let e = window.location.href;
     const t = setInterval(() => {
-      const s = window.location.href;
-      s !== e && (e = s, this.checkAndFillPaymentPageFields(), this.syncAutofields());
+      const n = window.location.href;
+      n !== e && (e = n, this.checkAndFillPaymentPageFields(), this.syncAutofields());
     }, 500);
     this._urlCheckInterval = t;
   }
 };
-p(B, "BASKET_FETCH_TIMEOUT_MS", 8e3), p(B, "LISTENER_REFRESH_MS", 250), /**
+h(j, "BASKET_FETCH_TIMEOUT_MS", 8e3), h(j, "LISTENER_REFRESH_MS", 250), /**
  * sessionStorage key for each contact input, by the BookVisit field it
  * stands in for. Read again on the payment page.
  */
-p(B, "CONTACT_STORAGE_KEYS", {
+h(j, "CONTACT_STORAGE_KEYS", {
   emailAddress: "autofield_email",
   phoneCountryCode: "autofield_phoneCountryCode",
   phoneNumber: "autofield_phoneNumber"
 }), /** Session content key for each contact input without a field mapping. */
-p(B, "CONTACT_DEFAULT_FIELDS", {
+h(j, "CONTACT_DEFAULT_FIELDS", {
   emailAddress: "email",
   phoneCountryCode: "phoneCountryCode",
   phoneNumber: "phone_number"
-});
-let De = B;
-class ka {
+}), // The session the backend has confirmed as withdrawn, so that it is not
+// asked again on every page. Not personal: the id of an emptied session.
+h(j, "WITHDRAWN_KEY", "ei_cart_withdrawn");
+let qe = j;
+class bc {
   constructor(e) {
-    p(this, "options");
-    p(this, "supabaseService");
-    p(this, "campaign");
-    p(this, "formData", {});
-    p(this, "inputListeners", []);
-    p(this, "buttonListeners", []);
-    p(this, "submitListener");
-    p(this, "isInitialized", !1);
-    this.options = e, this.supabaseService = new _e(
+    h(this, "options");
+    h(this, "supabaseService");
+    h(this, "campaign");
+    h(this, "formData", {});
+    h(this, "inputListeners", []);
+    h(this, "buttonListeners", []);
+    h(this, "submitListener");
+    h(this, "isInitialized", !1);
+    this.options = e, this.supabaseService = new Te(
       e.supabaseUrl,
       e.supabaseAnonKey
     );
@@ -9214,33 +10430,33 @@ class ka {
     if (!this.campaign) return;
     const { input_mapping: e } = this.campaign;
     Object.keys(e).forEach((t) => {
-      const s = e[t];
-      if (s.type === "checkbox") {
-        const n = this.getElementBySelector(
-          s.selector_type,
-          s.selector_value
+      const n = e[t];
+      if (n.type === "checkbox") {
+        const s = this.getElementBySelector(
+          n.selector_type,
+          n.selector_value
         );
-        if (n) {
-          const r = s.true_value || "on", o = this.isCheckboxChecked(n), a = this.getCheckboxValue(n);
+        if (s) {
+          const r = n.true_value || "on", o = this.isCheckboxChecked(s), a = this.getCheckboxValue(s);
           o && a === r ? this.formData[t] = !0 : this.formData[t] = !1;
         } else
-          this.formData[t] = s.default_value !== void 0 ? s.default_value : !1;
-      } else s.default_value !== void 0 && (this.formData[t] = s.default_value);
+          this.formData[t] = n.default_value !== void 0 ? n.default_value : !1;
+      } else n.default_value !== void 0 && (this.formData[t] = n.default_value);
     });
   }
   setupInputListeners() {
     if (!this.campaign) return;
     const { input_mapping: e } = this.campaign;
     Object.keys(e).forEach((t) => {
-      const s = e[t];
-      if (s.type !== "input" && s.type !== "checkbox") return;
-      const n = this.getElementBySelector(
-        s.selector_type,
-        s.selector_value
+      const n = e[t];
+      if (n.type !== "input" && n.type !== "checkbox") return;
+      const s = this.getElementBySelector(
+        n.selector_type,
+        n.selector_value
       );
-      if (!n) {
+      if (!s) {
         console.warn(
-          `Could not find element for field "${t}" with selector type "${s.selector_type}" and value "${s.selector_value}"`
+          `Could not find element for field "${t}" with selector type "${n.selector_type}" and value "${n.selector_value}"`
         );
         return;
       }
@@ -9248,51 +10464,51 @@ class ka {
         this.handleInputChange(
           t,
           o.target,
-          s
+          n
         );
       };
-      if (s.type === "checkbox") {
-        if (n instanceof HTMLButtonElement || n.getAttribute("role") === "checkbox") {
-          n.addEventListener("click", () => {
+      if (n.type === "checkbox") {
+        if (s instanceof HTMLButtonElement || s.getAttribute("role") === "checkbox") {
+          s.addEventListener("click", () => {
             setTimeout(() => {
-              this.handleInputChange(t, n, s);
+              this.handleInputChange(t, s, n);
             }, 0);
           });
           const o = new MutationObserver(() => {
-            this.handleInputChange(t, n, s);
+            this.handleInputChange(t, s, n);
           });
-          o.observe(n, {
+          o.observe(s, {
             attributes: !0,
             attributeFilter: ["aria-checked", "data-state"]
-          }), n._eiObserver = o;
+          }), s._eiObserver = o;
         } else
-          n.addEventListener("change", r);
-        this.handleInputChange(t, n, s);
+          s.addEventListener("change", r);
+        this.handleInputChange(t, s, n);
       } else
-        n.addEventListener("blur", r), n.addEventListener("change", r);
-      this.inputListeners.push({ element: n, fieldName: t, handler: r });
+        s.addEventListener("blur", r), s.addEventListener("change", r);
+      this.inputListeners.push({ element: s, fieldName: t, handler: r });
     });
   }
   setupButtonListeners() {
     if (!this.campaign) return;
     const { input_mapping: e } = this.campaign;
     Object.keys(e).forEach((t) => {
-      const s = e[t];
-      if (s.type !== "button" || s.mode !== "toggle") return;
-      const n = this.getElementBySelector(
-        s.selector_type,
-        s.selector_value
+      const n = e[t];
+      if (n.type !== "button" || n.mode !== "toggle") return;
+      const s = this.getElementBySelector(
+        n.selector_type,
+        n.selector_value
       );
-      if (!n) {
+      if (!s) {
         console.warn(
-          `Could not find button element for field "${t}" with selector type "${s.selector_type}" and value "${s.selector_value}"`
+          `Could not find button element for field "${t}" with selector type "${n.selector_type}" and value "${n.selector_value}"`
         );
         return;
       }
       const r = (o) => {
-        o.preventDefault(), this.handleButtonToggle(t, s.default_value);
+        o.preventDefault(), this.handleButtonToggle(t, n.default_value);
       };
-      n.addEventListener("click", r), this.buttonListeners.push({ element: n, fieldName: t, handler: r });
+      s.addEventListener("click", r), this.buttonListeners.push({ element: s, fieldName: t, handler: r });
     });
   }
   setupSubmitListener() {
@@ -9307,38 +10523,38 @@ class ka {
       );
       return;
     }
-    const s = (n) => {
-      this.handleSubmit(n);
+    const n = (s) => {
+      this.handleSubmit(s);
     };
-    t.addEventListener("click", s), this.submitListener = { element: t, handler: s };
+    t.addEventListener("click", n), this.submitListener = { element: t, handler: n };
   }
   getElementBySelector(e, t) {
-    const s = t.replace(/\\\\/g, "\\");
+    const n = t.replace(/\\\\/g, "\\");
     switch (e) {
       case "name":
         return document.querySelector(
-          `[name="${s}"]`
+          `[name="${n}"]`
         );
       case "id":
-        return document.getElementById(s);
+        return document.getElementById(n);
       case "querySelector":
         try {
-          return document.querySelector(s);
-        } catch (n) {
+          return document.querySelector(n);
+        } catch (s) {
           return console.warn(
-            `Invalid querySelector: ${s}`,
-            n
+            `Invalid querySelector: ${n}`,
+            s
           ), null;
         }
       case "class":
         return document.querySelector(
-          `.${s}`
+          `.${n}`
         );
       default:
         return e.startsWith("data-") ? document.querySelector(
-          `[${e}="${s}"]`
+          `[${e}="${n}"]`
         ) : document.querySelector(
-          `[${e}="${s}"]`
+          `[${e}="${n}"]`
         );
     }
   }
@@ -9346,14 +10562,14 @@ class ka {
     if (e instanceof HTMLInputElement && e.type === "checkbox")
       return e.checked;
     if (e.getAttribute("role") === "checkbox") {
-      const t = e.getAttribute("aria-checked"), s = e.getAttribute("data-state");
+      const t = e.getAttribute("aria-checked"), n = e.getAttribute("data-state");
       if (t === "true")
         return !0;
       if (t === "false")
         return !1;
-      if (s === "checked")
+      if (n === "checked")
         return !0;
-      if (s === "unchecked")
+      if (n === "unchecked")
         return !1;
     }
     return !1;
@@ -9361,18 +10577,18 @@ class ka {
   getCheckboxValue(e) {
     return e instanceof HTMLInputElement && e.type === "checkbox" ? e.value || "on" : e.getAttribute("value") || "on";
   }
-  handleInputChange(e, t, s) {
-    var n;
-    if ((s == null ? void 0 : s.type) === "checkbox") {
-      const r = s.true_value || "on", o = this.isCheckboxChecked(t), a = this.getCheckboxValue(t);
+  handleInputChange(e, t, n) {
+    var s;
+    if ((n == null ? void 0 : n.type) === "checkbox") {
+      const r = n.true_value || "on", o = this.isCheckboxChecked(t), a = this.getCheckboxValue(t);
       o && a === r ? this.formData[e] = !0 : this.formData[e] = !1;
       return;
     }
-    t instanceof HTMLInputElement ? this.formData[e] = t.value : t instanceof HTMLSelectElement ? this.formData[e] = t.value : t instanceof HTMLTextAreaElement ? this.formData[e] = t.value : this.formData[e] = t.getAttribute("value") || ((n = t.textContent) == null ? void 0 : n.trim()) || "";
+    t instanceof HTMLInputElement ? this.formData[e] = t.value : t instanceof HTMLSelectElement ? this.formData[e] = t.value : t instanceof HTMLTextAreaElement ? this.formData[e] = t.value : this.formData[e] = t.getAttribute("value") || ((s = t.textContent) == null ? void 0 : s.trim()) || "";
   }
   handleButtonToggle(e, t) {
-    const s = this.formData[e] ?? t ?? !1;
-    this.formData[e] = !s;
+    const n = this.formData[e] ?? t ?? !1;
+    this.formData[e] = !n;
   }
   collectFormData() {
     var t;
@@ -9406,24 +10622,24 @@ class ka {
     return { ...this.formData };
   }
 }
-class Ea {
+class wc {
   constructor(e) {
     // @ts-ignore
-    p(this, "options");
-    p(this, "isInitialized", !1);
-    p(this, "currentPage", "");
-    p(this, "currentVisitStartTime", 0);
+    h(this, "options");
+    h(this, "isInitialized", !1);
+    h(this, "currentPage", "");
+    h(this, "currentVisitStartTime", 0);
     /** Start of the current foreground segment; 0 while paused. */
-    p(this, "segmentStart", 0);
-    p(this, "data", { visits: [] });
-    p(this, "storageKey", "ei_enhanced_insights");
-    p(this, "popstateHandler");
+    h(this, "segmentStart", 0);
+    h(this, "data", { visits: [] });
+    h(this, "storageKey", "ei_enhanced_insights");
+    h(this, "popstateHandler");
     // private pushstateHandler?: () => void;
     // private replacestateHandler?: () => void;
-    p(this, "beforeunloadHandler");
-    p(this, "visibilityChangeHandler");
-    p(this, "originalPushState");
-    p(this, "originalReplaceState");
+    h(this, "beforeunloadHandler");
+    h(this, "visibilityChangeHandler");
+    h(this, "originalPushState");
+    h(this, "originalReplaceState");
     this.options = e;
   }
   async initialize() {
@@ -9485,16 +10701,16 @@ class Ea {
     const e = this;
     history.pushState = function(...t) {
       e.trackPageExit();
-      const s = e.originalPushState.apply(history, t);
+      const n = e.originalPushState.apply(history, t);
       return setTimeout(() => {
         e.trackPageEntry();
-      }, 0), s;
+      }, 0), n;
     }, history.replaceState = function(...t) {
       e.trackPageExit();
-      const s = e.originalReplaceState.apply(history, t);
+      const n = e.originalReplaceState.apply(history, t);
       return setTimeout(() => {
         e.trackPageEntry();
-      }, 0), s;
+      }, 0), n;
     };
   }
   setupExitTracking() {
@@ -9529,7 +10745,7 @@ class Ea {
           e
         );
       }
-      Mo();
+      ba();
     }
   }
   getData() {
@@ -9539,7 +10755,11 @@ class Ea {
     return this.loadDataFromStorage(), [...this.data.visits];
   }
   clearData() {
-    this.data = { visits: [] }, this.saveDataToStorage();
+    this.data = { visits: [] };
+    try {
+      typeof window < "u" && window.localStorage && localStorage.removeItem(this.storageKey);
+    } catch {
+    }
   }
   destroy() {
     this.trackPageExit(), typeof window < "u" && (this.popstateHandler && window.removeEventListener("popstate", this.popstateHandler), this.beforeunloadHandler && window.removeEventListener(
@@ -9551,11 +10771,11 @@ class Ea {
     ), this.originalPushState && (history.pushState = this.originalPushState), this.originalReplaceState && (history.replaceState = this.originalReplaceState)), this.isInitialized = !1, this.currentPage = "", this.currentVisitStartTime = 0;
   }
 }
-const we = class we {
+const Ce = class Ce {
   constructor(e) {
-    p(this, "supabaseService");
-    p(this, "isInitialized", !1);
-    this.supabaseService = new _e(
+    h(this, "supabaseService");
+    h(this, "isInitialized", !1);
+    this.supabaseService = new Te(
       e.supabaseUrl,
       e.supabaseAnonKey
     );
@@ -9585,7 +10805,7 @@ const we = class we {
   getSubscriberShortId() {
     try {
       const e = new URLSearchParams(window.location.search).get(
-        we.URL_PARAM
+        Ce.URL_PARAM
       );
       return e && e.trim() ? e.trim() : null;
     } catch {
@@ -9598,7 +10818,7 @@ const we = class we {
       return [];
     try {
       const e = sessionStorage.getItem(
-        we.STORAGE_KEY
+        Ce.STORAGE_KEY
       );
       if (!e)
         return [];
@@ -9616,7 +10836,7 @@ const we = class we {
         if (t.includes(e))
           return;
         sessionStorage.setItem(
-          we.STORAGE_KEY,
+          Ce.STORAGE_KEY,
           JSON.stringify([...t, e])
         );
       } catch (t) {
@@ -9628,23 +10848,23 @@ const we = class we {
   }
 };
 /** URL query parameter carrying the encoded funnel-subscriber id. */
-p(we, "URL_PARAM", "s"), /** sessionStorage key holding the short ids already tracked this session. */
-p(we, "STORAGE_KEY", "ei_tracked_subscriber_ids");
-let Qt = we;
-const le = class le {
+h(Ce, "URL_PARAM", "s"), /** sessionStorage key holding the short ids already tracked this session. */
+h(Ce, "STORAGE_KEY", "ei_tracked_subscriber_ids");
+let _n = Ce;
+const pe = class pe {
   constructor() {
-    p(this, "overlay");
-    p(this, "banners", []);
+    h(this, "overlay");
+    h(this, "banners", []);
   }
-  showLoading(e, t, s) {
+  showLoading(e, t, n) {
     if (typeof document > "u" || this.overlay)
       return;
     this.ensureStyle();
-    const n = document.createElement("div");
-    n.setAttribute("data-ei-restore-overlay", ""), n.setAttribute("role", "dialog"), n.setAttribute("aria-modal", "true"), n.setAttribute("aria-busy", "true"), n.style.cssText = [
+    const s = document.createElement("div");
+    s.setAttribute("data-ei-restore-overlay", ""), s.setAttribute("role", "dialog"), s.setAttribute("aria-modal", "true"), s.setAttribute("aria-busy", "true"), s.style.cssText = [
       "position:fixed",
       "inset:0",
-      `z-index:${le.Z_INDEX}`,
+      `z-index:${pe.Z_INDEX}`,
       "display:flex",
       "flex-direction:column",
       "align-items:center",
@@ -9661,8 +10881,8 @@ const le = class le {
     r.setAttribute("aria-hidden", "true"), r.style.cssText = "width:40px;height:40px;border-radius:50%;border:4px solid rgba(0,0,0,0.12);border-top-color:currentColor;animation:ei-restore-spin 0.9s linear infinite";
     const o = document.createElement("p");
     o.setAttribute("data-ei-restore-text", ""), o.setAttribute("role", "status"), o.style.cssText = "margin:0;font-size:16px;line-height:1.4;max-width:420px", o.textContent = e;
-    const a = this.closeButton(t, s);
-    a.style.position = "absolute", a.style.top = "8px", a.style.right = "8px", n.append(r, o, a), document.body.appendChild(n), this.overlay = n;
+    const a = this.closeButton(t, n);
+    a.style.position = "absolute", a.style.top = "8px", a.style.right = "8px", s.append(r, o, a), document.body.appendChild(s), this.overlay = s;
   }
   hideLoading() {
     var e;
@@ -9675,13 +10895,13 @@ const le = class le {
   showBanner(e, t) {
     if (typeof document > "u")
       return;
-    const s = document.createElement("div");
-    s.setAttribute("data-ei-restore-banner", ""), s.setAttribute("role", "alert"), s.style.cssText = [
+    const n = document.createElement("div");
+    n.setAttribute("data-ei-restore-banner", ""), n.setAttribute("role", "alert"), n.style.cssText = [
       "position:fixed",
       `top:${12 + this.banners.length * 8}px`,
       "left:50%",
       "transform:translateX(-50%)",
-      `z-index:${le.Z_INDEX}`,
+      `z-index:${pe.Z_INDEX}`,
       "width:calc(100% - 24px)",
       "max-width:560px",
       "box-sizing:border-box",
@@ -9697,68 +10917,68 @@ const le = class le {
       "font-size:15px",
       "line-height:1.4"
     ].join(";");
-    const n = document.createElement("p");
-    n.style.cssText = "margin:0;flex:1", n.textContent = e;
+    const s = document.createElement("p");
+    s.style.cssText = "margin:0;flex:1", s.textContent = e;
     const r = this.closeButton(t, () => {
-      s.remove(), this.banners = this.banners.filter((o) => o !== s);
+      n.remove(), this.banners = this.banners.filter((o) => o !== n);
     });
-    s.append(n, r), document.body.appendChild(s), this.banners.push(s);
+    n.append(s, r), document.body.appendChild(n), this.banners.push(n);
   }
   destroy() {
     this.hideLoading(), this.banners.forEach((e) => e.remove()), this.banners = [];
   }
   closeButton(e, t) {
-    const s = document.createElement("button");
-    return s.type = "button", s.setAttribute("data-ei-restore-close", ""), s.setAttribute("aria-label", e), s.textContent = "×", s.style.cssText = "min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font-size:24px;line-height:1;cursor:pointer", s.addEventListener("click", t), s;
+    const n = document.createElement("button");
+    return n.type = "button", n.setAttribute("data-ei-restore-close", ""), n.setAttribute("aria-label", e), n.textContent = "×", n.style.cssText = "min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font-size:24px;line-height:1;cursor:pointer", n.addEventListener("click", t), n;
   }
   ensureStyle() {
-    if (document.getElementById(le.STYLE_ID))
+    if (document.getElementById(pe.STYLE_ID))
       return;
     const e = document.createElement("style");
-    e.id = le.STYLE_ID, e.textContent = "@keyframes ei-restore-spin{to{transform:rotate(360deg)}}", document.head.appendChild(e);
+    e.id = pe.STYLE_ID, e.textContent = "@keyframes ei-restore-spin{to{transform:rotate(360deg)}}", document.head.appendChild(e);
   }
 };
-p(le, "STYLE_ID", "ei-restore-style"), p(le, "Z_INDEX", "2147483646");
-let Zt = le;
-const V = class V {
+h(pe, "STYLE_ID", "ei-restore-style"), h(pe, "Z_INDEX", "2147483646");
+let Sn = pe;
+const Y = class Y {
   static get(e) {
-    const t = V.locale();
-    return V.TEXT[t][e];
+    const t = Y.locale();
+    return Y.TEXT[t][e];
   }
   static forNotice(e) {
-    const t = (n) => V.formatMoney(n ?? 0, e.currency), s = {
+    const t = (s) => Y.formatMoney(s ?? 0, e.currency), n = {
       oldPrice: t(e.oldPrice),
       newPrice: t(e.newPrice),
       savings: t(e.savings),
       promoCode: e.promoCode ?? ""
     };
-    return V.get(e.kind).replace(
+    return Y.get(e.kind).replace(
       /\{(\w+)\}/g,
-      (n, r) => s[r] ?? n
+      (s, r) => n[r] ?? s
     );
   }
   static locale() {
-    const e = os.getUserLocale(), t = V.LOCALE_ALIASES[e] ?? e;
-    return V.TEXT[t] ? t : "en";
+    const e = jt.getUserLocale(), t = Y.LOCALE_ALIASES[e] ?? e;
+    return Y.TEXT[t] ? t : "en";
   }
   static formatMoney(e, t) {
-    const s = V.locale();
+    const n = Y.locale();
     if (t)
       try {
-        return new Intl.NumberFormat(s, {
+        return new Intl.NumberFormat(n, {
           style: "currency",
           currency: t,
           maximumFractionDigits: 0
         }).format(e);
       } catch {
       }
-    const n = new Intl.NumberFormat(s, {
+    const s = new Intl.NumberFormat(n, {
       maximumFractionDigits: 0
     }).format(e);
-    return t ? `${n} ${t}` : n;
+    return t ? `${s} ${t}` : s;
   }
 };
-p(V, "TEXT", {
+h(Y, "TEXT", {
   en: {
     restoring: "Restoring your booking…",
     close: "Close",
@@ -9799,21 +11019,21 @@ p(V, "TEXT", {
     unavailable: "Leider ist das gewählte Zimmer für Ihre Daten nicht mehr verfügbar. Bitte wählen Sie ein anderes Zimmer oder andere Daten.",
     failed: "Ihre Buchung konnte nicht wiederhergestellt werden. Bitte suchen Sie erneut."
   }
-}), p(V, "LOCALE_ALIASES", {
+}), h(Y, "LOCALE_ALIASES", {
   no: "nb",
   nn: "nb"
 });
-let oe = V;
-const T = class T {
+let de = Y;
+const P = class P {
   constructor(e) {
-    p(this, "options");
-    p(this, "supabaseService");
-    p(this, "overlay", new Zt());
-    p(this, "controller");
-    p(this, "isInitialized", !1);
-    p(this, "lastOutcome");
-    p(this, "prefill", new U());
-    this.options = e, this.supabaseService = new _e(
+    h(this, "options");
+    h(this, "supabaseService");
+    h(this, "overlay", new Sn());
+    h(this, "controller");
+    h(this, "isInitialized", !1);
+    h(this, "lastOutcome");
+    h(this, "prefill", new H());
+    this.options = e, this.supabaseService = new Te(
       e.supabaseUrl,
       e.supabaseAnonKey
     );
@@ -9829,11 +11049,11 @@ const T = class T {
     if (!t)
       return !0;
     this.markAttempted(e);
-    const s = await this.run(e, t);
-    return this.lastOutcome = s, this.supabaseService.createAssistantEvent({
+    const n = await this.run(e, t);
+    return this.lastOutcome = n, this.supabaseService.createAssistantEvent({
       id_short_encoded: e,
       type: "cart_restore",
-      outcome: s
+      outcome: n
     }), !0;
   }
   getLastOutcome() {
@@ -9848,12 +11068,12 @@ const T = class T {
     window.location.assign(e);
   }
   async getRestoreChannelId() {
-    var s, n;
-    if (((s = this.options.features) == null ? void 0 : s.cartRestore) !== !0)
+    var n, s;
+    if (((n = this.options.features) == null ? void 0 : n.cartRestore) !== !0)
       return null;
     const e = await this.supabaseService.getCheckoutCampaign(
       this.options.checkoutCampaignId
-    ), t = (n = e == null ? void 0 : e.config) == null ? void 0 : n.bookvisit;
+    ), t = (s = e == null ? void 0 : e.config) == null ? void 0 : s.bookvisit;
     return (e == null ? void 0 : e.type) !== "bookvisit" || (t == null ? void 0 : t.restore) !== !0 ? null : t.channel_id || null;
   }
   /**
@@ -9861,46 +11081,46 @@ const T = class T {
    * closes the overlay, every request is aborted and the overlay removed.
    */
   async run(e, t) {
-    const s = new AbortController();
-    this.controller = s;
-    const n = { current: "spec" };
+    const n = new AbortController();
+    this.controller = n;
+    const s = { current: "spec" };
     let r = !1, o = !1;
     const a = () => this.overlay.showLoading(
-      oe.get("restoring"),
-      oe.get("close"),
-      () => s.abort()
+      de.get("restoring"),
+      de.get("close"),
+      () => n.abort()
     ), c = setTimeout(() => {
-      r = !0, s.abort(), this.overlay.hideLoading();
-    }, T.TIMEOUT_MS);
+      r = !0, n.abort(), this.overlay.hideLoading();
+    }, P.TIMEOUT_MS);
     let l = [];
     try {
       const u = await this.restore(
         e,
         t,
-        s.signal,
-        n,
+        n.signal,
+        s,
         a
       );
       return l = u.notices, u.continueTo && (this.storePendingNotices(l), this.storePendingContact(u.contact), l = [], o = !0, this.navigate(u.continueTo)), u.outcome;
     } catch (u) {
-      const d = n.current === "spec" ? [] : [{ kind: "failed" }];
-      return s.signal.aborted ? r ? (l = d, n.current === "token" ? "no_token" : "timeout") : "cancelled" : (console.error("Cart restore failed:", u), l = d, "failed");
+      const d = s.current === "spec" ? [] : [{ kind: "failed" }];
+      return n.signal.aborted ? r ? (l = d, s.current === "token" ? "no_token" : "timeout") : "cancelled" : (console.error("Cart restore failed:", u), l = d, "failed");
     } finally {
       o || (clearTimeout(c), this.overlay.hideLoading()), l.forEach(
         (u) => this.overlay.showBanner(
-          oe.forNotice(u),
-          oe.get("close")
+          de.forNotice(u),
+          de.get("close")
         )
-      ), this.controller === s && (this.controller = void 0);
+      ), this.controller === n && (this.controller = void 0);
     }
   }
-  async restore(e, t, s, n, r) {
-    var y;
+  async restore(e, t, n, s, r) {
+    var v;
     const o = {
       outcome: "failed",
       notices: [{ kind: "failed" }]
     };
-    n.current = "spec";
+    s.current = "spec";
     const a = await this.abortable(
       this.supabaseService.getCartRestore(
         e,
@@ -9908,58 +11128,58 @@ const T = class T {
         this.options.organizationId,
         this.options.checkoutCampaignId
       ),
-      s
+      n
     ), c = a ? this.getRestorableRooms(a) : null;
     if (!a || !c)
       return { outcome: "invalid_link", notices: [] };
     if (r(), c.some((m) => m.startDate < this.today()))
       return { outcome: "unavailable", notices: [{ kind: "unavailable" }] };
-    const l = new Ve(t);
-    if (n.current = "token", !await this.abortable(l.waitForToken(s), s))
+    const l = new it(t);
+    if (s.current = "token", !await this.abortable(l.waitForToken(n), n))
       return { ...o, outcome: "no_token" };
-    n.current = "basket";
-    const d = await this.abortable(l.getBasket(s), s);
+    s.current = "basket";
+    const d = await this.abortable(l.getBasket(n), n);
     if (!d)
       return o;
-    if (Ve.basketHasRooms(d))
+    if (it.basketHasRooms(d))
       return { outcome: "basket_exists", notices: [] };
-    a.session_id && De.saveSessionIdToStorage(
+    a.session_id && qe.saveSessionIdToStorage(
       a.session_id,
       "restore"
-    ), n.current = "search";
-    const h = ((y = a.promo_code) == null ? void 0 : y.trim()) || void 0, f = [];
+    ), s.current = "search";
+    const f = ((v = a.promo_code) == null ? void 0 : v.trim()) || void 0, p = [];
     for (const m of this.groupByStay(c)) {
-      const b = {
+      const S = {
         startDate: m[0].startDate,
         endDate: m[0].endDate,
-        roomConfigs: m.map((P) => this.toRoomConfig(P))
-      }, [C, v] = await this.abortable(
+        roomConfigs: m.map((A) => this.toRoomConfig(A))
+      }, [k, y] = await this.abortable(
         Promise.all([
-          l.search(b, s),
-          h ? l.search({ ...b, promoCode: h }, s) : Promise.resolve(null)
+          l.search(S, n),
+          f ? l.search({ ...S, promoCode: f }, n) : Promise.resolve(null)
         ]),
-        s
+        n
       );
-      if (!C)
+      if (!k)
         return o;
-      const _ = this.matchRooms(m, C, v);
+      const _ = this.matchRooms(m, k, y);
       if (!_)
         return { outcome: "unavailable", notices: [{ kind: "unavailable" }] };
-      f.push(..._);
+      p.push(..._);
     }
-    n.current = "add";
-    for (const [m, b] of f.entries())
+    s.current = "add";
+    for (const [m, S] of p.entries())
       if (!await this.abortable(
-        l.addRoom(b.hitKey, b.resultId, m > 0, s),
-        s
+        l.addRoom(S.hitKey, S.resultId, m > 0, n),
+        n
       ))
         return o;
-    const g = this.buildNotices(f, h);
+    const g = this.buildNotices(p, f);
     return {
       outcome: g.some((m) => m.kind === "priceChanged") ? "restored_price_changed" : "restored",
       notices: g,
       continueTo: this.continueUrl(),
-      contact: U.clean(a.email, a.phone, a.phone_country_code) ?? void 0
+      contact: H.clean(a.email, a.phone, a.phone_country_code) ?? void 0
     };
   }
   /**
@@ -9967,28 +11187,28 @@ const T = class T {
    * searched again. Add-ons are not restored.
    */
   getRestorableRooms(e) {
-    const t = e.products.filter((n) => (n == null ? void 0 : n.type) === "room");
+    const t = e.products.filter((s) => (s == null ? void 0 : s.type) === "room");
     return t.length === 0 ? null : t.every(
-      (n) => {
+      (s) => {
         var r;
-        return typeof n.id == "string" && n.id.length > 0 && T.DATE_PATTERN.test(n.startDate ?? "") && T.DATE_PATTERN.test(n.endDate ?? "") && n.endDate > n.startDate && Number.isInteger((r = n.roomConfig) == null ? void 0 : r.adults) && n.roomConfig.adults > 0;
+        return typeof s.id == "string" && s.id.length > 0 && P.DATE_PATTERN.test(s.startDate ?? "") && P.DATE_PATTERN.test(s.endDate ?? "") && s.endDate > s.startDate && Number.isInteger((r = s.roomConfig) == null ? void 0 : r.adults) && s.roomConfig.adults > 0;
       }
     ) ? t : null;
   }
   groupByStay(e) {
     const t = /* @__PURE__ */ new Map();
-    for (const s of e) {
-      const n = `${s.startDate}|${s.endDate}`;
-      t.set(n, [...t.get(n) ?? [], s]);
+    for (const n of e) {
+      const s = `${n.startDate}|${n.endDate}`;
+      t.set(s, [...t.get(s) ?? [], n]);
     }
     return Array.from(t.values());
   }
   /** search-v1 takes `childAges: []`, never null, and no other fields. */
   toRoomConfig(e) {
-    var s, n;
-    const t = (s = e.roomConfig) == null ? void 0 : s.childAges;
+    var n, s;
+    const t = (n = e.roomConfig) == null ? void 0 : n.childAges;
     return {
-      adults: ((n = e.roomConfig) == null ? void 0 : n.adults) ?? 1,
+      adults: ((s = e.roomConfig) == null ? void 0 : s.adults) ?? 1,
       childAges: Array.isArray(t) ? t.filter((r) => Number.isInteger(r)) : []
     };
   }
@@ -9997,18 +11217,18 @@ const T = class T {
    * (by id, or by name for carts saved before rate plan ids were stored).
    * Null when any room has no match; a different rate is never picked.
    */
-  matchRooms(e, t, s) {
-    const n = /* @__PURE__ */ new Set(), r = /* @__PURE__ */ new Set(), o = [];
+  matchRooms(e, t, n) {
+    const s = /* @__PURE__ */ new Set(), r = /* @__PURE__ */ new Set(), o = [];
     for (const a of e) {
-      const c = this.findHit(t.hits, a, n);
+      const c = this.findHit(t.hits, a, s);
       if (!c)
         return null;
-      n.add(c.hitKey);
-      const l = s ? this.findHit(s.hits, a, r) : null;
+      s.add(c.hitKey);
+      const l = n ? this.findHit(n.hits, a, r) : null;
       l && r.add(l.hitKey), o.push({
         room: a,
         hitKey: (l == null ? void 0 : l.hitKey) ?? c.hitKey,
-        resultId: l && s ? s.resultId : t.resultId,
+        resultId: l && n ? n.resultId : t.resultId,
         plainPrice: c.price,
         promoPrice: (l == null ? void 0 : l.price) ?? null,
         currency: c.currency ?? (l == null ? void 0 : l.currency) ?? null
@@ -10020,21 +11240,21 @@ const T = class T {
    * Each searched room config gets its own hitKey per rate, in no
    * particular order, so hits are matched to rooms on their guests.
    */
-  findHit(e, t, s) {
+  findHit(e, t, n) {
     var o;
-    const n = (o = t.ratePlan) == null ? void 0 : o.trim().toLowerCase(), r = this.toRoomConfig(t);
+    const s = (o = t.ratePlan) == null ? void 0 : o.trim().toLowerCase(), r = this.toRoomConfig(t);
     return e.find((a) => {
       var c;
-      return s.has(a.hitKey) || a.roomId !== t.id || a.roomConfig && !this.sameGuests(a.roomConfig, r) ? !1 : t.ratePlanId ? a.ratePlanId === t.ratePlanId : !!n && ((c = a.ratePlanName) == null ? void 0 : c.trim().toLowerCase()) === n;
+      return n.has(a.hitKey) || a.roomId !== t.id || a.roomConfig && !this.sameGuests(a.roomConfig, r) ? !1 : t.ratePlanId ? a.ratePlanId === t.ratePlanId : !!s && ((c = a.ratePlanName) == null ? void 0 : c.trim().toLowerCase()) === s;
     }) ?? null;
   }
   sameGuests(e, t) {
-    const s = (n) => [...n.childAges].sort((r, o) => r - o).join(",");
-    return e.adults === t.adults && s(e) === s(t);
+    const n = (s) => [...s.childAges].sort((r, o) => r - o).join(",");
+    return e.adults === t.adults && n(e) === n(t);
   }
   buildNotices(e, t) {
     var r;
-    const s = [], n = ((r = e.find((o) => o.currency)) == null ? void 0 : r.currency) ?? null;
+    const n = [], s = ((r = e.find((o) => o.currency)) == null ? void 0 : r.currency) ?? null;
     if (e.every((o) => o.plainPrice !== null)) {
       const o = e.reduce(
         (c, l) => c + Math.round(l.room.price),
@@ -10043,48 +11263,48 @@ const T = class T {
         (c, l) => c + l.plainPrice,
         0
       );
-      o !== a && s.push({ kind: "priceChanged", oldPrice: o, newPrice: a, currency: n });
+      o !== a && n.push({ kind: "priceChanged", oldPrice: o, newPrice: a, currency: s });
     }
     if (t) {
       const o = e.reduce(
         (a, c) => c.plainPrice !== null && c.promoPrice !== null && c.promoPrice < c.plainPrice ? a + (c.plainPrice - c.promoPrice) : a,
         0
       );
-      o > 0 && s.push({ kind: "promoApplied", promoCode: t, savings: o, currency: n });
+      o > 0 && n.push({ kind: "promoApplied", promoCode: t, savings: o, currency: s });
     }
-    return s;
+    return n;
   }
   /**
    * Checkout page on this site, keeping the language prefix (`/no/…`) and
    * every query param except `s` and `rt`.
    */
   continueUrl() {
-    var n;
+    var s;
     const e = new URLSearchParams(window.location.search);
-    e.delete(T.URL_PARAM), e.delete(T.TOKEN_PARAM);
+    e.delete(P.URL_PARAM), e.delete(P.TOKEN_PARAM);
     const t = e.toString();
-    return `${((n = T.LANGUAGE_PREFIX.exec(window.location.pathname)) == null ? void 0 : n[0]) ?? ""}${T.CONTINUE_PATH}${t ? `?${t}` : ""}`;
+    return `${((s = P.LANGUAGE_PREFIX.exec(window.location.pathname)) == null ? void 0 : s[0]) ?? ""}${P.CONTINUE_PATH}${t ? `?${t}` : ""}`;
   }
   abortable(e, t) {
-    return new Promise((s, n) => {
+    return new Promise((n, s) => {
       if (t.aborted) {
-        n(new Error("Cart restore aborted"));
+        s(new Error("Cart restore aborted"));
         return;
       }
-      const r = () => n(new Error("Cart restore aborted"));
-      t.addEventListener("abort", r, { once: !0 }), e.then(s, n).finally(
+      const r = () => s(new Error("Cart restore aborted"));
+      t.addEventListener("abort", r, { once: !0 }), e.then(n, s).finally(
         () => t.removeEventListener("abort", r)
       );
     });
   }
   today() {
-    const e = /* @__PURE__ */ new Date(), t = (s) => String(s).padStart(2, "0");
+    const e = /* @__PURE__ */ new Date(), t = (n) => String(n).padStart(2, "0");
     return `${e.getFullYear()}-${t(e.getMonth() + 1)}-${t(e.getDate())}`;
   }
   getShortId() {
     try {
       const e = new URLSearchParams(window.location.search).get(
-        T.URL_PARAM
+        P.URL_PARAM
       );
       return e && e.trim() ? e.trim() : null;
     } catch {
@@ -10094,8 +11314,8 @@ const T = class T {
   getRestoreToken() {
     var e;
     try {
-      const t = (e = new URLSearchParams(window.location.search).get(T.TOKEN_PARAM)) == null ? void 0 : e.trim();
-      return t && T.TOKEN_PATTERN.test(t) ? t : null;
+      const t = (e = new URLSearchParams(window.location.search).get(P.TOKEN_PARAM)) == null ? void 0 : e.trim();
+      return t && P.TOKEN_PATTERN.test(t) ? t : null;
     } catch {
       return null;
     }
@@ -10103,7 +11323,7 @@ const T = class T {
   getAttemptedIds() {
     try {
       const e = JSON.parse(
-        sessionStorage.getItem(T.ATTEMPTED_KEY) ?? "[]"
+        sessionStorage.getItem(P.ATTEMPTED_KEY) ?? "[]"
       );
       return Array.isArray(e) ? e : [];
     } catch {
@@ -10113,7 +11333,7 @@ const T = class T {
   markAttempted(e) {
     try {
       sessionStorage.setItem(
-        T.ATTEMPTED_KEY,
+        P.ATTEMPTED_KEY,
         JSON.stringify([...this.getAttemptedIds(), e])
       );
     } catch (t) {
@@ -10125,7 +11345,7 @@ const T = class T {
     if (e.length !== 0)
       try {
         sessionStorage.setItem(
-          T.NOTICES_KEY,
+          P.NOTICES_KEY,
           JSON.stringify(e)
         );
       } catch (t) {
@@ -10135,7 +11355,7 @@ const T = class T {
   storePendingContact(e) {
     if (e)
       try {
-        sessionStorage.setItem(T.CONTACT_KEY, JSON.stringify(e));
+        sessionStorage.setItem(P.CONTACT_KEY, JSON.stringify(e));
       } catch (t) {
         console.warn("Failed to persist cart restore contact:", t);
       }
@@ -10144,7 +11364,7 @@ const T = class T {
   fillPendingContact() {
     let e = null;
     try {
-      e = sessionStorage.getItem(T.CONTACT_KEY), sessionStorage.removeItem(T.CONTACT_KEY);
+      e = sessionStorage.getItem(P.CONTACT_KEY), sessionStorage.removeItem(P.CONTACT_KEY);
     } catch {
       return;
     }
@@ -10154,64 +11374,64 @@ const T = class T {
     } catch {
       return;
     }
-    const s = t ? U.clean(t.email, t.phone, t.phoneCountryCode) : null;
-    s && (De.rememberContact(s), this.prefill.fill(s));
+    const n = t ? H.clean(t.email, t.phone, t.phoneCountryCode) : null;
+    n && (qe.rememberContact(n), this.prefill.fill(n));
   }
   showPendingNotices() {
     let e = [];
     try {
-      const t = sessionStorage.getItem(T.NOTICES_KEY);
-      sessionStorage.removeItem(T.NOTICES_KEY);
-      const s = t ? JSON.parse(t) : [];
-      e = Array.isArray(s) ? s : [];
+      const t = sessionStorage.getItem(P.NOTICES_KEY);
+      sessionStorage.removeItem(P.NOTICES_KEY);
+      const n = t ? JSON.parse(t) : [];
+      e = Array.isArray(n) ? n : [];
     } catch {
       return;
     }
     e.forEach(
       (t) => this.overlay.showBanner(
-        oe.forNotice(t),
-        oe.get("close")
+        de.forNotice(t),
+        de.get("close")
       )
     );
   }
 };
-p(T, "URL_PARAM", "s"), /** Secret per-link token; without it only the rooms come back. */
-p(T, "TOKEN_PARAM", "rt"), p(T, "TOKEN_PATTERN", /^[0-9a-f-]{36}$/i), p(T, "ATTEMPTED_KEY", "ei_cart_restore_attempted_ids"), p(T, "NOTICES_KEY", "ei_cart_restore_notices"), p(T, "CONTACT_KEY", "ei_cart_restore_contact"), p(T, "TIMEOUT_MS", 8e3), p(T, "CONTINUE_PATH", "/checkout"), p(T, "DATE_PATTERN", /^\d{4}-\d{2}-\d{2}$/), p(T, "LANGUAGE_PREFIX", /^\/[a-z]{2}(?=\/)/);
-let es = T;
-class Ca {
+h(P, "URL_PARAM", "s"), /** Secret per-link token; without it only the rooms come back. */
+h(P, "TOKEN_PARAM", "rt"), h(P, "TOKEN_PATTERN", /^[0-9a-f-]{36}$/i), h(P, "ATTEMPTED_KEY", "ei_cart_restore_attempted_ids"), h(P, "NOTICES_KEY", "ei_cart_restore_notices"), h(P, "CONTACT_KEY", "ei_cart_restore_contact"), h(P, "TIMEOUT_MS", 8e3), h(P, "CONTINUE_PATH", "/checkout"), h(P, "DATE_PATTERN", /^\d{4}-\d{2}-\d{2}$/), h(P, "LANGUAGE_PREFIX", /^\/[a-z]{2}(?=\/)/);
+let kn = P;
+class _c {
   constructor(e) {
-    p(this, "options");
-    p(this, "tools", /* @__PURE__ */ new Map());
-    p(this, "_isInitialized", !1);
+    h(this, "options");
+    h(this, "tools", /* @__PURE__ */ new Map());
+    h(this, "_isInitialized", !1);
     this.options = e;
   }
   async initialize() {
-    var e, t, s, n, r, o;
+    var e, t, n, s, r, o;
     if (this._isInitialized)
       return !0;
     try {
-      ra({
+      Fa({
         cookieDomain: this.options.cookieDomain,
         requireConsent: this.options.requireConsent,
         shareInsightsAcrossSubdomains: this.options.shareInsightsAcrossSubdomains
-      }), pa({
+      }), uc({
         enabled: !!((e = this.options.features) != null && e.abandonedCart) && ((t = this.options.features) == null ? void 0 : t.stayCapture) !== !1
       });
-      const a = new Qt(this.options);
-      if (await a.initialize(), this.tools.set("linkTracking", a), (s = this.options.features) != null && s.cartRestore) {
-        const c = new es(this.options);
+      const a = new _n(this.options);
+      if (await a.initialize(), this.tools.set("linkTracking", a), (n = this.options.features) != null && n.cartRestore) {
+        const c = new kn(this.options);
         await c.initialize(), this.tools.set("cartRestore", c);
       }
-      if ((n = this.options.features) != null && n.abandonedCart) {
-        const c = new De(this.options);
+      if ((s = this.options.features) != null && s.abandonedCart) {
+        const c = new qe(this.options);
         await c.initialize(), this.tools.set("abandonedCart", c);
       }
-      if (de.isRequested(this.options)) {
-        const c = new de(this.options);
+      if (ee.isRequested(this.options)) {
+        const c = new ee(this.options);
         await c.initialize(), this.tools.set("searchEmail", c);
       }
       if ((r = this.options.features) != null && r.organizationPipeline) {
-        const c = new ka(
+        const c = new bc(
           this.options
         );
         await c.initialize(), this.tools.set(
@@ -10222,12 +11442,12 @@ class Ca {
       if ((o = this.options.features) != null && o.enhancedInsights) {
         const c = async () => {
           if (this.tools.has("enhancedInsights")) return;
-          const l = new Ea(
+          const l = new wc(
             this.options
           );
           await l.initialize(), this.tools.set("enhancedInsights", l);
         };
-        Fe() && await c(), this.options.requireConsent !== !1 && us((l) => {
+        We() && await c(), this.options.requireConsent !== !1 && Ln((l) => {
           if (l)
             c();
           else {
@@ -10267,7 +11487,20 @@ class Ca {
    * Revoking clears the persisted payload and cookie.
    */
   setConsent(e) {
-    ds(e);
+    Dn(e);
+  }
+  /**
+   * Report the visitor's answer about abandoned-cart reminders, for sites
+   * that ask for it themselves. Only counts when the checkout campaign is
+   * set to collect consent externally in the assistant; the site is then
+   * responsible for having asked. Nothing is captured for such a campaign
+   * until this has been called with `true`. `false` takes the answer back
+   * and withdraws a cart already captured. The answer is remembered on
+   * the device, so one call per answer is enough. May be called before
+   * initialize().
+   */
+  setAbandonedCartConsent(e) {
+    w.setExternal(e === !0, this.options.checkoutCampaignId);
   }
   destroy() {
     this.tools.forEach((e) => {
@@ -10278,7 +11511,7 @@ class Ca {
     return this._isInitialized;
   }
 }
-typeof window < "u" && (window.EkteIntelligensSDK = Ca);
+typeof window < "u" && (window.EkteIntelligensSDK = _c);
 export {
-  Ca as EkteIntelligensSDK
+  _c as EkteIntelligensSDK
 };

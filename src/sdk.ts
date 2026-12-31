@@ -12,6 +12,7 @@ import { LinkTrackingTool } from "./tools/link-tracking";
 import { CartRestoreTool } from "./tools/cart-restore";
 import { SearchEmailTool } from "./tools/search-email";
 import { startStayCapture } from "./tools/stay-capture";
+import { CartConsent } from "./tools/cart-consent";
 
 export class EkteIntelligensSDK {
     private options: SDKOptions;
@@ -169,6 +170,20 @@ export class EkteIntelligensSDK {
      */
     public setConsent(granted: boolean): void {
         setAnalyticsConsent(granted);
+    }
+
+    /**
+     * Report the visitor's answer about abandoned-cart reminders, for sites
+     * that ask for it themselves. Only counts when the checkout campaign is
+     * set to collect consent externally in the assistant; the site is then
+     * responsible for having asked. Nothing is captured for such a campaign
+     * until this has been called with `true`. `false` takes the answer back
+     * and withdraws a cart already captured. The answer is remembered on
+     * the device, so one call per answer is enough. May be called before
+     * initialize().
+     */
+    public setAbandonedCartConsent(granted: boolean): void {
+        CartConsent.setExternal(granted === true, this.options.checkoutCampaignId);
     }
 
     public destroy(): void {

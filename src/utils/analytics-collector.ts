@@ -195,7 +195,9 @@ export interface AnalyticsCollectorOptions {
 
 let options: AnalyticsCollectorOptions = {};
 let memoryPayload: Record<string, unknown> | null = null;
-let consentGranted = true;
+// Closed until an acceptance is seen. It must never start open: anything that
+// goes wrong while the payload is set up would otherwise leave it so.
+let consentGranted = false;
 let cmpListenersAttached = false;
 let tcfListenerAttached = false;
 let consentWatchTimer: ReturnType<typeof setInterval> | undefined;
@@ -617,6 +619,33 @@ function mergeInsights(
 // Consent (CMP auto-detection)
 // ---------------------------------------------------------------------------
 
+/** OneTrust is on the page (it has published its list of active groups). */
+function oneTrustPresent(w: any): boolean {
+    return typeof w.OnetrustActiveGroups === "string" && !!w.OnetrustActiveGroups;
+}
+
+/**
+ * Whether the visitor has answered OneTrust's banner. OneTrust lists the
+ * groups that are on by default before anyone has answered, and where it is
+ * set up for opt-out that list includes statistics and marketing, so the
+ * groups only count as the visitor's answer once the banner has been dealt
+ * with. MUST stay in sync with oneTrustAnswered in the main repo's
+ * frontends/booking/src/utilities/analyticsCookie.ts.
+ */
+function oneTrustAnswered(w: any): boolean {
+    try {
+        if (
+            typeof w.OneTrust?.IsAlertBoxClosed === "function" &&
+            w.OneTrust.IsAlertBoxClosed()
+        ) {
+            return true;
+        }
+        return /(?:^|; )OptanonAlertBoxClosed=/.test(document.cookie);
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Current CMP verdict: true/false when a known CMP has answered, null when no
  * CMP (or no answer yet) is detectable synchronously.
@@ -635,7 +664,7 @@ function cmpConsentState(): boolean | null {
                 cookiebot.consent.statistics || cookiebot.consent.marketing
             );
         }
-        if (typeof w.OnetrustActiveGroups === "string" && w.OnetrustActiveGroups) {
+        if (oneTrustPresent(w) && oneTrustAnswered(w)) {
             // C0002 = performance/analytics, C0004 = targeting.
             return /C0002|C0004/.test(w.OnetrustActiveGroups);
         }
@@ -708,10 +737,77 @@ function tagManagerConsentState(): boolean | null {
     }
 }
 
+/**
+ * The visitor's answer about marketing specifically, as the page's consent
+ * tool has it: Cookiebot's "marketing", OneTrust's targeting group (C0004),
+ * Cookie Information's marketing category, or `ad_storage` in Google Consent
+ * Mode. Null when no tool has answered. Statistics consent alone is never
+ * enough here.
+ *
+ * Read by the cart consent (tools/cart-consent.ts) for campaigns that accept
+ * marketing consent as permission for cart reminders.
+ */
+export function detectedMarketingConsent(): boolean | null {
+    try {
+        const w = window as any;
+        const cookiebot = w.Cookiebot;
+        if (
+            cookiebot &&
+            cookiebot.consent &&
+            typeof cookiebot.consent.marketing === "boolean" &&
+            cookiebot.hasResponse
+        ) {
+            return cookiebot.consent.marketing;
+        }
+        if (oneTrustPresent(w)) {
+            // Unanswered is no answer, also when OneTrust has already told
+            // Google Consent Mode about its defaults.
+            return oneTrustAnswered(w)
+                ? /C0004/.test(w.OnetrustActiveGroups)
+                : null;
+        }
+        if (typeof w.CookieInformation?.getConsentGivenFor === "function") {
+            const given = w.CookieInformation.getConsentGivenFor(
+                "cookie_cat_marketing"
+            );
+            if (typeof given === "boolean") return given;
+        }
+        const layer = w.dataLayer;
+        if (layer && typeof layer.length === "number") {
+            let ads: unknown;
+            for (let i = 0; i < layer.length; i++) {
+                const entry = layer[i];
+                if (!entry || entry[0] !== "consent" || entry[1] !== "update") {
+                    continue;
+                }
+                const update = entry[2];
+                if (update && typeof update === "object" && update.ad_storage !== undefined) {
+                    ads = update.ad_storage;
+                }
+            }
+            if (ads !== undefined) return ads === "granted";
+        }
+        const update = w.google_tag_data?.ics?.entries?.ad_storage?.update;
+        if (update === true || update === "granted") return true;
+        if (update === false || update === "denied") return false;
+    } catch {
+        /* treat as no answer */
+    }
+    return null;
+}
+
 /** The consent tool's current answer for statistics or marketing storage. */
 function detectedConsent(): boolean | null {
     const cmp = cmpConsentState();
-    return cmp !== null ? cmp : consentModeState();
+    if (cmp !== null) return cmp;
+    // OneTrust that has not been answered yet: what it has told Google
+    // Consent Mode by now are its defaults, not the visitor's answer.
+    try {
+        if (oneTrustPresent(window as any)) return null;
+    } catch {
+        /* no window: nothing to detect */
+    }
+    return consentModeState();
 }
 
 /**
@@ -809,7 +905,23 @@ function applyDetectedConsent(): void {
     setAnalyticsConsent(state);
 }
 
-/** IAB TCF v2: purpose 1 = store and/or access information on a device. */
+// IAB TCF v2 purposes that stand for marketing (2-4: select and personalise
+// ads) or statistics (7-10: measure ads and content, audience research,
+// product development).
+const TCF_ANALYTICS_OR_MARKETING_PURPOSES = [2, 3, 4, 7, 8, 9, 10];
+
+/**
+ * Whether a TCF answer accepts what Cookiebot's "statistics or marketing"
+ * accepts: purpose 1 (store and/or access information on a device) together
+ * with at least one statistics or marketing purpose. Purpose 1 alone only
+ * says that something may be stored, not that it may be used for this.
+ */
+function tcfAccepts(tcData: any): boolean {
+    const consents = tcData?.purpose?.consents;
+    if (!consents || !consents[1]) return false;
+    return TCF_ANALYTICS_OR_MARKETING_PURPOSES.some((id) => !!consents[id]);
+}
+
 function attachTcfListener(): void {
     if (tcfListenerAttached) return;
     const tcfapi = (window as any).__tcfapi;
@@ -824,7 +936,7 @@ function attachTcfListener(): void {
             // Not over a "denied" the same tool reported to Google Consent
             // Mode: the two would otherwise take turns.
             setAnalyticsConsent(
-                !!tcData.purpose?.consents?.[1] && detectedConsent() !== false
+                tcfAccepts(tcData) && detectedConsent() !== false
             );
         }
     });
@@ -891,7 +1003,9 @@ function watchConsent(): void {
  */
 export function isAnalyticsConsentGranted(): boolean {
     if (isAnalyticsConsentDenied()) return false;
-    return !options.requireConsent || consentGranted;
+    // Only an explicit `requireConsent: false` opens the gate without an
+    // answer, also before ensureAnalyticsPayload has read the options.
+    return options.requireConsent === false || consentGranted;
 }
 
 /**
@@ -1244,6 +1358,9 @@ export function ensureAnalyticsPayload(
     // Consent is required unless the site explicitly opts out.
     options = { ...opts, requireConsent: opts?.requireConsent !== false };
     resolvedCookieDomain = undefined; // re-resolve if cookieDomain changed
+    // Closed before anything below can fail: an error on the way (blocked
+    // storage, a stored value that cannot be read) must leave the gate shut.
+    consentGranted = false;
     try {
         // Seed memory in first-touch order: an existing sessionStorage payload
         // (booking boot or an earlier SDK page in this tab), then the
@@ -1258,9 +1375,13 @@ export function ensureAnalyticsPayload(
             : null;
         let stored: Touch | null = null;
         if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-                stored = parsed as Touch;
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    stored = parsed as Touch;
+                }
+            } catch {
+                /* not ours, or cut short: start over from this page */
             }
         }
         const cookie = readAnalyticsCookiePayload();

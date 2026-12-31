@@ -44,6 +44,15 @@ export declare class SearchEmailTool {
     static isRequested(options: SDKOptions): boolean;
     private isEnabled;
     private sync;
+    /**
+     * The address from the search box: the stored one, or the one this page
+     * holds while storing is not allowed yet.
+     */
+    static currentEmail(): string | null;
+    /** Write the held address to the device, when the visitor allows it. */
+    static storeHeldEmail(): void;
+    /** Forget the address, on the device and on the page. */
+    static forgetEmail(): void;
     /** Right above the row holding the search button. */
     private placeField;
     /** Each checkout email field BookVisit renders is filled once. */
@@ -54,7 +63,10 @@ export declare class SearchEmailTool {
      */
     private createField;
     private storedEmail;
-    /** Only a complete address is kept; clearing the field forgets it. */
+    /**
+     * Only a complete address is kept; clearing the field forgets it. Kept
+     * on the page, and on the device only when the visitor allows it.
+     */
     private storeEmail;
     private ensureStyle;
 }

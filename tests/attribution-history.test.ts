@@ -431,7 +431,7 @@ describe("consent is required by default", () => {
         visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
         (window as any).__tcfapi = (_command: string, _version: number, callback: Function) => {
             tcfCallback = callback;
-            callback({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true } } }, true);
+            callback({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true, 8: true } } }, true);
         };
 
         jest.advanceTimersByTime(1000);
@@ -444,11 +444,50 @@ describe("consent is required by default", () => {
         gtag("consent", "update", { analytics_storage: "denied", ad_storage: "denied" });
         visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
         // The listener the previous test attached, answering again
-        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true } } }, true);
+        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true, 8: true } } }, true);
         jest.advanceTimersByTime(3000);
 
         expect(isAnalyticsConsentGranted()).toBe(false);
         expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+    });
+
+    it("does not take OneTrust's default groups for an answer", () => {
+        // Opt-out set-up: statistics and marketing are on before anyone has
+        // answered, and OneTrust has told Google Consent Mode so.
+        (window as any).OnetrustActiveGroups = ",C0001,C0002,C0004,";
+        (window as any).OneTrust = { IsAlertBoxClosed: () => false };
+        gtag("consent", "update", { analytics_storage: "granted", ad_storage: "granted" });
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        jest.advanceTimersByTime(3000);
+
+        expect(isAnalyticsConsentGranted()).toBe(false);
+        expect(isAnalyticsConsentDenied()).toBe(false);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+        expect(document.cookie).not.toMatch(/ei_analytics=/);
+
+        // The visitor answers the banner.
+        (window as any).OneTrust = { IsAlertBoxClosed: () => true };
+        window.dispatchEvent(new Event("OneTrustGroupsUpdated"));
+        expect(isAnalyticsConsentGranted()).toBe(true);
+        expect(history()).toHaveLength(1);
+
+        delete (window as any).OnetrustActiveGroups;
+        delete (window as any).OneTrust;
+    });
+
+    it("needs a statistics or marketing purpose from TCF, not the storage purpose alone", () => {
+        visit("/?fbclid=abc", "https://l.facebook.com/", START, {});
+        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true } } }, true);
+        expect(isAnalyticsConsentGranted()).toBe(false);
+        expect(sessionStorage.getItem("assistantAnalyticsPayload")).toBeNull();
+
+        // A statistics purpose without the storage purpose is not enough either.
+        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 8: true } } }, true);
+        expect(isAnalyticsConsentGranted()).toBe(false);
+
+        tcfCallback!({ eventStatus: "useractioncomplete", purpose: { consents: { 1: true, 3: true } } }, true);
+        expect(isAnalyticsConsentGranted()).toBe(true);
+        expect(history()).toHaveLength(1);
     });
 
     it("leaves an answer given with setConsent alone while the consent tool says nothing new", () => {

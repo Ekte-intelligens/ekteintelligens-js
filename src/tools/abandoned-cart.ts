@@ -6,6 +6,14 @@ import { BookVisitClient } from "../services/bookvisit-client";
 import { CheckoutPrefill } from "../utils/checkout-prefill";
 import { SearchEmailTool } from "./search-email";
 import { Locale } from "../utils/locale";
+import { CartConsent } from "./cart-consent";
+import { CartExitIntent } from "./cart-exit-intent";
+import {
+    CartConsentPopup,
+    createCartConsentCheckbox,
+    popupConsentText,
+    resolveCartConsentTexts,
+} from "../utils/cart-consent-ui";
 import {
     collectAnalytics,
     isAnalyticsConsentDenied,
@@ -253,6 +261,9 @@ interface SynxisCapturedReservation {
 const SYNXIS_CREATE_RESERVATION_PATH = "/gw/itinerary/v1/createReservation";
 const SYNXIS_RESV_STORAGE_PREFIX = "ei_synxis_resv_";
 const synxisCapturedReservations = new Map<string, SynxisCapturedReservation>();
+// The captured reservations that are in sessionStorage as they are now. The
+// rest wait for the visitor's consent (storeCapturedSynxisReservations).
+const synxisStoredReservationIds = new Set<string>();
 let hasInstalledSynxisCapture = false;
 
 export class AbandonedCartTool {
@@ -283,6 +294,24 @@ export class AbandonedCartTool {
     // The GA4 dataLayer event goes out at most once per page load, so the
     // section being re-added does not inflate the counts
     private hasTrackedAutofieldsShown = false;
+    // Our own question about cart reminders (see CartConsent): the popup,
+    // and the checkbox that stays by the contact fields afterwards.
+    private consentPopup = new CartConsentPopup();
+    private consentCheckbox?: HTMLElement;
+    private stopFollowingCartConsent?: () => void;
+    private consentGranted = false;
+    private hasTrackedConsentShown = false;
+    // Checkouts without our contact section: the page is watched for its
+    // own contact fields, which is where the visitor is asked.
+    private asksByPageFields = false;
+    private consentObserver?: MutationObserver;
+    private consentSyncTimer?: ReturnType<typeof setTimeout>;
+    // The contact field the visitor last went into, for campaigns that do
+    // not say which form they read (see syncPageConsent).
+    private engagedContactInput?: HTMLInputElement;
+    private isWithdrawing = false;
+    // The separate question on leaving (config.consent.exit_intent)
+    private exitIntent?: CartExitIntent;
 
     constructor(options: SDKOptions) {
         this.options = options;
@@ -339,6 +368,19 @@ export class AbandonedCartTool {
                 await this.reportCompletedByEngineIds();
             }
 
+            // Nothing is captured for a campaign until its organization has
+            // confirmed, in the assistant, that its privacy policy covers
+            // cart reminders. Completed bookings are still reported above,
+            // for carts captured earlier.
+            CartConsent.configure(
+                this.options.checkoutCampaignId,
+                campaign.config?.consent,
+            );
+            if (!CartConsent.isPrivacyPolicyConfirmed()) {
+                this.isInitialized = true;
+                return true;
+            }
+
             // SynXis: read the post-discount price off the SBE's own
             // createReservation call. The call fires when the visitor picks a
             // room, so the wrappers go in before anything else here.
@@ -377,6 +419,17 @@ export class AbandonedCartTool {
                 this.inputDetector.setSessionId(this._sessionId);
             }
 
+            // A cart is only captured for a visitor who has agreed to
+            // reminders. Their answer can come, or be taken back, at any
+            // time while the page lives.
+            this.consentGranted = CartConsent.isGranted();
+            this.stopFollowingCartConsent = CartConsent.onChange(() =>
+                this.handleCartConsentChange(),
+            );
+            // A "no" given on an earlier page, or before this tool started,
+            // for a cart that is still stored
+            this.withdrawRefusedCart();
+
             // BookVisit: our contact section on checkout, on unless the
             // campaign switches it off. While it is on the page it is the
             // only place contact details are read from.
@@ -397,6 +450,37 @@ export class AbandonedCartTool {
                     this.injectBookVisitAutofields(campaign.input_mapping);
                 } catch (error) {
                     console.error("Failed to inject BookVisit autofields:", error);
+                }
+            }
+
+            // Every other checkout: the visitor is asked when the page's
+            // own e-mail or phone field is there, and the checkbox goes
+            // next to that field.
+            if (!usesContactSection) {
+                this.asksByPageFields = true;
+                try {
+                    this.watchPageForContactFields();
+                } catch (error) {
+                    console.error("Failed to set up the consent question:", error);
+                }
+            }
+
+            // The question on leaving, for campaigns that have it on. Not on
+            // the confirmation page: that cart is bought.
+            if (!this.options.config?.completedCheckout) {
+                try {
+                    this.exitIntent = new CartExitIntent({
+                        hasCart: () => this.cartHasProducts(),
+                        hasContact: () =>
+                            this.inputDetector?.hasEmailOrPhoneNumber() ??
+                            false,
+                        submit: (email, text, locale) =>
+                            this.captureExitEmail(email, text, locale),
+                        track: (event) => this.pushExitEvent(event),
+                    });
+                    this.exitIntent.start();
+                } catch (error) {
+                    console.error("Failed to set up the exit question:", error);
                 }
             }
 
@@ -453,6 +537,13 @@ export class AbandonedCartTool {
         content: Record<string, any>,
         sessionId?: string,
     ) {
+        // Nothing leaves the page for a visitor who has not agreed to
+        // reminders. What they typed stays in memory, and goes out if they
+        // agree later (handleCartConsentChange).
+        if (!CartConsent.isGranted()) {
+            return;
+        }
+
         // Prevent concurrent submissions to avoid duplicate sessions
         if (this.isSubmitting) {
             // Re-queue this update to be processed after current submission completes
@@ -534,6 +625,11 @@ export class AbandonedCartTool {
             if (this.hasNothingToStartWith(content, sessionId)) {
                 return;
             }
+            // So does this: the visitor may have taken their yes back.
+            const consent = CartConsent.current();
+            if (!consent) {
+                return;
+            }
 
             // Check if content has actually changed
             const contentChanged = this.hasContentChanged(
@@ -573,6 +669,7 @@ export class AbandonedCartTool {
                 url: currentUrl,
                 total: total,
                 id: effectiveSessionId,
+                consent,
                 ...(analytics ? { analytics } : {}),
                 ...(this.campaign?.type === "synxis" &&
                 (this as any)._synxisSessionIds
@@ -731,6 +828,28 @@ export class AbandonedCartTool {
         }
 
         this.contactPrefill.destroy();
+        this.exitIntent?.stop();
+        this.exitIntent = undefined;
+        this.stopFollowingCartConsent?.();
+        this.stopFollowingCartConsent = undefined;
+        this.consentPopup.hide();
+        this.consentObserver?.disconnect();
+        this.consentObserver = undefined;
+        if (this.consentSyncTimer) {
+            clearTimeout(this.consentSyncTimer);
+            this.consentSyncTimer = undefined;
+        }
+        this.consentCheckbox?.remove();
+        this.consentCheckbox = undefined;
+        this.asksByPageFields = false;
+        this.engagedContactInput = undefined;
+        if (typeof document !== "undefined") {
+            document.removeEventListener(
+                "focusin",
+                this.boundNoteContactFocus,
+                true,
+            );
+        }
         // Stop syncing autofields so they are not re-added or re-attached
         this.stopSyncingAutofields();
         if (this.autofieldSection) {
@@ -1225,6 +1344,8 @@ export class AbandonedCartTool {
             if (section.parentElement) {
                 section.remove();
             }
+            // Left checkout without answering: asked again next time
+            this.consentPopup.hide();
             return;
         }
 
@@ -1232,8 +1353,34 @@ export class AbandonedCartTool {
         // it re-renders, so the inputs on the page keep changing.
         this.scheduleListenerRefresh();
 
-        // Not rendered yet (or being re-rendered), try again on the next change
         const container = document.getElementById("main_content_container");
+
+        // Not answered yet: the visitor is asked first, and the section
+        // waits for the answer.
+        if (CartConsent.needsAnswer()) {
+            if (section.parentElement) {
+                section.remove();
+            }
+            if (container) {
+                this.askForCartConsent();
+            }
+            return;
+        }
+        this.consentPopup.hide();
+        // The site asks for itself and has not reported a yes: no section.
+        if (!CartConsent.isGranted() && !CartConsent.showsCheckbox()) {
+            if (section.parentElement) {
+                section.remove();
+            }
+            return;
+        }
+        // After a "no" the section is still there, with our checkbox unticked
+        // next to the fields: nothing typed in it is captured or stored until
+        // the box is ticked. After a "yes" the box is ticked, and unticking
+        // it takes the yes back.
+        this.syncSectionConsentCheckbox();
+
+        // Not rendered yet (or being re-rendered), try again on the next change
         if (!container || section.parentElement === container) {
             return;
         }
@@ -1545,7 +1692,7 @@ export class AbandonedCartTool {
                     <p data-ei-autofields-heading class="bv:bv_text bv:font-bv_bodyBoldFontWeight bv:opacity-bv_bodyMutedOpacity bv:text-bv_bodyFontSize bv:font-bv_bodyFontFamily" role="group" tabindex="-1">${heading}</p>
                     <div data-orientation="horizontal" role="none" class="bv:bg-bv_dividerBorderColor bv:h-bv_dividerBorderWidth bv:w-full bv:flex-1"></div>
                 </div>
-                <div class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
+                <div data-ei-autofields-card class="bv:rounded-bv_cardBorderRadius bv:border-bv_cardBorderWidth bv:border-bv_cardBorderColor bv:bg-bv_cardBackground bv:text-bv_cardColor bv:shadow-bv_cardBoxShadow bv_card bv:relative bv:border-solid bv:select-none [&_.bv_card]:bv:shadow-none [&_.bv_card]:bv:bg-bv_cardInnerBackground bv:p-[25px] bv:bv_small:p-[20px]">
                     ${inputFieldsHtml}
                 </div>
             </div>
@@ -2004,10 +2151,9 @@ export class AbandonedCartTool {
             };
 
             synxisCapturedReservations.set(captured.id, captured);
-            this.saveToSessionStorage(
-                SYNXIS_RESV_STORAGE_PREFIX + captured.id,
-                JSON.stringify(captured),
-            );
+            // A reservation captured again may have changed.
+            synxisStoredReservationIds.delete(captured.id);
+            this.storeCapturedSynxisReservations();
             return captured;
         } catch (error) {
             console.warn(
@@ -2059,6 +2205,31 @@ export class AbandonedCartTool {
      * Captured reservation by id: memory first, then the sessionStorage copy
      * written on the room-selection page.
      */
+    /**
+     * Captured reservations go into sessionStorage (for the checkout page,
+     * when that is a page load away) only once the visitor has agreed to
+     * cart reminders or accepted marketing storage. Until then they are
+     * held on the page.
+     */
+    private storeCapturedSynxisReservations(): void {
+        if (
+            synxisStoredReservationIds.size === synxisCapturedReservations.size ||
+            !CartConsent.allowsStorage()
+        ) {
+            return;
+        }
+        synxisCapturedReservations.forEach((captured, id) => {
+            if (synxisStoredReservationIds.has(id)) {
+                return;
+            }
+            this.saveToSessionStorage(
+                SYNXIS_RESV_STORAGE_PREFIX + id,
+                JSON.stringify(captured),
+            );
+            synxisStoredReservationIds.add(id);
+        });
+    }
+
     private getCapturedSynxisReservation(
         id: string | null | undefined,
     ): SynxisCapturedReservation | null {
@@ -2066,6 +2237,10 @@ export class AbandonedCartTool {
             return null;
         }
         const key = String(id);
+
+        // The consent tool has no event for marketing: an acceptance given
+        // since the reservation was read is picked up when it is used.
+        this.storeCapturedSynxisReservations();
 
         const inMemory = synxisCapturedReservations.get(key);
         if (inMemory) {
@@ -2080,6 +2255,7 @@ export class AbandonedCartTool {
             const parsed = JSON.parse(raw);
             if (parsed && typeof parsed.total === "number") {
                 synxisCapturedReservations.set(key, parsed);
+                synxisStoredReservationIds.add(key);
                 return parsed;
             }
         } catch {
@@ -2586,11 +2762,7 @@ export class AbandonedCartTool {
             const stored =
                 (key ? this.getFromSessionStorage(key) : null) ||
                 (kind === "emailAddress"
-                    ? CheckoutPrefill.clean(
-                          this.getFromSessionStorage(SearchEmailTool.STORAGE_KEY),
-                          null,
-                          null,
-                      )?.email
+                    ? SearchEmailTool.currentEmail()
                     : null);
             if (!stored) {
                 continue;
@@ -2620,14 +2792,20 @@ export class AbandonedCartTool {
         }
         const value = input.value.trim();
         if (value) {
+            // Not kept on the device before the visitor has agreed. What
+            // is in the inputs then is stored when they do.
+            if (!CartConsent.isGranted()) {
+                return;
+            }
             this.saveToSessionStorage(key, value);
             // A corrected address replaces the one from the search box, which
             // is otherwise filled into BookVisit's field again.
             if (
                 input.dataset.eiContact === "emailAddress" &&
-                this.getFromSessionStorage(SearchEmailTool.STORAGE_KEY) &&
+                SearchEmailTool.currentEmail() &&
                 CheckoutPrefill.clean(value, null, null)?.email
             ) {
+                SearchEmailTool.forgetEmail();
                 this.saveToSessionStorage(SearchEmailTool.STORAGE_KEY, value);
             }
             return;
@@ -2635,7 +2813,7 @@ export class AbandonedCartTool {
         this.removeFromSessionStorage(key);
         // Or the search box's address would be put straight back
         if (input.dataset.eiContact === "emailAddress") {
-            this.removeFromSessionStorage(SearchEmailTool.STORAGE_KEY);
+            SearchEmailTool.forgetEmail();
         }
     }
 
@@ -2697,6 +2875,440 @@ export class AbandonedCartTool {
         );
         if (contact) {
             this.contactPrefill.fill(contact);
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Consent to cart reminders (see CartConsent)
+    // -----------------------------------------------------------------
+
+    /**
+     * The visitor answered our question, the site reported an answer, or
+     * marketing consent came or went.
+     */
+    private handleCartConsentChange(): void {
+        const granted = CartConsent.isGranted();
+        const changed = granted !== this.consentGranted;
+        this.consentGranted = granted;
+        if (granted) {
+            // What was read from the booking engine before the visitor
+            // agreed may be kept now.
+            this.storeCapturedSynxisReservations();
+            SearchEmailTool.storeHeldEmail();
+            if (changed) {
+                this.captureAfterConsent();
+            }
+        } else if (changed) {
+            void this.withdrawCartConsent();
+        } else {
+            // A first "no" changes nothing here, but a cart may be stored
+            // from an earlier visit or from the link the visitor came by.
+            this.withdrawRefusedCart();
+        }
+        this.syncAutofields();
+        this.syncPageConsent();
+    }
+
+    /**
+     * The visitor agreed after they had started typing: what they gave is
+     * now kept and uploaded, as it would have been had they agreed first.
+     */
+    private captureAfterConsent(): void {
+        this.setWithdrawnSessionId(null);
+        for (const input of this.contactInputs()) {
+            if (input.value.trim()) {
+                this.saveContactToStorage(input);
+            }
+        }
+        if (this.inputDetector?.hasEmailOrPhoneNumber()) {
+            this.debouncedHandleContentUpdate(
+                this.inputDetector.getContent(),
+                this._sessionId,
+            );
+        }
+    }
+
+    /**
+     * The visitor took their yes back. Nothing more is uploaded (the gate in
+     * handleContentUpdate), the contact details kept in this browser session
+     * go, and a cart already captured is withdrawn on the backend so that no
+     * reminder is sent for it.
+     */
+    private async withdrawCartConsent(): Promise<void> {
+        if (this.isWithdrawing) {
+            return;
+        }
+        this.isWithdrawing = true;
+        try {
+            await this.sendCartWithdrawal();
+        } finally {
+            this.isWithdrawing = false;
+        }
+    }
+
+    /**
+     * Withdraw a stored cart the visitor has said no to, when that has not
+     * been done yet: the "no" came on another page, before this tool
+     * started, as a first answer, or the request for it failed.
+     */
+    private withdrawRefusedCart(): void {
+        if (
+            this._sessionId &&
+            !CartConsent.isGranted() &&
+            CartConsent.isRefused() &&
+            this.withdrawnSessionId() !== this._sessionId
+        ) {
+            void this.withdrawCartConsent();
+        }
+    }
+
+    // The session the backend has confirmed as withdrawn, so that it is not
+    // asked again on every page. Not personal: the id of an emptied session.
+    private static readonly WITHDRAWN_KEY = "ei_cart_withdrawn";
+
+    private withdrawnSessionId(): string | null {
+        try {
+            return localStorage.getItem(AbandonedCartTool.WITHDRAWN_KEY);
+        } catch {
+            return null;
+        }
+    }
+
+    private setWithdrawnSessionId(sessionId: string | null): void {
+        try {
+            if (sessionId) {
+                localStorage.setItem(AbandonedCartTool.WITHDRAWN_KEY, sessionId);
+            } else {
+                localStorage.removeItem(AbandonedCartTool.WITHDRAWN_KEY);
+            }
+        } catch {
+            /* asked again on the next page */
+        }
+    }
+
+    private async sendCartWithdrawal(): Promise<void> {
+        if (this.debounceTimer) {
+            clearTimeout(this.debounceTimer);
+            this.debounceTimer = undefined;
+        }
+        this.pendingContentUpdate = undefined;
+        for (const key of Object.values(AbandonedCartTool.CONTACT_STORAGE_KEYS)) {
+            this.removeFromSessionStorage(key);
+        }
+        // An upload on its way must not land after the withdrawal.
+        // The wait covers a slow basket fetch (8 s) and the upload after it.
+        for (let i = 0; i < 250 && this.isSubmitting; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        // What was uploaded is gone: a later yes uploads everything again.
+        this.resetChangeTracking();
+        const sessionId = this._sessionId;
+        if (!sessionId || CartConsent.isGranted()) {
+            return;
+        }
+        try {
+            const response = await this.supabaseService.submitCartSession({
+                organization_id: this.options.organizationId,
+                checkout_campaign_id: this.options.checkoutCampaignId,
+                id: sessionId,
+                content: {},
+                consent: CartConsent.withdrawal(),
+            });
+            // Only an answer from the backend settles it: a request that
+            // failed is made again on the next page (withdrawRefusedCart).
+            if (response?.success && !CartConsent.isGranted()) {
+                this.setWithdrawnSessionId(sessionId);
+            }
+        } catch (error) {
+            console.error("Error withdrawing cart consent:", error);
+        }
+    }
+
+    /** Ask our own question, once at a time. */
+    private askForCartConsent(): void {
+        if (this.consentPopup.isVisible()) {
+            return;
+        }
+        const config = CartConsent.settings();
+        const resolved = resolveCartConsentTexts(config);
+        this.consentPopup.show({
+            config,
+            resolved,
+            onAccept: () => {
+                this.pushConsentEvent("ei_cart_consent_granted", "popup");
+                CartConsent.grant(
+                    "popup",
+                    popupConsentText(resolved.texts),
+                    resolved.locale,
+                );
+            },
+            onDecline: () => {
+                this.pushConsentEvent("ei_cart_consent_declined", "popup");
+                CartConsent.deny("popup");
+            },
+        });
+        if (!this.hasTrackedConsentShown) {
+            this.hasTrackedConsentShown = true;
+            this.pushConsentEvent("ei_cart_consent_shown", "popup");
+        }
+    }
+
+    /** Our checkbox, showing the answer the visitor has given. */
+    private cartConsentCheckbox(): HTMLElement {
+        if (!this.consentCheckbox) {
+            const config = CartConsent.settings();
+            const resolved = resolveCartConsentTexts(config);
+            this.consentCheckbox = createCartConsentCheckbox({
+                config,
+                resolved,
+                checked: CartConsent.ownAnswer() === "granted",
+                onChange: (checked) => {
+                    if (checked) {
+                        this.pushConsentEvent(
+                            "ei_cart_consent_granted",
+                            "checkbox",
+                        );
+                        CartConsent.grant(
+                            "checkbox",
+                            resolved.texts.checkbox,
+                            resolved.locale,
+                        );
+                    } else {
+                        this.pushConsentEvent(
+                            "ei_cart_consent_declined",
+                            "checkbox",
+                        );
+                        CartConsent.deny("checkbox");
+                    }
+                },
+            });
+        }
+        const input =
+            this.consentCheckbox.querySelector<HTMLInputElement>("input");
+        const checked = CartConsent.ownAnswer() === "granted";
+        if (input && input.checked !== checked) {
+            input.checked = checked;
+        }
+        return this.consentCheckbox;
+    }
+
+    /**
+     * BookVisit: our checkbox inside the contact section, for visitors who
+     * have answered our own question. Not for those whose yes came from the
+     * site's consent tool: they change it there.
+     */
+    private syncSectionConsentCheckbox(): void {
+        const card = this.autofieldSection?.querySelector<HTMLElement>(
+            "[data-ei-autofields-card]",
+        );
+        if (!card) {
+            return;
+        }
+        if (!CartConsent.showsCheckbox()) {
+            if (this.consentCheckbox?.parentElement === card) {
+                this.consentCheckbox.remove();
+            }
+            return;
+        }
+        const checkbox = this.cartConsentCheckbox();
+        if (checkbox.parentElement !== card) {
+            card.appendChild(checkbox);
+        }
+    }
+
+    /**
+     * Checkouts without our contact section: watch the page for its own
+     * e-mail or phone field. Booking engines render their forms late and
+     * without a page load.
+     */
+    private watchPageForContactFields(): void {
+        if (typeof document === "undefined") {
+            return;
+        }
+        if (typeof MutationObserver !== "undefined") {
+            this.consentObserver = new MutationObserver(() => {
+                if (this.consentSyncTimer) {
+                    return;
+                }
+                this.consentSyncTimer = setTimeout(() => {
+                    this.consentSyncTimer = undefined;
+                    this.syncPageConsent();
+                }, AbandonedCartTool.LISTENER_REFRESH_MS);
+            });
+            this.consentObserver.observe(document.body, {
+                childList: true,
+                subtree: true,
+            });
+        }
+        document.addEventListener("focusin", this.boundNoteContactFocus, true);
+        this.syncPageConsent();
+    }
+
+    private readonly boundNoteContactFocus = (event: Event) => {
+        const target = event.target;
+        if (
+            target instanceof HTMLInputElement &&
+            target !== this.engagedContactInput &&
+            this.inputDetector?.isReadContactInput?.(target)
+        ) {
+            this.engagedContactInput = target;
+            this.syncPageConsent();
+        }
+    };
+
+    /**
+     * Ask the visitor when the page has a contact field, and keep our
+     * checkbox next to that field once they have answered.
+     */
+    private syncPageConsent(): void {
+        if (!this.asksByPageFields || typeof document === "undefined") {
+            return;
+        }
+        const anchor = this.pageConsentAnchor();
+        if (!anchor) {
+            this.consentPopup.hide();
+            this.consentCheckbox?.remove();
+            return;
+        }
+        if (CartConsent.needsAnswer()) {
+            this.consentCheckbox?.remove();
+            this.askForCartConsent();
+            return;
+        }
+        this.consentPopup.hide();
+        if (!CartConsent.showsCheckbox()) {
+            this.consentCheckbox?.remove();
+            return;
+        }
+        const checkbox = this.cartConsentCheckbox();
+        if (anchor.nextElementSibling !== checkbox) {
+            anchor.insertAdjacentElement("afterend", checkbox);
+        }
+    }
+
+    /**
+     * The element our checkbox goes after: the one the campaign names
+     * (`config.consent.checkbox_selector`), or else the page's e-mail or
+     * phone field together with the label and wrapper that hold only it.
+     */
+    private pageConsentAnchor(): HTMLElement | null {
+        const selector = CartConsent.settings().checkbox_selector;
+        if (typeof selector === "string" && selector.trim()) {
+            try {
+                const named = document.querySelector<HTMLElement>(selector);
+                if (named) {
+                    return named;
+                }
+            } catch {
+                /* not a selector: the field is used instead */
+            }
+        }
+        // A campaign that names its form or inputs is on its checkout when
+        // a contact field of those is on the page. One that reads every
+        // input is not: any page may have a newsletter or login field. For
+        // those the visitor is asked when they go into a contact field, and
+        // the checkbox goes by that field.
+        const input = this.inputDetector?.hasMapping?.()
+            ? this.inputDetector.findContactInput?.()
+            : this.engagedContactInput?.isConnected
+              ? this.engagedContactInput
+              : null;
+        if (!input) {
+            return null;
+        }
+        const fieldsIn = (element: Element) =>
+            Array.from(
+                element.querySelectorAll("input, select, textarea"),
+            ).filter(
+                (field) => !field.closest("[data-ei-cart-consent-checkbox]"),
+            ).length;
+        // At most the label and the wrapper around the field: further up is
+        // the page's own layout (the app root, a table row), where an extra
+        // element does not belong.
+        let anchor: HTMLElement = input;
+        for (let level = 0; level < 2; level++) {
+            const parent = anchor.parentElement;
+            if (
+                !parent ||
+                parent === document.body ||
+                parent.parentElement === document.body ||
+                !/^(DIV|LABEL|SPAN|P)$/.test(parent.tagName) ||
+                fieldsIn(parent) !== 1
+            ) {
+                break;
+            }
+            anchor = parent;
+        }
+        return anchor;
+    }
+
+    /** Whether the cart has anything in it, by the campaign's own source. */
+    private async cartHasProducts(): Promise<boolean> {
+        try {
+            if (this.campaign?.type === "bookvisit") {
+                const basket = await this.withBasketTimeout(
+                    this.fetchBookVisitBasket(),
+                );
+                return (basket?.products.length ?? 0) > 0;
+            }
+            if (this.campaign?.type === "synxis") {
+                const basket = await this.withBasketTimeout(
+                    this.fetchSynxisBasket(),
+                );
+                return (basket?.products.length ?? 0) > 0;
+            }
+            if (this.campaign?.type === "elinapms") {
+                const basket = await this.fetchElinapmsBasket();
+                return (basket?.products.length ?? 0) > 0;
+            }
+            return (this.productDetector?.detectProducts() ?? []).length > 0;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * The visitor asked for a reminder in the popup shown on leaving: that
+     * is their agreement, and the address goes on the cart like one typed
+     * into the contact fields.
+     */
+    private captureExitEmail(email: string, text: string, locale: string): void {
+        CartConsent.grant("exit_popup", text, locale);
+        const ours = this.contactInput("emailAddress");
+        if (ours && !ours.value.trim()) {
+            ours.value = email;
+            this.saveContactToStorage(ours);
+        }
+        this.inputDetector?.setField(
+            this.contactFieldName("emailAddress"),
+            email,
+        );
+    }
+
+    private pushExitEvent(event: string): void {
+        try {
+            const w = window as any;
+            w.dataLayer = w.dataLayer || [];
+            w.dataLayer.push({ event });
+        } catch (error) {
+            console.warn("Failed to push exit event to dataLayer:", error);
+        }
+    }
+
+    /** GA4 custom events for the consent question, like ei_autofields_shown. */
+    private pushConsentEvent(
+        event:
+            | "ei_cart_consent_shown"
+            | "ei_cart_consent_granted"
+            | "ei_cart_consent_declined",
+        via: "popup" | "checkbox",
+    ): void {
+        try {
+            const w = window as any;
+            w.dataLayer = w.dataLayer || [];
+            w.dataLayer.push({ event, ei_cart_consent_via: via });
+        } catch (error) {
+            console.warn("Failed to push consent event to dataLayer:", error);
         }
     }
 

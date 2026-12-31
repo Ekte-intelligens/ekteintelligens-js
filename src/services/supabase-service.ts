@@ -31,6 +31,15 @@ export class SupabaseService {
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlvZmxobWFheXJjZXN3aXd2eGJhIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NzI5MzQ4MzUsImV4cCI6MTk4ODUxMDgzNX0.dq8OdZylVnB1Gwa_nYLALxUHk2NOPmRlhS_YbA7E8pg";
         this.url = url;
         this.client = createClient(url, key, {
+            // The SDK never signs anyone in. Without these the client keeps
+            // its own session handling switched on: it reads and may write
+            // an `sb-...-auth-token` in the site's localStorage, and looks
+            // for a login in the page's URL, which is the site's own.
+            auth: {
+                persistSession: false,
+                autoRefreshToken: false,
+                detectSessionInUrl: false,
+            },
             global: { fetch: SupabaseService.fetchKeepingEventsAlive },
         });
     }
@@ -51,9 +60,16 @@ export class SupabaseService {
                 : input instanceof URL
                   ? input.href
                   : input.url;
+        // A withdrawn cart consent as well: the visitor often leaves or
+        // reloads right after saying no, and the "no" must still arrive.
+        const isWithdrawal =
+            url.includes("/functions/v1/cart-checkout-session") &&
+            typeof init?.body === "string" &&
+            init.body.length < 4000 &&
+            /"granted":\s*false/.test(init.body);
         return fetch(
             input,
-            url.includes("/functions/v1/create-event")
+            url.includes("/functions/v1/create-event") || isWithdrawal
                 ? { ...init, keepalive: true }
                 : init
         );

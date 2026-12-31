@@ -3,6 +3,14 @@ import { CheckoutPrefill } from "../utils/checkout-prefill";
 import { InputDetector } from "../utils/input-detector";
 import { SearchEmailMessages } from "../utils/search-email-messages";
 import { SDKOptions } from "../types";
+import { CartConsent } from "./cart-consent";
+
+// The address typed into the search box, while the page lives. It goes into
+// sessionStorage only once the visitor has agreed to cart reminders or
+// accepted marketing storage (CartConsent.allowsStorage). BookVisit is a
+// single-page app, so the address still reaches the checkout without it,
+// as long as the visitor gets there without a page load.
+let heldEmail: string | null = null;
 
 /**
  * Adds an email field to BookVisit's search box, between the guest picker
@@ -122,8 +130,48 @@ export class SearchEmailTool {
     }
 
     private sync(): void {
+        // The consent tool has no event for marketing: an answer given since
+        // the address was typed is picked up here.
+        SearchEmailTool.storeHeldEmail();
         this.placeField();
         this.fillCheckout();
+    }
+
+    /**
+     * The address from the search box: the stored one, or the one this page
+     * holds while storing is not allowed yet.
+     */
+    public static currentEmail(): string | null {
+        let stored: string | null = null;
+        try {
+            stored = sessionStorage.getItem(SearchEmailTool.STORAGE_KEY);
+        } catch {
+            /* the held address is all there is */
+        }
+        return CheckoutPrefill.clean(stored ?? heldEmail, null, null)?.email ?? null;
+    }
+
+    /** Write the held address to the device, when the visitor allows it. */
+    public static storeHeldEmail(): void {
+        if (!heldEmail || !CartConsent.allowsStorage()) {
+            return;
+        }
+        try {
+            sessionStorage.setItem(SearchEmailTool.STORAGE_KEY, heldEmail);
+            heldEmail = null;
+        } catch (error) {
+            console.warn("Failed to persist search email:", error);
+        }
+    }
+
+    /** Forget the address, on the device and on the page. */
+    public static forgetEmail(): void {
+        heldEmail = null;
+        try {
+            sessionStorage.removeItem(SearchEmailTool.STORAGE_KEY);
+        } catch {
+            /* nothing was stored then */
+        }
     }
 
     /** Right above the row holding the search button. */
@@ -205,26 +253,24 @@ export class SearchEmailTool {
     }
 
     private storedEmail(): string | null {
-        try {
-            const stored = sessionStorage.getItem(SearchEmailTool.STORAGE_KEY);
-            return CheckoutPrefill.clean(stored, null, null)?.email ?? null;
-        } catch {
-            return null;
-        }
+        return SearchEmailTool.currentEmail();
     }
 
-    /** Only a complete address is kept; clearing the field forgets it. */
+    /**
+     * Only a complete address is kept; clearing the field forgets it. Kept
+     * on the page, and on the device only when the visitor allows it.
+     */
     private storeEmail(value: string): void {
         const email = CheckoutPrefill.clean(value, null, null)?.email;
-        try {
-            if (email) {
-                sessionStorage.setItem(SearchEmailTool.STORAGE_KEY, email);
-            } else {
-                sessionStorage.removeItem(SearchEmailTool.STORAGE_KEY);
-            }
-        } catch (error) {
-            console.warn("Failed to persist search email:", error);
+        if (!email) {
+            SearchEmailTool.forgetEmail();
+            return;
         }
+        // A stored address the visitor has since changed must not win over
+        // the new one while that one waits for consent.
+        SearchEmailTool.forgetEmail();
+        heldEmail = email;
+        SearchEmailTool.storeHeldEmail();
     }
 
     private ensureStyle(): void {

@@ -280,7 +280,15 @@ export class EnhancedInsightsTool {
 
     public clearData(): void {
         this.data = { visits: [] };
-        this.saveDataToStorage();
+        // Removed rather than saved empty: this runs when the visitor takes
+        // an acceptance back, and nothing may be written after that.
+        try {
+            if (typeof window !== "undefined" && window.localStorage) {
+                localStorage.removeItem(this.storageKey);
+            }
+        } catch {
+            /* ignore */
+        }
     }
 
     public destroy(): void {

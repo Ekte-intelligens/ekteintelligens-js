@@ -1,4 +1,8 @@
 import {
+    ensureAnalyticsPayload,
+    setAnalyticsConsent,
+} from "../src/utils/analytics-collector";
+import {
     _resetStayCaptureForTests,
     applyStayToProducts,
     captureStayFromCurrentPage,
@@ -91,8 +95,18 @@ describe("stay-capture: persistence and products", () => {
         setUrl("/");
     });
 
+    it("stores nothing before the visitor has accepted", () => {
+        setUrl("/hytter/?from=12/27/2026&to=01/03/2027");
+        ensureAnalyticsPayload();
+        startStayCapture({ enabled: true });
+        expect(localStorage.getItem(STAY_STORAGE_KEY)).toBeNull();
+        expect(getCurrentStay()).toMatchObject({ checkin: "2026-12-27" });
+    });
+
     it("captures from the page, stores it and clears on completion", () => {
         setUrl("/hytter/?from=12/27/2026&to=01/03/2027");
+        ensureAnalyticsPayload();
+        setAnalyticsConsent(true);
         startStayCapture({ enabled: true });
         const stored = JSON.parse(localStorage.getItem(STAY_STORAGE_KEY) ?? "null");
         expect(stored).toMatchObject({ checkin: "2026-12-27" });

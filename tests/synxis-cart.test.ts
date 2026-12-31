@@ -1,5 +1,6 @@
 import { AbandonedCartTool } from "../src/tools/abandoned-cart";
 import { SDKOptions } from "../src/types";
+import { CartConsent } from "../src/tools/cart-consent";
 
 jest.mock("../src/services/supabase-service", () => ({
     SupabaseService: jest.fn().mockImplementation(() => ({
@@ -224,6 +225,26 @@ describe("SynXis captured createReservation price", () => {
             originalTotal: 3310,
             currency: "NOK",
         });
+        expect(
+            JSON.parse(sessionStorage.getItem(`ei_synxis_resv_${RESV_ID}`)!),
+        ).toMatchObject({ total: 2979 });
+    });
+
+    it("keeps a captured reservation off the device until the visitor has agreed", () => {
+        jest.spyOn(CartConsent, "isGranted").mockReturnValue(false);
+        const t = tool();
+        const captured = t.captureSynxisReservationResponse(
+            createReservationResponse,
+        );
+        expect(captured).toMatchObject({ id: RESV_ID, total: 2979 });
+        expect(sessionStorage.getItem(`ei_synxis_resv_${RESV_ID}`)).toBeNull();
+        // Held on the page meanwhile.
+        expect(t.getCapturedSynxisReservation(RESV_ID)).toMatchObject({
+            total: 2979,
+        });
+
+        jest.spyOn(CartConsent, "isGranted").mockReturnValue(true);
+        t.storeCapturedSynxisReservations();
         expect(
             JSON.parse(sessionStorage.getItem(`ei_synxis_resv_${RESV_ID}`)!),
         ).toMatchObject({ total: 2979 });

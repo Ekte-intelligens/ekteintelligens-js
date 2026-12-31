@@ -1,6 +1,7 @@
 import { SearchEmailTool } from "../src/tools/search-email";
 import { InputDetector } from "../src/utils/input-detector";
 import { SDKOptions } from "../src/types";
+import { CartConsent } from "../src/tools/cart-consent";
 
 const mockGetCheckoutCampaign = jest.fn();
 
@@ -59,6 +60,8 @@ describe("SearchEmailTool", () => {
         document.body.innerHTML = "";
         document.getElementById("ei-search-email-style")?.remove();
         sessionStorage.clear();
+        SearchEmailTool.forgetEmail();
+        delete (window as any).Cookiebot;
         setPath("/no/accommodation");
         mockGetCheckoutCampaign.mockReset().mockResolvedValue({
             id: "bardola-campaign",
@@ -121,6 +124,38 @@ describe("SearchEmailTool", () => {
         expect(sessionStorage.getItem(STORAGE_KEY)).toBe("guest@example.com");
         type(input(), "");
         expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it("keeps the address off the device until the visitor has agreed", async () => {
+        jest.spyOn(CartConsent, "isGranted").mockReturnValue(false);
+        renderSearchBox();
+        await tool.initialize();
+
+        type(input(), "guest@example.com");
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+
+        // Still reaches the checkout when that is not a page load away.
+        setPath("/no/checkout");
+        document.body.innerHTML = '<form><input id="customer-emailAddress" type="email"></form>';
+        await flush();
+        const checkout = document.getElementById("customer-emailAddress") as HTMLInputElement;
+        expect(checkout.value).toBe("guest@example.com");
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it("stores the address once marketing storage is accepted", async () => {
+        jest.spyOn(CartConsent, "isGranted").mockReturnValue(false);
+        renderSearchBox();
+        await tool.initialize();
+        type(input(), "guest@example.com");
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+
+        (window as any).Cookiebot = {
+            hasResponse: true,
+            consent: { statistics: false, marketing: true },
+        };
+        SearchEmailTool.storeHeldEmail();
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBe("guest@example.com");
     });
 
     it("shows the stored address after a page load", async () => {

@@ -80,6 +80,17 @@ export interface AnalyticsCollectorOptions {
  */
 export declare function updateInsightsSummaryCookie(): void;
 /**
+ * The visitor's answer about marketing specifically, as the page's consent
+ * tool has it: Cookiebot's "marketing", OneTrust's targeting group (C0004),
+ * Cookie Information's marketing category, or `ad_storage` in Google Consent
+ * Mode. Null when no tool has answered. Statistics consent alone is never
+ * enough here.
+ *
+ * Read by the cart consent (tools/cart-consent.ts) for campaigns that accept
+ * marketing consent as permission for cart reminders.
+ */
+export declare function detectedMarketingConsent(): boolean | null;
+/**
  * Whether the visitor has accepted storage for statistics or marketing, which
  * is what lets the attribution cookie outlive the browser session. The consent
  * tool's current answer decides; without one, an acceptance recorded earlier

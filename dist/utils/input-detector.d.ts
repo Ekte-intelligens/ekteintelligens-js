@@ -39,6 +39,21 @@ export declare class InputDetector {
     containsEmailOrPhone(content: Record<string, any>): boolean;
     private static readonly CONTACT_NAME;
     private isContactInput;
+    /**
+     * The first e-mail or phone field among the inputs this detector reads,
+     * or null when the page has none (yet). By the field itself, or by the
+     * name the campaign's mapping gives it.
+     */
+    findContactInput(): HTMLInputElement | null;
+    /**
+     * Whether the campaign says which form or inputs it reads. Without that
+     * every input on every page is read, so a contact field being on the
+     * page says nothing about the visitor being at checkout.
+     */
+    hasMapping(): boolean;
+    /** Whether `input` is an e-mail or phone field this detector reads. */
+    isReadContactInput(input: HTMLInputElement): boolean;
+    private isShownContactInput;
     /** See setContactSource. */
     private isLeftToContactSource;
     private readonly boundHandleInputBlur;

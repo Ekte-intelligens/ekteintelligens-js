@@ -90,6 +90,10 @@ across the site's subdomains.
     CookieYes, Complianz and others), or given with `sdk.setConsent(true)`.
     An answer given after the page loaded is picked up within a second. It
     is remembered for 180 days in the `ei_analytics_consent` cookie (`1`).
+    Only the visitor's own answer counts: OneTrust's groups are read once
+    its banner has been answered (before that they are its defaults), and
+    from TCF the storage purpose (1) must come with at least one statistics
+    or marketing purpose (2-4, 7-10).
     A "denied" in Google Consent Mode only counts as a refusal after an
     acceptance; before that it just leaves the visitor unanswered, since
     some tools report it on every page until the banner is answered.
@@ -163,6 +167,91 @@ a stored id:
     it only works where the engine still exposes the cart there. Campaigns of
     type `default` have no such id: a visitor who has not accepted storage
     and books after a page load can still get a reminder.
+
+### Consent to cart reminders (v1.6.0)
+
+A cart is only captured when two things are in place. Both are also checked
+by the `cart-checkout-session` function, so an older cached build of this
+script cannot get around them.
+
+1.  **The organization has confirmed its privacy policy.** In the assistant
+    (Handlekurver, "Samtykke og personvern") a member confirms that the
+    privacy policy covers cart reminders. Until then the campaign captures
+    nothing and asks nothing. Completed bookings are still reported, for
+    carts captured earlier.
+2.  **The visitor has agreed.** How they are asked is set per checkout
+    campaign (`config.consent`, see `CartConsentConfig` in `src/types`):
+
+    -   **Our own question (default).** When the visitor reaches the contact
+        fields, a popup asks whether they want a reminder if they are
+        interrupted. On BookVisit that is the checkout page. On other
+        checkouts with an input mapping (`form_selector` or `inputs`) it is
+        the page where a contact field of that mapping is shown. A campaign
+        without a mapping reads every input on every page, so there the
+        visitor is asked when they go into an e-mail or phone field, and
+        the checkbox goes by that field. A "yes" starts capture, including what was typed before it.
+        After an answer, a checkbox stays by the contact fields: unticked
+        after a "no", ticked after a "yes". Ticking it gives the agreement
+        later; unticking it takes it back. Escape answers no. The answer is
+        kept in localStorage (`ei_cart_consent`): a yes for a year, a no for
+        half a year.
+    -   **Marketing consent** (`marketing_consent_sufficient`). Visitors who
+        have accepted marketing in the site's consent tool are not asked:
+        Cookiebot ("marketing"), OneTrust (group C0004), Cookie Information
+        (`cookie_cat_marketing`) or `ad_storage` in Google Consent Mode.
+        Statistics consent alone is not enough. Everyone else gets our own
+        question, and a "no" to it wins over the consent tool.
+    -   **The site asks for itself** (`external`). Nothing is asked or
+        shown, and nothing is captured until the site calls
+        `sdk.setAbandonedCartConsent(true)`. `false` takes it back. The
+        organization is responsible for having asked.
+
+Every upload carries the agreement as `consent`
+(`{ granted, source, at, text, locale }`), and the backend keeps it on the
+session. When the agreement is taken back, the SDK stops uploading, removes
+the contact details it kept in sessionStorage and sends
+`consent: { granted: false }` for its session, which the backend then
+empties. A "no" for a cart stored earlier (from a previous visit, or the
+link the visitor came by) withdraws that cart too, and a withdrawal the
+backend has not confirmed is sent again on the next page.
+
+The popup's texts (per language), privacy link, colours, corner radius,
+image and position are set in the assistant. Texts are put on the page as
+text, never as HTML. The built-in texts cover en, nb, sv, da, de, es and it;
+the page's language (`<html lang>`) decides, then the browser's.
+
+dataLayer events: `ei_cart_consent_shown`, `ei_cart_consent_granted` and
+`ei_cart_consent_declined`, with `ei_cart_consent_via` (`popup` or
+`checkbox`).
+
+#### The question on leaving (optional)
+
+With `config.consent.exit_intent.enabled` on the campaign, a second,
+separate popup is shown to a visitor who is about to leave with something in
+the cart and has given no contact details. It asks for their e-mail address
+and whether they want a reminder. Sending the form is the agreement
+(`source: "exit_popup"`), and the cart is captured with that address.
+
+-   It opens when the mouse leaves the page at the top, towards the tab bar.
+    A touch screen has no such signal, so it is rarely seen on mobile.
+-   With `leave_warning` (on unless `false`) the browser's own "leave site?"
+    dialog is raised when the tab is closed, and the popup opens if the
+    visitor chooses to stay. A page cannot show anything of its own while a
+    tab closes, and the browser decides that dialog's wording.
+-   The browser's dialog is not raised within ten seconds of a click, a
+    form submit or Enter in the page, so it stays out of the way when the
+    visitor moves on within the booking (to payment, for one). It is the
+    part to watch on a new site: a booking engine that redirects more than
+    ten seconds after the last click would get the dialog.
+-   Asked once per browser session, and not again for half a year after a
+    "no thanks". Not shown to a visitor who said no to the consent question,
+    on the confirmation page, or for campaigns with `external`.
+-   dataLayer events: `ei_cart_exit_shown`, `ei_cart_exit_granted`,
+    `ei_cart_exit_declined`.
+
+On BookVisit the contact section below is only shown once the visitor has
+answered. After a "no" it is still there, with the unticked checkbox:
+nothing typed into it is stored or uploaded until the box is ticked.
 
 ### BookVisit contact section (v1.5.0)
 
@@ -524,6 +613,7 @@ name, without dashes (`npm run test:restore reuse old-price=6000`):
 -   `isInitialized(): boolean` - Check if SDK is initialized
 -   `getAbandonedCartTool(): AbandonedCartTool | undefined` - Get the abandoned cart tool instance
 -   `getCartRestoreTool(): CartRestoreTool | undefined` - Get the cart restore tool; `getLastOutcome()` returns this page's restore outcome
+-   `setAbandonedCartConsent(granted: boolean): void` - Report the visitor's answer about cart reminders, for campaigns set to collect consent externally (see "Consent to cart reminders"). Ignored for other campaigns
 
 ### AbandonedCartTool
 
@@ -644,6 +734,16 @@ interface CartSessionPayload {
     url?: string; // Current page URL with query parameters
     total?: number; // Cart total value
     id?: string; // Session ID for updates
+    // The visitor's agreement to cart reminders. Required: without it the
+    // function answers { success: false, reason } and stores nothing.
+    // granted: false withdraws the session in `id`.
+    consent?: {
+        granted: boolean;
+        source: "popup" | "checkbox" | "marketing" | "external";
+        at: string;
+        text?: string;
+        locale?: string;
+    };
 }
 ```
 

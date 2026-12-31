@@ -23,6 +23,17 @@ export declare class AbandonedCartTool {
     private listenerRefreshTimer?;
     private contactPrefill;
     private hasTrackedAutofieldsShown;
+    private consentPopup;
+    private consentCheckbox?;
+    private stopFollowingCartConsent?;
+    private consentGranted;
+    private hasTrackedConsentShown;
+    private asksByPageFields;
+    private consentObserver?;
+    private consentSyncTimer?;
+    private engagedContactInput?;
+    private isWithdrawing;
+    private exitIntent?;
     constructor(options: SDKOptions);
     initialize(): Promise<boolean>;
     /**
@@ -238,6 +249,13 @@ export declare class AbandonedCartTool {
      * Captured reservation by id: memory first, then the sessionStorage copy
      * written on the room-selection page.
      */
+    /**
+     * Captured reservations go into sessionStorage (for the checkout page,
+     * when that is a page load away) only once the visitor has agreed to
+     * cart reminders or accepted marketing storage. Until then they are
+     * held on the page.
+     */
+    private storeCapturedSynxisReservations;
     private getCapturedSynxisReservation;
     /**
      * Read the cart total as rendered on the SynXis checkout page.
@@ -356,6 +374,72 @@ export declare class AbandonedCartTool {
      * they do not type it twice. Fields they already filled are left alone.
      */
     private copyContactToCheckout;
+    /**
+     * The visitor answered our question, the site reported an answer, or
+     * marketing consent came or went.
+     */
+    private handleCartConsentChange;
+    /**
+     * The visitor agreed after they had started typing: what they gave is
+     * now kept and uploaded, as it would have been had they agreed first.
+     */
+    private captureAfterConsent;
+    /**
+     * The visitor took their yes back. Nothing more is uploaded (the gate in
+     * handleContentUpdate), the contact details kept in this browser session
+     * go, and a cart already captured is withdrawn on the backend so that no
+     * reminder is sent for it.
+     */
+    private withdrawCartConsent;
+    /**
+     * Withdraw a stored cart the visitor has said no to, when that has not
+     * been done yet: the "no" came on another page, before this tool
+     * started, as a first answer, or the request for it failed.
+     */
+    private withdrawRefusedCart;
+    private static readonly WITHDRAWN_KEY;
+    private withdrawnSessionId;
+    private setWithdrawnSessionId;
+    private sendCartWithdrawal;
+    /** Ask our own question, once at a time. */
+    private askForCartConsent;
+    /** Our checkbox, showing the answer the visitor has given. */
+    private cartConsentCheckbox;
+    /**
+     * BookVisit: our checkbox inside the contact section, for visitors who
+     * have answered our own question. Not for those whose yes came from the
+     * site's consent tool: they change it there.
+     */
+    private syncSectionConsentCheckbox;
+    /**
+     * Checkouts without our contact section: watch the page for its own
+     * e-mail or phone field. Booking engines render their forms late and
+     * without a page load.
+     */
+    private watchPageForContactFields;
+    private readonly boundNoteContactFocus;
+    /**
+     * Ask the visitor when the page has a contact field, and keep our
+     * checkbox next to that field once they have answered.
+     */
+    private syncPageConsent;
+    /**
+     * The element our checkbox goes after: the one the campaign names
+     * (`config.consent.checkbox_selector`), or else the page's e-mail or
+     * phone field together with the label and wrapper that hold only it.
+     */
+    private pageConsentAnchor;
+    /** Whether the cart has anything in it, by the campaign's own source. */
+    private cartHasProducts;
+    /**
+     * The visitor asked for a reminder in the popup shown on leaving: that
+     * is their agreement, and the address goes on the cart like one typed
+     * into the contact fields.
+     */
+    private captureExitEmail;
+    private pushExitEvent;
+    /** GA4 custom events for the consent question, like ei_autofields_shown. */
+    private pushConsentEvent;
     /**
      * Check if we're on the payment page and fill in fields from sessionStorage
      */

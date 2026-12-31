@@ -54,19 +54,20 @@ export interface SDKOptions {
     /**
      * Where the cart session id (`ei_session_id`) is kept.
      *
-     * - `"consent"` (default): in memory, and in localStorage only once the
-     *   visitor has accepted storage, has given their contact details in the
-     *   BookVisit contact section, or has restored a cart from a link. A
-     *   completed checkout is then reported by the booking engine's own cart
-     *   ids.
-     * - `"always"`: in localStorage at once, without waiting for an answer
-     *   (the behaviour before this became the default).
+     * - `"always"` (default): in localStorage at once. The id is what
+     *   reports a booking as completed on the confirmation page, so that the
+     *   visitor is not reminded of a booking they finished. It is removed
+     *   30 days after it was first stored, and when the booking is completed.
+     * - `"consent"`: in memory, and in localStorage only once the visitor has
+     *   accepted storage, has given their contact details in the BookVisit
+     *   contact section, or has restored a cart from a link. A completed
+     *   checkout is then reported by the booking engine's own cart ids.
      *
-     * With `"consent"`, check on a site's confirmation page that a booking
-     * made without a stored id is still marked completed. Campaigns of type
-     * `default` have no engine id to fall back on, so a buyer who has not
-     * accepted storage and books after a page load is reminded of a booking
-     * they finished.
+     * Before choosing `"consent"` for a site, check on its confirmation page
+     * that a booking made without a stored id is still marked completed.
+     * Campaigns of type `default` have no engine id to fall back on, so with
+     * `"consent"` a buyer who has not accepted storage and books after a
+     * page load is reminded of a booking they finished.
      */
     sessionIdStorage?: "always" | "consent";
     /**
@@ -110,7 +111,110 @@ export interface CheckoutCampaign {
             /** Switches on the search-box email field for this hotel. */
             search_email?: boolean;
         };
+        /** How visitors are asked before a cart is captured. */
+        consent?: CartConsentConfig;
     };
+}
+/** The texts of the consent popup and checkbox, in one language. */
+export interface CartConsentTexts {
+    title: string;
+    body: string;
+    accept: string;
+    decline: string;
+    /** The checkbox by the contact fields. */
+    checkbox: string;
+    /** The link to the privacy policy. */
+    privacy_label: string;
+    /** The popup shown when the visitor is about to leave (exit_intent). */
+    exit_title: string;
+    exit_body: string;
+    /** Label of its e-mail field. */
+    exit_email: string;
+    exit_accept: string;
+    exit_decline: string;
+    /** Shown when the address typed is not one. */
+    exit_invalid: string;
+    /** Shown for a moment after the visitor has asked for a reminder. */
+    exit_done: string;
+}
+/**
+ * `config.consent` of a checkout campaign, set in the assistant.
+ *
+ * Nothing is captured for a campaign until the organization has confirmed
+ * that its privacy policy covers cart reminders
+ * (`privacy_policy_confirmed_at`). After that a cart is only captured for a
+ * visitor who has agreed, in one of three ways:
+ *
+ * - our own question: a popup when the visitor reaches the contact fields,
+ *   and a checkbox by those fields afterwards (the default);
+ * - the site's consent tool, when `marketing_consent_sufficient` is on and
+ *   the visitor has accepted marketing there. Visitors who have not are
+ *   asked our own question;
+ * - the site itself, when `external` is on: nothing is asked, and nothing is
+ *   captured until the site calls `sdk.setAbandonedCartConsent(true)`.
+ */
+export interface CartConsentConfig {
+    /** ISO time. Missing: cart capture is off for the campaign. */
+    privacy_policy_confirmed_at?: string | null;
+    marketing_consent_sufficient?: boolean;
+    external?: boolean;
+    popup?: {
+        /** Shown as a link in the popup and by the checkbox. http(s) only. */
+        privacy_url?: string;
+        /** Per language code ("nb", "en", ...). Empty values use our text. */
+        texts?: Record<string, Partial<CartConsentTexts>>;
+        style?: {
+            /** "center": dialog over a dimmed page. "bottom": card at the bottom. */
+            position?: "center" | "bottom";
+            background?: string;
+            text?: string;
+            button_background?: string;
+            button_text?: string;
+            /** Corner radius in px. */
+            radius?: number;
+            /** Shown above the title. https only. */
+            image_url?: string;
+        };
+    };
+    /**
+     * A second, separate question for visitors who are about to leave with
+     * a cart and have given no contact details: a popup that asks for their
+     * e-mail address and whether they want a reminder. Off unless enabled.
+     *
+     * It opens when the mouse leaves the page towards the tab bar. With
+     * `leave_warning` (on unless false) the browser's own "leave site?"
+     * dialog is also raised when the tab is closed, and our popup opens if
+     * the visitor chooses to stay. The browser decides that dialog's
+     * wording; it cannot be changed.
+     *
+     * Not shown to a visitor who has said no to either question, nor for
+     * campaigns with `external`.
+     */
+    exit_intent?: {
+        enabled?: boolean;
+        leave_warning?: boolean;
+    };
+    /**
+     * For checkouts without our contact section: the element the checkbox
+     * is placed after. Left out, it goes after the e-mail or phone field.
+     */
+    checkbox_selector?: string;
+}
+/** The visitor's agreement as it is sent with a cart session. */
+export interface CartConsentRecord {
+    granted: boolean;
+    /**
+     * popup / checkbox: the visitor answered our own question.
+     * exit_popup: asked for a reminder in the popup shown on leaving.
+     * marketing: accepted marketing in the site's consent tool.
+     * external: the site reported it with setAbandonedCartConsent.
+     */
+    source: "popup" | "checkbox" | "exit_popup" | "marketing" | "external";
+    /** ISO time of the answer. */
+    at: string;
+    /** What the visitor was shown when they agreed (our own question). */
+    text?: string;
+    locale?: string;
 }
 /** A room as stored in a BookVisit cart session's `products`. */
 export interface BookVisitRoomProduct extends DetectedProduct {
@@ -210,6 +314,11 @@ export interface CartSessionPayload {
     url?: string;
     total?: number;
     id?: string;
+    /**
+     * The visitor's agreement to cart reminders. The backend stores no cart
+     * without one; `granted: false` withdraws it for the session in `id`.
+     */
+    consent?: CartConsentRecord;
     /**
      * JSON string: attribution payload (latest touch + first_* + history),
      * `enhanced_insights`, `device` ('desktop' | 'mobile' | 'tablet') and,
